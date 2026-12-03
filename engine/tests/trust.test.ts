@@ -41,6 +41,12 @@ const hostileMarkdown = [
   '| a | b |\n|:-|-:|\n| 1 | 2 |',
   '> quote **bold** ~~s~~',
   '    <script>indented code</script>',
+  // Task 12 syntax: new renderers must stay inside markdown-it's escaping model
+  '---\ntitle: <script>alert(1)</script>\nlink: javascript:alert(1)\n---\n\nbody',
+  '> [!NOTE]\n> [x](javascript:alert(1)) <-- not a tag',
+  'Ref[^x].\n\n[^x]: [y](javascript:alert(1)) note',
+  'Term `<b>`\n: def [z](javascript:alert(1))',
+  '==[m](javascript:alert(1))== H~<i>~O x^"onmouseover^ :smile:',
 ];
 
 describe('trusted path: DOMPurify would change nothing on pure-Markdown blocks', () => {

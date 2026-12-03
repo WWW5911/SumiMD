@@ -62,6 +62,30 @@ Check 'signoff-1-math' {
   } finally { Stop-App $app }
 }
 
+Check 'syntax-tour' {
+  $app = Start-App $Exe $Run "$Run\syntax.md"
+  try {
+    $r = Js $app @'
+(() => {
+  const q = (s) => document.querySelectorAll(s).length;
+  const alert = document.querySelector('.markdown-alert-warning');
+  return { fm: q('dl.front-matter dt'), alerts: q('.markdown-alert'), sub: q('sub'), sup: q('sup:not(.footnote-ref)'),
+    mark: q('mark'), fnRefs: q('sup.footnote-ref'), fnSection: q('section.footnotes li'), dl: q('dl:not(.front-matter) dt'),
+    raw: /\[!|==|\[\^1\]|^---/m.test(document.getElementById('doc').innerText),
+    alertColor: alert ? getComputedStyle(alert).borderLeftColor : '' };
+})()
+'@
+    Assert ($r.fm -eq 2) "front matter rows=$($r.fm) (expected 2)"
+    Assert ($r.alerts -eq 2) "alerts=$($r.alerts)"
+    Assert ($r.sub -eq 1 -and $r.sup -eq 1 -and $r.mark -eq 1) "sub/sup/mark = $($r.sub)/$($r.sup)/$($r.mark)"
+    Assert ($r.fnRefs -eq 1 -and $r.fnSection -eq 1) "footnotes ref/section = $($r.fnRefs)/$($r.fnSection)"
+    Assert ($r.dl -eq 1) "definition list terms=$($r.dl)"
+    Assert (-not $r.raw) "raw markers visible in the rendered text"
+    Assert ($r.alertColor -eq 'rgb(154, 103, 0)') "alert CSS not applied: $($r.alertColor)"
+    "front matter, 2 alerts, sub/sup/mark, footnote, dl; alert CSS applied"
+  } finally { Stop-App $app }
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {

@@ -5,7 +5,7 @@ export interface Rendered {
   blocks: Block[];
 }
 
-const sourceOf = (doc: Rendered, i: number) => doc.markdown.slice(doc.blocks[i].sourceStart, doc.blocks[i].sourceEnd);
+const sourceOf = (doc: Rendered, i: number) => doc.blocks[i].key; // source text (content for derived blocks)
 
 /**
  * Live reload keeps the reader's place by CONTENT, not pixels: after a re-render, find the

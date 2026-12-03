@@ -81,11 +81,8 @@ export function patchBlocks(
   next: DocumentView,
   nextMarkdown: string,
 ): { kept: number; replaced: number; inserted: number } {
-  const src = (md: string, b: Block) => md.slice(b.sourceStart, b.sourceEnd);
-  const pairs = commonBlocks(
-    prev.blocks.map((b) => src(prev.markdown, b)),
-    next.blocks.map((b) => src(nextMarkdown, b)),
-  );
+  // Block identity = Block.key (its source; content for derived blocks like footnotes).
+  const pairs = commonBlocks(prev.blocks.map((b) => b.key), next.blocks.map((b) => b.key));
 
   const old = Array.from(live.children);
   const fresh = Array.from(next.root.children);

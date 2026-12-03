@@ -1,10 +1,18 @@
 import MarkdownIt from 'markdown-it';
 import type { MarkdownIt as Parser } from 'markdown-it'; // default export is the constructor; this is the instance type
 import katexModule from '@vscode/markdown-it-katex';
+import deflistModule from 'markdown-it-deflist';
+import { full as emojiFull } from 'markdown-it-emoji';
+import footnoteModule from 'markdown-it-footnote';
+import markModule from 'markdown-it-mark';
+import subModule from 'markdown-it-sub';
+import supModule from 'markdown-it-sup';
+import { frontMatter, githubAlerts } from './syntax';
 
-// The plugin ships as CommonJS ({ __esModule, default: fn }). Vitest unwraps the default export,
-// Vite's production bundle does not — md.use() then got an object and the app rendered blank.
-const katexPlugin = (katexModule as unknown as { default?: typeof katexModule }).default ?? katexModule;
+// CommonJS interop: Vitest unwraps a module's default export, Vite's production bundle may not
+// (the KaTeX plugin once arrived as { default: fn } and the app rendered blank). Unwrap always.
+const esm = <T,>(m: T): T => (m as { default?: T }).default ?? m;
+const katexPlugin = esm(katexModule);
 
 export type { Parser };
 
@@ -62,6 +70,14 @@ const katexOptions = {
 // linkify: GFM autolinks (bare URLs).
 export function createParser(): Parser {
   return new MarkdownIt('default', { html: true, linkify: true, typographer: false })
+    .use(frontMatter)
     .use(taskLists)
+    .use(githubAlerts)
+    .use(esm(footnoteModule))
+    .use(esm(deflistModule))
+    .use(esm(markModule))      // ==highlight==
+    .use(esm(subModule))       // H~2~O
+    .use(esm(supModule))       // x^2^
+    .use(esm(emojiFull), { shortcuts: {} }) // :smile: — no ":)" -> emoji surprises in technical text
     .use(katexPlugin, katexOptions);
 }

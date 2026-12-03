@@ -1,0 +1,87 @@
+import type { Parser } from './parse';
+
+// Two small rules written here instead of extra dependencies (spec Task 12):
+// YAML front matter and GitHub alerts. Both emit dedicated token types — never html_* — so
+// documents stay on the trusted render path, and both renderers escape everything they print.
+
+/** Front matter: only at line 0, only if the body looks like YAML (else `---` stays an <hr>). */
+export function frontMatter(md: Parser): void {
+  md.block.ruler.before('table', 'front_matter', (state, startLine, endLine, silent) => {
+    if (startLine !== 0) return false;
+    const raw = (n: number) => state.src.slice(state.bMarks[n], state.eMarks[n]);
+    if (raw(0).trimEnd() !== '---') return false;
+    let end = 1;
+    while (end < endLine && !/^(---|\.\.\.)\s*$/.test(raw(end))) end++;
+    if (end >= endLine) return false; // never closed: a horizontal rule, not front matter
+    const body: string[] = [];
+    for (let n = 1; n < end; n++) body.push(raw(n));
+    const yamlish = (l: string) => !l.trim() || /^([\w.-]+\s*:|\s|-\s|#)/.test(l);
+    if (!body.some((l) => /^[\w.-]+\s*:/.test(l)) || !body.every(yamlish)) return false;
+    if (silent) return true;
+    const token = state.push('front_matter', '', 0);
+    token.block = true;
+    token.map = [0, end + 1];
+    token.content = body.join('\n');
+    token.markup = '---';
+    state.line = end + 1;
+    return true;
+  });
+  md.renderer.rules.front_matter = (tokens, idx) => frontMatterCard(tokens[idx].content, md.utils.escapeHtml);
+}
+
+/** A compact key/value card for top-level `key: value` pairs; nested lines join their key. */
+export function frontMatterCard(yaml: string, esc: (s: string) => string): string {
+  const pairs: [string, string][] = [];
+  for (const line of yaml.split('\n')) {
+    const m = /^([\w.-]+)\s*:\s*(.*)$/.exec(line);
+    if (m) pairs.push([m[1], unquote(m[2])]);
+    else if (pairs.length && line.trim() && !line.trim().startsWith('#')) {
+      const last = pairs[pairs.length - 1];
+      const item = unquote(line.trim().replace(/^-\s*/, ''));
+      last[1] = last[1] ? `${last[1]}, ${item}` : item;
+    }
+  }
+  if (!pairs.length) return `<pre class="front-matter">${esc(yaml)}</pre>\n`;
+  const rows = pairs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+  return `<dl class="front-matter">${rows}</dl>\n`;
+}
+const unquote = (s: string) => s.trim().replace(/^(['"])(.*)\1$/, '$2');
+
+const ALERT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*(?:\n|$)/i;
+const ALERT_TITLE: Record<string, string> = { note: 'Note', tip: 'Tip', important: 'Important', warning: 'Warning', caution: 'Caution' };
+
+/** GitHub alerts: `> [!NOTE]` as the first line of a blockquote. */
+export function githubAlerts(md: Parser): void {
+  md.core.ruler.after('inline', 'github_alerts', (state) => {
+    const t = state.tokens;
+    for (let i = 0; i + 2 < t.length; i++) {
+      if (t[i].type !== 'blockquote_open' || t[i + 1].type !== 'paragraph_open' || t[i + 2].type !== 'inline') continue;
+      const inline = t[i + 2];
+      const m = ALERT.exec(inline.content);
+      if (!m) continue;
+      const kind = m[1].toLowerCase();
+
+      let j = i + 1; // the matching blockquote_close
+      for (let depth = 1; ; j++) {
+        if (t[j].type === 'blockquote_open') depth++;
+        else if (t[j].type === 'blockquote_close' && --depth === 0) break;
+      }
+      t[i].tag = t[j].tag = 'div';
+      t[i].attrJoin('class', `markdown-alert markdown-alert-${kind}`);
+
+      // Drop the marker and re-tokenize what's left of the first paragraph.
+      inline.content = inline.content.replace(ALERT, '');
+      inline.children = [];
+      state.md.inline.parse(inline.content, state.md, state.env, inline.children);
+      if (!inline.content.trim()) t[i + 1].hidden = t[i + 3].hidden = true;
+
+      const title = new state.Token('alert_title', '', 0);
+      title.block = true;
+      title.level = t[i].level + 1;
+      title.meta = { kind };
+      t.splice(i + 1, 0, title);
+    }
+  });
+  md.renderer.rules.alert_title = (tokens, idx) =>
+    `<p class="markdown-alert-title">${ALERT_TITLE[tokens[idx].meta?.kind as string] ?? 'Note'}</p>\n`;
+}

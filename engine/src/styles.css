@@ -85,3 +85,23 @@ table { display: block; max-width: 100%; overflow: auto; border-collapse: collap
 th, td { padding: 6px 13px; border: 1px solid var(--border); }
 th { font-weight: 600; background: var(--code-bg); }
 tr:nth-child(2n) td { background: #f6f8fa99; }
+
+/* Task 12 syntax. ponytail: plain light theme; Phase 5 (Task 24) owns dark mode and polish. */
+.front-matter { display: grid; grid-template-columns: max-content 1fr; gap: 0.25em 1em; margin: 0 0 1.5em; padding: 0.75em 1em; font-size: 0.875em; color: var(--muted); background: var(--code-bg); border-radius: 6px; }
+.front-matter > div { display: contents; }
+.front-matter dt { font-weight: 600; }
+.front-matter dd { margin: 0; }
+pre.front-matter { display: block; }
+.markdown-alert { padding: 0.5em 1em; margin-bottom: 16px; border-left: 0.25em solid var(--alert); }
+.markdown-alert > :last-child { margin-bottom: 0; }
+.markdown-alert-title { font-weight: 600; color: var(--alert); margin-bottom: 0.25em; }
+.markdown-alert-note { --alert: #0969da; }
+.markdown-alert-tip { --alert: #1a7f37; }
+.markdown-alert-important { --alert: #8250df; }
+.markdown-alert-warning { --alert: #9a6700; }
+.markdown-alert-caution { --alert: #d1242f; }
+mark { background: #fff8c5; color: inherit; padding: 0 0.1em; }
+dl dt { font-weight: 600; margin-top: 1em; }
+dl dd { margin: 0 0 0 1.5em; }
+.footnotes { font-size: 0.875em; color: var(--muted); }
+.footnote-ref a, .footnote-backref { text-decoration: none; }
