@@ -7,7 +7,7 @@ import footnoteModule from 'markdown-it-footnote';
 import markModule from 'markdown-it-mark';
 import subModule from 'markdown-it-sub';
 import supModule from 'markdown-it-sup';
-import { frontMatter, githubAlerts } from './syntax';
+import { frontMatter, githubAlerts, headingIds, relativeImages } from './syntax';
 
 // CommonJS interop: Vitest unwraps a module's default export, Vite's production bundle may not
 // (the KaTeX plugin once arrived as { default: fn } and the app rendered blank). Unwrap always.
@@ -73,6 +73,8 @@ export function createParser(): Parser {
     .use(frontMatter)
     .use(taskLists)
     .use(githubAlerts)
+    .use(headingIds)
+    .use(relativeImages)
     .use(esm(footnoteModule))
     .use(esm(deflistModule))
     .use(esm(markModule))      // ==highlight==

@@ -24,8 +24,8 @@ const wrapper = (b: Block, inner = '') => `<div class="md-block md-${b.type}" da
  * core/sanitize.ts). Blocks with raw HTML or a renderer override get an empty wrapper in
  * that string and are filled through the DOM afterwards — never spliced into the string.
  */
-export function renderDocument(markdown: string, mode: RenderMode = 'fast'): DocumentView {
-  const ctx = { md: parser, mode };
+export function renderDocument(markdown: string, mode: RenderMode = 'fast', base?: string): DocumentView {
+  const ctx = { md: parser, mode, base };
   const blocks = toBlocks(markdown, parser);
 
   const parts: string[] = [];
@@ -57,7 +57,7 @@ export function renderDocument(markdown: string, mode: RenderMode = 'fast'): Doc
   return { root, blocks };
 }
 
-function renderPerBlock(blocks: Block[], ctx: { md: typeof parser; mode: RenderMode }): DocumentView {
+function renderPerBlock(blocks: Block[], ctx: { md: typeof parser; mode: RenderMode; base?: string }): DocumentView {
   const root = document.createElement('article');
   root.className = 'md-doc';
   for (const b of blocks) {

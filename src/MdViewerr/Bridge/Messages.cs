@@ -1,17 +1,20 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace MdViewerr.Bridge;
 
 // The only crossing between the C# shell and the web engine (spec: Boundaries).
 // Mirrors engine/src/bridge.ts. Pure: no MAUI types, so tests can link this file directly.
 
-/// <summary>C# → JS: {"type":"load","path":...,"markdown":...}</summary>
-public sealed record LoadDocument(string Path, string Markdown)
+/// <summary>C# → JS: {"type":"load","path":...,"markdown":...,"base"?:url}</summary>
+/// <param name="Base">The document's folder as a host-mapped https origin (relative images); null = none.</param>
+public sealed record LoadDocument(string Path, string Markdown,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Base = null)
 {
 	public string Type => "load";
 }
 
-/// <summary>JS → C#: {"kind":"ready"} | {"kind":"open-requested"} | {"kind":"link-clicked","data":url}</summary>
+/// <summary>JS → C#: {"kind":"ready"} | {"kind":"open-requested"} | {"kind":"link-clicked","data":url} | {"kind":"doc-link","data":relativeHref}</summary>
 public sealed record WebEvent(string Kind, string? Data = null);
 
 public static class BridgeJson

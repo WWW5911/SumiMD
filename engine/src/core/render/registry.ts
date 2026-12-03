@@ -1,6 +1,7 @@
 import type { Block } from '../blocks';
 import type { Parser } from '../parse';
 import { sanitizeToFragment } from '../sanitize';
+import { rebase } from '../syntax';
 
 /** Dual channel (spec: Rendering modes). Heavy renderers (math, mermaid — V2) honor it; the rest ignore it. */
 export type RenderMode = 'fast' | 'strict';
@@ -8,6 +9,8 @@ export type RenderMode = 'fast' | 'strict';
 export interface RenderContext {
   md: Parser;
   mode: RenderMode;
+  /** URL of the document's folder (host-mapped origin); relative images resolve against it. */
+  base?: string;
 }
 
 /**
@@ -17,10 +20,14 @@ export interface RenderContext {
 export type BlockRenderer = (block: Block, ctx: RenderContext) => Node;
 
 export const markdownHtml = (block: Block, ctx: RenderContext): string =>
-  ctx.md.renderer.render(block.tokens, ctx.md.options, {});
+  ctx.md.renderer.render(block.tokens, ctx.md.options, { base: ctx.base });
 
-/** Blocks containing raw HTML: markdown-it's HTML, sanitized per block. */
-export const sanitizedRenderer: BlockRenderer = (block, ctx) => sanitizeToFragment(markdownHtml(block, ctx));
+/** Blocks containing raw HTML: markdown-it's HTML, sanitized per block (raw <img> rebased too). */
+export const sanitizedRenderer: BlockRenderer = (block, ctx) => {
+  const frag = sanitizeToFragment(markdownHtml(block, ctx));
+  if (ctx.base) for (const img of frag.querySelectorAll('img[src]')) img.setAttribute('src', rebase(img.getAttribute('src')!, ctx.base));
+  return frag;
+};
 
 // ponytail: overrides only (fence now; math/mermaid in V2). Everything else is markdown-it's HTML.
 const overrides = new Map<string, BlockRenderer>();

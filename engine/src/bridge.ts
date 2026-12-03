@@ -1,14 +1,16 @@
 // The only crossing between the C# shell and the engine (spec: Boundaries).
 // C# → JS: {"type":"load","path":...,"markdown":...}
-// JS → C#: {"kind":"ready"} | {"kind":"open-requested"} | {"kind":"link-clicked","data":url}
+// JS → C#: {"kind":"ready"} | {"kind":"open-requested"} | {"kind":"link-clicked","data":url} | {"kind":"doc-link","data":relativeHref}
 
 export interface LoadDocument {
   type: 'load';
   path: string;
   markdown: string;
+  /** Document folder as a host-mapped https origin; relative images resolve against it. */
+  base?: string;
 }
 
-export type WebEventKind = 'ready' | 'open-requested' | 'link-clicked';
+export type WebEventKind = 'ready' | 'open-requested' | 'link-clicked' | 'doc-link';
 
 declare global {
   interface Window {
@@ -22,7 +24,7 @@ export function parseHostMessage(raw: string): LoadDocument | null {
   try {
     const m = JSON.parse(raw);
     return m?.type === 'load' && typeof m.path === 'string' && typeof m.markdown === 'string'
-      ? { type: 'load', path: m.path, markdown: m.markdown }
+      ? { type: 'load', path: m.path, markdown: m.markdown, ...(typeof m.base === 'string' && m.base ? { base: m.base } : {}) }
       : null;
   } catch {
     return null;

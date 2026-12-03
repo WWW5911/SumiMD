@@ -130,3 +130,45 @@ describe('everything together keeps the block invariant', () => {
     expect(blocks.map((b) => b.type)).toEqual(['front_matter', 'blockquote', 'paragraph', 'dl', 'footnote_block']);
   });
 });
+
+describe('heading ids (GitHub slugs)', () => {
+  const ids = (md: string) => [...html(md).querySelectorAll('h1,h2,h3')].map((h) => h.id);
+
+  it('lowercase, punctuation dropped, spaces → "-", CJK kept, prefixed', () => {
+    expect(ids("# Hello, World!\n## C++ & C# `code` here\n### 中文 標題（說明）\n## Foo_bar -- baz")).toEqual([
+      'user-content-hello-world', 'user-content-c--c-code-here', 'user-content-中文-標題說明', 'user-content-foo_bar----baz',
+    ]);
+  });
+
+  it('duplicates get -1, -2 — also when a heading is literally "x-1"', () => {
+    expect(ids('# A\n# A\n# A-1\n# A')).toEqual(['user-content-a', 'user-content-a-1', 'user-content-a-1-1', 'user-content-a-2']);
+  });
+
+  it('adding a duplicate above changes the identity of the heading below (live reload re-renders it)', () => {
+    const before = render('## Intro\n\ntext');
+    const after = render('## Intro\n\nnew\n\n## Intro\n\ntext');
+    expect(after.root.querySelectorAll('h2')[1].id).toBe('user-content-intro-1');
+    expect(after.blocks[2].key).not.toBe(before.blocks[0].key);
+  });
+});
+
+describe('relative images resolve against the host-mapped document folder', () => {
+  const base = 'https://mdv-0123abcd.example/docs/';
+  const srcs = (md: string, b?: string) => [...renderDocument(md, 'fast', b).root.querySelectorAll('img')].map((i) => i.getAttribute('src'));
+
+  it('markdown and raw-HTML images; absolute, data: and fragments unchanged', () => {
+    expect(srcs('![a](img/a.png) ![b](../b.png) ![c](/c.png) ![d](https://x.test/d.png) ![e](data:image/png;base64,AA==)', base)).toEqual([
+      'https://mdv-0123abcd.example/docs/img/a.png', 'https://mdv-0123abcd.example/b.png', 'https://mdv-0123abcd.example/c.png',
+      'https://x.test/d.png', 'data:image/png;base64,AA==',
+    ]);
+    expect(srcs('<p><img src="logo%20x.png" width="10"></p>', base)).toEqual(['https://mdv-0123abcd.example/docs/logo%20x.png']);
+  });
+
+  it('cannot climb out of the mapped origin', () => {
+    expect(srcs('![x](../../../../Windows/win.ini) ![y](..%2f..%2fsecret.png)', base).every((s) => s!.startsWith('https://mdv-0123abcd.example/'))).toBe(true);
+  });
+
+  it('no base (non-Windows host, welcome page) → left as written', () => {
+    expect(srcs('![a](img/a.png)')).toEqual(['img/a.png']);
+  });
+});

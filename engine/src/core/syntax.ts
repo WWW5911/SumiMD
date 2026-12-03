@@ -85,3 +85,63 @@ export function githubAlerts(md: Parser): void {
   md.renderer.rules.alert_title = (tokens, idx) =>
     `<p class="markdown-alert-title">${ALERT_TITLE[tokens[idx].meta?.kind as string] ?? 'Note'}</p>\n`;
 }
+
+/** GitHub's heading slug (github-slugger): lowercase, drop punctuation/symbols, spaces → "-". */
+export function slugify(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, '').replace(/ /g, '-');
+}
+
+/**
+ * Heading ids, GitHub-style: `user-content-<slug>`, duplicates `-1`, `-2`… The prefix (GitHub's
+ * too) keeps ids from clobbering DOM globals — e.g. "# Title" → "title" would shadow
+ * document.title lookups, and DOMPurify would strip it, breaking the trusted-path tripwire.
+ * `[x](#slug)` links resolve through the prefix in links.ts.
+ */
+export function headingIds(md: Parser): void {
+  md.core.ruler.after('inline', 'heading_ids', (state) => {
+    const seen = new Map<string, number>();
+    const t = state.tokens;
+    for (let i = 0; i + 1 < t.length; i++) {
+      if (t[i].type !== 'heading_open') continue;
+      const text = (t[i + 1].children ?? []).filter((c) => c.type === 'text' || c.type === 'code_inline').map((c) => c.content).join('');
+      const base = slugify(text);
+      let slug = base;
+      while (seen.has(slug)) {
+        const n = seen.get(base)! + 1;
+        seen.set(base, n);
+        slug = `${base}-${n}`;
+      }
+      seen.set(slug, 0);
+      t[i].attrSet('id', `user-content-${slug}`);
+    }
+  });
+}
+
+const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:|^\/\//i;
+
+/**
+ * Relative image src → the document's folder (the host maps it to a read-only virtual origin
+ * and passes its URL as env.base). Without a base, relative images stay as written.
+ */
+export function relativeImages(md: Parser): void {
+  const image = md.renderer.rules.image!;
+  md.renderer.rules.image = (tokens, idx, options, env, self) => {
+    const t = tokens[idx];
+    const src = t.attrGet('src');
+    if (env?.base && src) t.attrSet('src', rebase(String(src), String(env.base)));
+    return image(tokens, idx, options, env, self);
+  };
+}
+
+/**
+ * A relative URL against the document's base; absolute ones (any scheme, "//", "#") unchanged.
+ * URL resolution can't climb above the origin ("../" clamps at "/"), and "/" is the mapped root.
+ */
+export const rebase = (src: string, base: string): string => {
+  if (HAS_SCHEME.test(src) || src.startsWith('#')) return src;
+  try {
+    return new URL(src, base).href;
+  } catch {
+    return src;
+  }
+};

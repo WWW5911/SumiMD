@@ -86,6 +86,41 @@ Check 'syntax-tour' {
   } finally { Stop-App $app }
 }
 
+Check 'relative-13' {
+  # Root = rel\ (the folder of the file the user opened). secret.* sit one level above it.
+  $doc = "$Run\rel\doc.md"
+  $sections = foreach ($i in 1..60) { "## Section $i`n`n" + ("Filler text for section $i, long enough to wrap a few lines. " * 15) + "`n" }
+  $md = "# Relative`n`n[jump](#deep-target) [other](sub/other.md) [png](img/dot.png)`n`n" +
+    "![rel](img/dot.png) ![rootrel](/img/dot.png) <img id=`"raw`" src=`"img/dot.png`">`n`n" +
+    "![up](../secret.png) ![enc](..%2Fsecret.png) ![bs](..%5Csecret.png) ![enc2](%2e%2e/secret.png)`n`n" +
+    ($sections -join "`n") + "`n## Deep Target`n`nend`n`n" + ($sections[0..5] -join "`n")
+  [IO.File]::WriteAllText($doc, $md, (New-Object Text.UTF8Encoding $false))
+  $app = Start-App $Exe $Run $doc
+  try {
+    $imgJs = '(async () => { const imgs = [...document.querySelectorAll("#doc img")]; await Promise.all(imgs.map((i) => i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))); return imgs.map((i) => i.alt || i.id) .join(",") + "|" + imgs.map((i) => i.naturalWidth).join(","); })()'
+    $r = (Js $app $imgJs) -split '\|'
+    Assert ($r[1] -eq '1,1,1,0,0,0,0') "images (expect 3 in-root load, 4 escapes fail): $($r[0]) = $($r[1])"
+    # Exact heading jump despite content-visibility estimates.
+    $null = Js $app 'scrollTo(0, 0); true'
+    $null = Invoke-Cdp $app 'click' 'a[href="#deep-target"]'; Start-Sleep -Milliseconds 1200
+    $top = Js $app '"top:" + Math.round(document.getElementById("user-content-deep-target").getBoundingClientRect().top)'
+    Assert ($top -in 'top:0', 'top:1', 'top:-1') "#deep-target landed at $top px (expected 0)"
+    # Non-Markdown relative link: nothing happens.
+    $null = Invoke-Cdp $app 'click' 'a[href="img/dot.png"]'; Start-Sleep -Milliseconds 700
+    Assert ((Get-Title $app) -like 'doc.md*') "a relative .png link changed the document"
+    # Relative .md link opens in the viewer; the root stays rel\.
+    $null = Invoke-Cdp $app 'click' 'a[href="sub/other.md"]'
+    Assert (Wait-Until { (Get-Title $app) -like 'other.md*MdViewerr' } 5000) "sub/other.md did not open: '$(Get-Title $app)'"
+    $null = Invoke-Cdp $app 'click' 'a[href="../../secret.md"]'; Start-Sleep -Milliseconds 900
+    Assert ((Get-Title $app) -like 'other.md*') "a link outside the root opened: '$(Get-Title $app)'"
+    $null = Invoke-Cdp $app 'click' 'a[href="../doc.md"]'
+    Assert (Wait-Until { (Get-Title $app) -like 'doc.md*MdViewerr' } 5000) "../doc.md (inside the root) did not open"
+    $r2 = (Js $app $imgJs) -split '\|'
+    Assert ($r2[1] -eq '1,1,1,0,0,0,0') "images after navigating back: $($r2[1])"
+    "3 in-root images load, 4 escapes blocked, #slug jump exact ($top), .md links in-root only"
+  } finally { Stop-App $app }
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {
@@ -121,8 +156,8 @@ Check 'signoff-4-links' {
     Assert (@($s.sent).Count -eq 1 -and $s.sent[0].kind -eq 'link-clicked' -and $s.sent[0].data -eq 'https://example.com/page') "link not handed to the host"
     $null = Js $app 'window.__sent = []; true'
     $null = Invoke-Cdp $app 'click' 'a[href="other.md"]'; Start-Sleep -Milliseconds 700
-    $s = Js $app '({ url: location.href, n: window.__sent.length })'
-    Assert ($s.url -like 'https://0.0.0.1/*' -and $s.n -eq 0) "relative link escaped or was sent to the host"
+    $s = Js $app '({ url: location.href, sent: window.__sent })'
+    Assert ($s.url -like 'https://0.0.0.1/*' -and @($s.sent).Count -eq 1 -and $s.sent[0].kind -eq 'doc-link') "relative link navigated, or was not handed to the host as doc-link"
     $null = Js $app 'scrollTo(0, 0); true'
     $null = Invoke-Cdp $app 'click' 'a[href="#target-heading"]'; Start-Sleep -Milliseconds 700
     Assert ((Js $app 'scrollY') -gt 300) "in-page #link did not scroll"
@@ -131,7 +166,7 @@ Check 'signoff-4-links' {
     $before = @(Get-Process SystemSettings -ErrorAction SilentlyContinue).Count
     $null = Js $app 'window.open("ms-settings:privacy"); true'; Start-Sleep -Milliseconds 1500
     Assert (@(Get-Process SystemSettings -ErrorAction SilentlyContinue).Count -le $before) "ms-settings: was launched"
-    "external -> host, relative inert, #anchor scrolls, navigation cancelled, ms-settings refused"
+    "external -> host, relative -> doc-link, #anchor scrolls, navigation cancelled, ms-settings refused"
   } finally { Stop-App $app }
 }
 

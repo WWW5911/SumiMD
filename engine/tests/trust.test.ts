@@ -47,6 +47,8 @@ const hostileMarkdown = [
   'Ref[^x].\n\n[^x]: [y](javascript:alert(1)) note',
   'Term `<b>`\n: def [z](javascript:alert(1))',
   '==[m](javascript:alert(1))== H~<i>~O x^"onmouseover^ :smile:',
+  // Task 13: heading ids must never clobber DOM globals (DOMPurify strips such ids)
+  '# Title\n\n## location\n\n## cookie "onmouseover=alert(1)\n\n# Title',
 ];
 
 describe('trusted path: DOMPurify would change nothing on pure-Markdown blocks', () => {

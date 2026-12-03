@@ -56,8 +56,52 @@ static class WebViewGuard
 		};
 	}
 
+	// ponytail: one window, one web view → static. Per-window state if multi-window ever lands.
+	static CoreWebView2? _core;
+	static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Roots = new(StringComparer.OrdinalIgnoreCase); // host → root
+
+	/// <summary>
+	/// Serve <paramref name="root"/>'s images under its virtual host. Null until the web view is up.
+	/// Not SetVirtualHostNameToFolderMapping: measured, a mapping added after the page loaded never
+	/// resolves (ERR_NAME_NOT_RESOLVED), and it would expose every file type. Here each request goes
+	/// through LinkPolicy.RootImage — images only, never outside the root.
+	/// </summary>
+	public static string? MapRoot(string root)
+	{
+		if (_core is null) return null;
+		var host = LinkPolicy.HostFor(root);
+		Roots[host] = root;
+		return host;
+	}
+
+	static async void ServeRootImage(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
+	{
+		if (!Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var uri) || !Roots.TryGetValue(uri.Host, out var root)) return;
+		var deferral = e.GetDeferral();
+		try
+		{
+			var file = LinkPolicy.RootImage(root, uri.AbsolutePath);
+			var bytes = file is not null && File.Exists(file) ? await File.ReadAllBytesAsync(file) : null;
+			e.Response = bytes is null
+				? core.Environment.CreateWebResourceResponse(null, 404, "Not Found", "")
+				: core.Environment.CreateWebResourceResponse(new MemoryStream(bytes).AsRandomAccessStream(), 200, "OK",
+					$"Content-Type: {LinkPolicy.ImageTypes[Path.GetExtension(file!)]}\r\nCache-Control: no-cache");
+		}
+		catch (Exception ex) // async void: never let an IO error take the app down
+		{
+			System.Diagnostics.Debug.WriteLine($"[image] {ex.Message}");
+		}
+		finally
+		{
+			deferral.Complete();
+		}
+	}
+
 	static void Hook(CoreWebView2 core)
 	{
+		_core = core;
+		core.AddWebResourceRequestedFilter("https://mdv-*.example/*", CoreWebView2WebResourceContext.Image);
+		core.WebResourceRequested += (sender, e) => ServeRootImage(sender, e);
 		core.NavigationStarting += (_, e) =>
 		{
 			if (!IsApp(e.Uri)) e.Cancel = true;

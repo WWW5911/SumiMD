@@ -15,20 +15,29 @@ public partial class MainPage : ContentPage
 	DocumentWatcher? _watcher;
 	bool _engineReady;
 	bool _picking;
+	string? _root; // folder of the file the user opened; relative links and images stay inside it
 
 	public MainPage()
 	{
 		InitializeComponent();
 		Web.RawMessageReceived += OnWebMessage;
 #if WINDOWS
-		Platforms.Windows.WebViewGuard.Attach(Web, path => MainThread.BeginInvokeOnMainThread(() => _ = LoadAsync(path)));
+		Platforms.Windows.WebViewGuard.Attach(Web, path => MainThread.BeginInvokeOnMainThread(() => _ = OpenFileAsync(path)));
 #endif
 
 		// "Open with…" / a file dropped on the exe arrives as the first argument.
 		var args = Environment.GetCommandLineArgs();
-		if (args.Length > 1 && File.Exists(args[1])) _ = LoadAsync(args[1]);
+		if (args.Length > 1 && File.Exists(args[1])) _ = OpenFileAsync(args[1]);
 	}
 
+	/// <summary>A file the USER chose (dialog, drop, command line): its folder becomes the root.</summary>
+	Task OpenFileAsync(string path)
+	{
+		_root = Path.GetDirectoryName(Path.GetFullPath(path));
+		return LoadAsync(path);
+	}
+
+	/// <summary>Load into the current root (also used by relative links, which keep the root).</summary>
 	async Task LoadAsync(string path)
 	{
 		try
@@ -68,8 +77,19 @@ public partial class MainPage : ContentPage
 		if (Window is not null)
 			Window.Title = _current.Path.Length == 0 ? "MdViewerr" : $"{Path.GetFileName(_current.Path)} — MdViewerr";
 		if (_engineReady)
-			Web.SendRawMessage(BridgeJson.Serialize(_current));
+			Web.SendRawMessage(BridgeJson.Serialize(_current with { Base = BaseUrl() }));
 	});
+
+	/// <summary>Where relative images resolve: the document's folder under the mapped root, or null.</summary>
+	string? BaseUrl()
+	{
+		if (_root is null || _current.Path.Length == 0) return null;
+#if WINDOWS
+		return Platforms.Windows.WebViewGuard.MapRoot(_root) is null ? null : LinkPolicy.BaseUrl(_root, _current.Path);
+#else
+		return null; // ponytail: macOS needs a WKURLSchemeHandler for the same mapping
+#endif
+	}
 
 	async Task OpenAsync()
 	{
@@ -91,7 +111,7 @@ public partial class MainPage : ContentPage
 				}),
 			}))?.FullPath;
 #endif
-			if (path is not null) await LoadAsync(path);
+			if (path is not null) await OpenFileAsync(path);
 		}
 		finally
 		{
@@ -109,6 +129,10 @@ public partial class MainPage : ContentPage
 			case "link-clicked": // the engine never navigates; C# decides what may leave the app
 				if (LinkPolicy.ExternalLink(ev.Data) is { } uri)
 					MainThread.BeginInvokeOnMainThread(() => _ = Launcher.Default.OpenAsync(uri));
+				break;
+			case "doc-link": // relative link: Markdown under the root opens here; anything else is ignored
+				if (_root is not null && _current.Path.Length > 0 && LinkPolicy.DocumentLink(_root, _current.Path, ev.Data) is { } target)
+					MainThread.BeginInvokeOnMainThread(() => _ = LoadAsync(target));
 				break;
 			case "ready":
 				_engineReady = true;

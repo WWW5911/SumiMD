@@ -22,7 +22,7 @@ function topAnchor(root: HTMLElement): { index: number; el: Element; top: number
 function show(doc: LoadDocument): void {
   const host = document.getElementById('doc');
   if (!host) return;
-  const view = renderDocument(doc.markdown);
+  const view = renderDocument(doc.markdown, 'fast', doc.base);
 
   if (!current || doc.path === '' || doc.path !== current.path) {
     host.replaceChildren(view.root); // a different document: fresh page, from the top

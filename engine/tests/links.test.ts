@@ -38,10 +38,29 @@ describe('links never navigate the web view', () => {
     expect(sent()).toEqual([{ kind: 'link-clicked', data: 'https://example.com' }]);
   });
 
-  it('relative file links do nothing in V1 (and are not mistaken for app-origin https)', () => {
-    const e = click('[other](other.md)');
+  it.each([
+    ['other.md'], ['sub/dir/x.md#part'], ['../up.md'], ['/root.md'], ['image.png'],
+  ])('relative %s → "doc-link" to the host (which applies the root/extension policy)', (href) => {
+    const e = click(`[x](${href})`);
     expect(e.defaultPrevented).toBe(true);
-    expect(send).not.toHaveBeenCalled();
+    expect(sent()).toEqual([{ kind: 'doc-link', data: href }]);
+  });
+
+  it.each([['javascript:alert(1)'], ['file:///C:/x.md'], ['ms-settings:privacy'], ['//evil.test/x.md']])(
+    '%s → nothing at all', (href) => {
+      document.body.innerHTML = `<a href="${href}">x</a>`;
+      const e = new MouseEvent('click', { bubbles: true, cancelable: true });
+      document.querySelector('a')!.dispatchEvent(e);
+      expect(e.defaultPrevented).toBe(true);
+      expect(send).not.toHaveBeenCalled();
+    });
+
+  it('"#slug" finds a heading through the GitHub user-content- prefix', () => {
+    document.body.replaceChildren(renderDocument('[go](#deep-dive)\n\n## Deep Dive').root);
+    const h = document.getElementById('user-content-deep-dive')!;
+    h.scrollIntoView = vi.fn();
+    document.querySelector('a')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(h.scrollIntoView).toHaveBeenCalled();
   });
 
   it('"#id" scrolls within the page instead of navigating', () => {
