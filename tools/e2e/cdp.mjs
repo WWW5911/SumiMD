@@ -4,6 +4,7 @@
 //   node cdp.mjs <port> eval  <base64 JS>     -> {"ok":true,"value":...}
 //   node cdp.mjs <port> click <base64 CSS>    -> trusted mouse click on the element's centre
 //   node cdp.mjs <port> ctrl-o                -> trusted Ctrl+O keystroke inside the page
+//   node cdp.mjs <port> key <b64 chord>     -> trusted chord, e.g. ctrl+shift+o
 //   node cdp.mjs <port> errors                -> reload; uncaught exceptions + console/log errors
 //
 // Arguments are base64 so callers never fight shell quoting (PowerShell 5.1 strips quotes).
@@ -71,6 +72,18 @@ if (cmd === 'eval') {
   await call('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key });
   await call('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
   ws.close(); out({ ok: true, value: 'Ctrl+O' });
+} else if (cmd === 'key') {
+  // Trusted chord, e.g. "ctrl+shift+o", "ctrl+f", "enter", "f3" (letters, Enter, Escape, F1-F12).
+  const parts = decode(arg).toLowerCase().split('+');
+  const name = parts.pop();
+  const modifiers = (parts.includes('alt') ? 1 : 0) | (parts.includes('ctrl') ? 2 : 0) | (parts.includes('shift') ? 8 : 0);
+  const named = { enter: ['Enter', 'Enter', 13], escape: ['Escape', 'Escape', 27] };
+  const [key, code, vk] = named[name] ?? (/^f\d+$/.test(name) ? [name.toUpperCase(), name.toUpperCase(), 111 + Number(name.slice(1))]
+    : [modifiers & 8 ? name.toUpperCase() : name, `Key${name.toUpperCase()}`, name.toUpperCase().charCodeAt(0)]);
+  const ev = { modifiers, key, code, windowsVirtualKeyCode: vk };
+  await call('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...ev });
+  await call('Input.dispatchKeyEvent', { type: 'keyUp', ...ev });
+  ws.close(); out({ ok: true, value: decode(arg) });
 } else if (cmd === 'errors') {
   const errors = [];
   ws.addEventListener('message', (ev) => {

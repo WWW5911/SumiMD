@@ -6,10 +6,12 @@ import { matchBlock, type Rendered } from './core/anchor';
 import { patchBlocks } from './core/patch';
 import { bindFind } from './find';
 import { bindLinks } from './links';
+import { bindOutline } from './outline';
 import { bindShortcuts } from './shortcuts';
 
 let current: (Rendered & { path: string; root: HTMLElement }) | undefined;
 const find = bindFind(() => current?.root ?? null);
+const outline = bindOutline(() => current?.root ?? null);
 
 /** First block visible at the top of the viewport, and where its top sits on screen. */
 function topAnchor(root: HTMLElement): { index: number; el: Element; top: number } | undefined {
@@ -24,6 +26,14 @@ function topAnchor(root: HTMLElement): { index: number; el: Element; top: number
 function show(doc: LoadDocument): void {
   const host = document.getElementById('doc');
   if (!host) return;
+  // After the frame that paints this document (rAF, then a task): measure load → painted (tools/e2e,
+  // Task 20), then build the outline — built in the same frame it added ~0.3 s to a 1 MB first paint
+  // (measured: median ~0.97 s vs ~0.67 s; after the paint: ~0.69 s vs ~0.67 s).
+  const start = performance.now();
+  requestAnimationFrame(() => setTimeout(() => {
+    performance.measure('mdv:show', { start });
+    outline.refresh();
+  }));
   const view = renderDocument(doc.markdown, 'fast', doc.base);
 
   if (!current || doc.path === '' || doc.path !== current.path) {

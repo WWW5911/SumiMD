@@ -161,6 +161,38 @@ Check 'find-14' {
   } finally { Stop-App $app }
 }
 
+Check 'outline-15' {
+  $doc = "$Run\outline.md"
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $sections = foreach ($i in 1..80) { "## Section $i`n`n" + ("Body text for section $i that wraps over a few lines. " * 14) + "`n`n### Detail $i`n`nmore`n" }
+  $md = "# Outline`n`n" + ($sections -join "`n")
+  [IO.File]::WriteAllText($doc, $md, $utf8)
+  $app = Start-App $Exe $Run $doc
+  $current = 'document.querySelector("nav.outline a[aria-current]")?.textContent ?? ""'
+  try {
+    Assert ((Js $app 'document.querySelectorAll("nav.outline a").length') -eq 161) "outline entries: $(Js $app 'document.querySelectorAll("nav.outline a").length') (expected 161)"
+    # Real (trusted) chord: WebView2 must hand Ctrl+Shift+O to the page, not to a browser accelerator.
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+o'; Start-Sleep -Milliseconds 300
+    Assert (Js $app 'document.querySelector("nav.outline").hidden') "Ctrl+Shift+O did not hide the outline"
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+o'; Start-Sleep -Milliseconds 300
+    Assert (-not (Js $app 'document.querySelector("nav.outline").hidden')) "Ctrl+Shift+O did not show it again"
+    Assert ((Js $app 'document.activeElement?.closest("nav.outline") ? "in" : "out"') -eq 'in') "toggling on did not focus the outline (keyboard use)"
+    # Click far down: lands exactly, and the tracker follows.
+    $null = Invoke-Cdp $app 'click' 'nav.outline a[href="#user-content-section-60"]'; Start-Sleep -Milliseconds 1200
+    $top = Js $app '"top:" + Math.round(document.getElementById("user-content-section-60").getBoundingClientRect().top)'
+    Assert ($top -in 'top:0', 'top:1', 'top:-1') "outline click landed at $top"
+    Assert ((Js $app $current) -eq 'Section 60') "current section after click: '$(Js $app $current)'"
+    for ($i = 0; $i -lt 6; $i++) { $null = Js $app 'document.getElementById("user-content-detail-12").scrollIntoView(); true'; Start-Sleep -Milliseconds 250 }
+    Assert ((Js $app $current) -eq 'Detail 12') "tracker after scrolling: '$(Js $app $current)'"
+    # Live reload rebuilds the tree.
+    [IO.File]::WriteAllText($doc, $md + "`n## Added Later`n", $utf8)
+    Assert (Wait-Until { (Js $app '[...document.querySelectorAll("nav.outline a")].some((a) => a.textContent === "Added Later")') } 5000) "outline did not follow the live reload"
+    $ms = Js $app 'Math.round(Math.max(...performance.getEntriesByName("mdv:outline").map((e) => e.duration)))'
+    Assert ($ms -lt 20) "outline build took $ms ms"
+    "161 entries, Ctrl+Shift+O toggles + focuses, click lands exactly ($top), tracker follows, live reload, build <= $ms ms"
+  } finally { Stop-App $app }
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {

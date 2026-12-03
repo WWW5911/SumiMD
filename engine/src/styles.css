@@ -116,3 +116,23 @@ dl dd { margin: 0 0 0 1.5em; }
 .find-bar output { min-width: 4em; text-align: center; color: var(--muted); font-size: 0.85em; font-variant-numeric: tabular-nums; }
 .find-bar button { font: inherit; border: 0; background: none; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
 .find-bar button:hover, .find-bar button:focus-visible { background: var(--code-bg); }
+
+/* Outline (Task 15). ponytail: functional look; Phase 5 owns the visual design. */
+.outline { position: fixed; inset: 0 auto 0 0; width: 260px; overflow: auto; padding: 24px 12px 48px 16px;
+  font-size: 0.85em; line-height: 1.45; border-right: 1px solid var(--border); background: var(--bg); box-sizing: border-box; }
+.outline[hidden] { display: none; }
+.outline ul { list-style: none; margin: 0; padding-left: 0.9em; }
+.outline > ul { padding-left: 0; }
+.outline li { position: relative; }
+.outline a { display: block; padding: 2px 6px; color: var(--muted); text-decoration: none; border-radius: 4px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Off-screen entries skip layout, so a 9k-heading outline lays out what's visible (~40 ms to build + show, measured).
+   A leaf entry is one line, so the estimate is exact; a branch is under-estimated until first seen, then remembered. */
+.outline li { content-visibility: auto; contain-intrinsic-size: auto 1.45em; }
+.outline a:hover, .outline a:focus-visible { color: var(--fg); background: var(--code-bg); }
+.outline a[aria-current] { color: var(--link); font-weight: 600; }
+.outline .fold { position: absolute; left: -1.1em; top: 0.2em; width: 1.1em; padding: 0; border: 0; background: none;
+  color: var(--muted); cursor: pointer; font-size: 0.8em; }
+.outline .fold::before { content: "▾"; }
+.outline .fold[aria-expanded="false"]::before { content: "▸"; }
+body.with-outline #doc { margin-left: max(280px, calc((100vw - 880px) / 2)); }
