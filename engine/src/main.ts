@@ -4,10 +4,12 @@ import { connect, type LoadDocument } from './bridge';
 import { renderDocument } from './core';
 import { matchBlock, type Rendered } from './core/anchor';
 import { patchBlocks } from './core/patch';
+import { bindFind } from './find';
 import { bindLinks } from './links';
 import { bindShortcuts } from './shortcuts';
 
 let current: (Rendered & { path: string; root: HTMLElement }) | undefined;
+const find = bindFind(() => current?.root ?? null);
 
 /** First block visible at the top of the viewport, and where its top sits on screen. */
 function topAnchor(root: HTMLElement): { index: number; el: Element; top: number } | undefined {
@@ -28,6 +30,7 @@ function show(doc: LoadDocument): void {
     host.replaceChildren(view.root); // a different document: fresh page, from the top
     window.scrollTo(0, 0);
     current = { markdown: doc.markdown, blocks: view.blocks, path: doc.path, root: view.root };
+    find.refresh();
     return;
   }
 
@@ -47,6 +50,7 @@ function show(doc: LoadDocument): void {
     }
   }
   current = { ...next, path: doc.path, root: current.root };
+  find.refresh();
 }
 
 bindShortcuts();

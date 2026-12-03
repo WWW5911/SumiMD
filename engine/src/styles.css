@@ -105,3 +105,14 @@ dl dt { font-weight: 600; margin-top: 1em; }
 dl dd { margin: 0 0 0 1.5em; }
 .footnotes { font-size: 0.875em; color: var(--muted); }
 .footnote-ref a, .footnote-backref { text-decoration: none; }
+
+/* Find (Task 14). ponytail: functional look; Phase 5 owns the visual design. */
+::highlight(find) { background: #fff8c5; }
+::highlight(find-current) { background: #ffb02e; }
+.find-bar { position: fixed; top: 8px; right: 16px; display: flex; gap: 4px; align-items: center; padding: 6px 8px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); z-index: 10; }
+.find-bar[hidden] { display: none; }
+.find-bar input { width: 220px; font: inherit; padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; }
+.find-bar output { min-width: 4em; text-align: center; color: var(--muted); font-size: 0.85em; font-variant-numeric: tabular-nums; }
+.find-bar button { font: inherit; border: 0; background: none; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
+.find-bar button:hover, .find-bar button:focus-visible { background: var(--code-bg); }

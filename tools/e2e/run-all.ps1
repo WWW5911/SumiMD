@@ -121,6 +121,46 @@ Check 'relative-13' {
   } finally { Stop-App $app }
 }
 
+Check 'find-14' {
+  # ~1 MB: mixed case + CJK (built from code points: this script stays ASCII-only).
+  $cjk = [string]::new([char[]](0x4E2D, 0x6587, 0x641C, 0x5C0B))   # "Chinese search" in Chinese
+  $section = "## Section`n`nThe Quick brown fox, the QUICK dog, $cjk text and more filler words here.`n`n- item quick`n- item two`n"
+  $doc = "$Run\find.md"
+  [IO.File]::WriteAllText($doc, "# Find`n`n" + ($section * [math]::Ceiling(1000000 / $section.Length)), (New-Object Text.UTF8Encoding $false))
+  $app = Start-App $Exe $Run $doc
+  try {
+    $js = @'
+(async () => {
+  const key = (t, k, o = {}) => t.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+  key(document, 'f', { ctrlKey: true });
+  const bar = document.querySelector('.find-bar'), input = bar.querySelector('input'), out = bar.querySelector('output');
+  const focused = document.activeElement === input;
+  const type = (q) => { input.value = q; const t = performance.now(); input.dispatchEvent(new Event('input')); return performance.now() - t; };
+  const ms = [type('quick'), type('QUICK'), type('quick')].sort((a, b) => a - b)[1];
+  const quick = out.textContent, painted = CSS.highlights.get('find')?.size ?? -1;
+  const cjk = (type(QUERY), out.textContent);
+  type('quick');
+  for (let i = 0; i < 5; i++) key(input, 'Enter');
+  await new Promise((r) => setTimeout(r, 400));
+  const cur = [...CSS.highlights.get('find-current')][0].getBoundingClientRect();
+  const visible = cur.top >= 0 && cur.bottom <= innerHeight;
+  const stepped = out.textContent;
+  key(input, 'Escape');
+  return JSON.stringify({ focused, ms: Math.round(ms), quick, painted, cjk, stepped, visible, closed: bar.hidden, cleared: !CSS.highlights.has('find') });
+})()
+'@
+    $r = (Js $app $js.Replace('QUERY', "'" + $cjk.Substring(2) + "'")) | ConvertFrom-Json
+    $n = [regex]::Matches($section, 'quick', 'IgnoreCase').Count * [math]::Ceiling(1000000 / $section.Length)
+    Assert $r.focused "Ctrl+F did not focus the find input"
+    Assert ($r.quick -eq "1/$n" -and $r.painted -eq $n) "quick: count '$($r.quick)', painted $($r.painted), expected $n"
+    Assert ($r.cjk -like '1/*' -and $r.cjk -ne '1/0') "CJK search: $($r.cjk)"
+    Assert ($r.stepped -eq "6/$n" -and $r.visible) "Enter x5 -> '$($r.stepped)', current match visible=$($r.visible)"
+    Assert ($r.closed -and $r.cleared) "Esc did not close and clear"
+    Assert ($r.ms -lt 200) "1 MB search took $($r.ms) ms (target < 200)"
+    "keyboard-only, case-insensitive ($n matches), CJK ($($r.cjk)), 1 MB search $($r.ms) ms"
+  } finally { Stop-App $app }
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {
