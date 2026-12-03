@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- Second security layer (core/sanitize.ts is the first): no inline script, no plugins,
+       no frames — even if markup slipped past the sanitizer it could not execute.
+       style 'unsafe-inline': table alignment attributes + CodeMirror's highlight styles. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>md_viewerr</title>
+</head>
+<body>
+  <main id="doc"></main>
+  <!-- MAUI serves this on request (not auto-injected). 404s harmlessly in `npm run dev`. -->
+  <script src="_framework/hybridwebview.js"></script>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

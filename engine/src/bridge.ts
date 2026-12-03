@@ -1,0 +1,48 @@
+// The only crossing between the C# shell and the engine (spec: Boundaries).
+// C# → JS: {"type":"load","path":...,"markdown":...}
+// JS → C#: {"kind":"ready"} | {"kind":"open-requested"} | {"kind":"link-clicked","data":url}
+
+export interface LoadDocument {
+  type: 'load';
+  path: string;
+  markdown: string;
+}
+
+export type WebEventKind = 'ready' | 'open-requested' | 'link-clicked';
+
+declare global {
+  interface Window {
+    // Provided by MAUI's _framework/hybridwebview.js; absent in a plain browser.
+    HybridWebView?: { SendRawMessage(message: string): void };
+  }
+}
+
+/** Parse a raw host message. Anything not a well-formed load → null. */
+export function parseHostMessage(raw: string): LoadDocument | null {
+  try {
+    const m = JSON.parse(raw);
+    return m?.type === 'load' && typeof m.path === 'string' && typeof m.markdown === 'string'
+      ? { type: 'load', path: m.path, markdown: m.markdown }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function postEvent(kind: WebEventKind, data?: string): void {
+  window.HybridWebView?.SendRawMessage(JSON.stringify(data === undefined ? { kind } : { kind, data }));
+}
+
+/**
+ * Listen for documents from the host, then announce readiness (host replies with a load).
+ * Returns false in a plain browser (dev loop), where there is no host.
+ */
+export function connect(onLoad: (doc: LoadDocument) => void): boolean {
+  if (!window.HybridWebView) return false;
+  window.addEventListener('HybridWebViewMessageReceived', (e) => {
+    const doc = parseHostMessage((e as CustomEvent<{ message: string }>).detail?.message ?? '');
+    if (doc) onLoad(doc);
+  });
+  postEvent('ready');
+  return true;
+}

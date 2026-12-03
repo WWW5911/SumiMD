@@ -1,0 +1,61 @@
+import './styles.css';
+import { connect, type LoadDocument } from './bridge';
+import { renderDocument } from './core';
+import { matchBlock, type Rendered } from './core/anchor';
+import { patchBlocks } from './core/patch';
+import { bindLinks } from './links';
+import { bindShortcuts } from './shortcuts';
+
+let current: (Rendered & { path: string; root: HTMLElement }) | undefined;
+
+/** First block visible at the top of the viewport, and where its top sits on screen. */
+function topAnchor(root: HTMLElement): { index: number; el: Element; top: number } | undefined {
+  const blocks = root.children;
+  for (let i = 0; i < blocks.length; i++) {
+    const top = blocks[i].getBoundingClientRect();
+    if (top.bottom > 0) return { index: i, el: blocks[i], top: top.top };
+  }
+  return undefined;
+}
+
+function show(doc: LoadDocument): void {
+  const host = document.getElementById('doc');
+  if (!host) return;
+  const view = renderDocument(doc.markdown);
+
+  if (!current || doc.path === '' || doc.path !== current.path) {
+    host.replaceChildren(view.root); // a different document: fresh page, from the top
+    window.scrollTo(0, 0);
+    current = { markdown: doc.markdown, blocks: view.blocks, path: doc.path, root: view.root };
+    return;
+  }
+
+  // Live reload of the same file: patch only the changed blocks, then keep the reader's place.
+  const anchor = topAnchor(current.root);
+  const prev: Rendered = { markdown: current.markdown, blocks: current.blocks };
+  patchBlocks(current.root, prev, view, doc.markdown);
+  const next: Rendered = { markdown: doc.markdown, blocks: view.blocks };
+
+  if (anchor && anchor.el.isConnected) {
+    window.scrollBy(0, anchor.el.getBoundingClientRect().top - anchor.top); // same node: exact
+  } else if (anchor) {
+    const j = matchBlock(prev, anchor.index, next); // the anchor block itself was edited
+    if (j >= 0) {
+      current.root.children[j].scrollIntoView({ block: 'start' });
+      window.scrollBy(0, -anchor.top);
+    }
+  }
+  current = { ...next, path: doc.path, root: current.root };
+}
+
+bindShortcuts();
+bindLinks();
+const hosted = connect(show);
+if (!hosted) {
+  // Plain-browser dev loop (`npm run dev`): no MAUI host, so render a sample.
+  show({
+    type: 'load',
+    path: 'dev-sample.md',
+    markdown: '# Dev sample\n\nNo host — running in a browser.\n\n- [x] engine\n- [ ] shell',
+  });
+}

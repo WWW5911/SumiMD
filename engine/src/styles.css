@@ -1,0 +1,80 @@
+/* Default reading stylesheet (V1 ships one; theming is Deferred). Light only, on purpose:
+   CodeMirror's default highlight colours are tuned for a light background. */
+
+:root {
+  color-scheme: light;
+  --fg: #1f2328;
+  --muted: #59636e;
+  --border: #d1d9e0;
+  --bg: #ffffff;
+  --code-bg: #f6f8fa;
+  --link: #0969da;
+}
+
+html { background: var(--bg); }
+body {
+  margin: 0;
+  color: var(--fg);
+  /* Segoe UI for Latin, Microsoft JhengHei so Traditional Chinese renders properly. */
+  font: 16px/1.65 "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
+  overflow-wrap: break-word;
+}
+#doc { max-width: 880px; margin: 0 auto; padding: 24px 40px 96px; }
+
+/* --- Blocks ---------------------------------------------------------------------- */
+
+.md-block {
+  /* Skip layout/paint of off-screen blocks: ~1 s → ~0.1 s for a 1 MB doc (tasks/plan.md). */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 3em;
+  margin-block: 0.9em;
+}
+/* content-visibility contains each block, so child margins stop collapsing across
+   blocks (spacing would double). Spacing lives on the wrapper instead. */
+.md-block > :first-child { margin-top: 0; }
+.md-block > :last-child { margin-bottom: 0; }
+.md-block.md-heading { margin-top: 1.6em; } /* engine-tagged type; :has() cost ~90 ms at 1 MB */
+.md-block:first-child { margin-top: 0; }
+
+/* --- Text ------------------------------------------------------------------------ */
+
+h1, h2, h3, h4, h5, h6 { line-height: 1.25; font-weight: 600; }
+h1, h2 { padding-bottom: 0.3em; border-bottom: 1px solid var(--border); }
+h1 { font-size: 2em; }
+h2 { font-size: 1.5em; }
+h3 { font-size: 1.25em; }
+h4 { font-size: 1em; }
+h5 { font-size: 0.875em; }
+h6 { font-size: 0.85em; color: var(--muted); }
+
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+blockquote { margin: 0; padding: 0 1em; color: var(--muted); border-left: 0.25em solid var(--border); }
+hr { height: 0.25em; padding: 0; border: 0; background: var(--border); }
+img { max-width: 100%; }
+kbd {
+  padding: 0.15em 0.4em; font: 0.8em "Cascadia Code", Consolas, monospace;
+  border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; background: var(--code-bg);
+}
+
+/* --- Lists ----------------------------------------------------------------------- */
+
+ul, ol { padding-left: 2em; }
+li + li { margin-top: 0.25em; }
+.task-list-item { list-style: none; }
+.task-list-item input[type="checkbox"] { margin: 0 0.45em 0 -1.5em; vertical-align: middle; }
+
+/* --- Code ------------------------------------------------------------------------ */
+
+code, pre { font-family: "Cascadia Code", Consolas, "Microsoft JhengHei", monospace; font-size: 0.875em; }
+:not(pre) > code { padding: 0.15em 0.4em; border-radius: 6px; background: var(--code-bg); }
+pre { padding: 14px 16px; overflow: auto; line-height: 1.5; border-radius: 8px; background: var(--code-bg); }
+pre > code { font-size: 1em; }
+
+/* --- Tables ---------------------------------------------------------------------- */
+
+table { display: block; max-width: 100%; overflow: auto; border-collapse: collapse; }
+th, td { padding: 6px 13px; border: 1px solid var(--border); }
+th { font-weight: 600; background: var(--code-bg); }
+tr:nth-child(2n) td { background: #f6f8fa99; }

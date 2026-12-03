@@ -1,0 +1,29 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- Link pure shell code instead of referencing the MAUI app (no WinUI runtime in tests). -->
+  <ItemGroup>
+    <Compile Include="..\..\src\MdViewerr\Bridge\Messages.cs" Link="Bridge\Messages.cs" />
+    <Compile Include="..\..\src\MdViewerr\Services\DocumentLoader.cs" Link="Services\DocumentLoader.cs" />
+    <Compile Include="..\..\src\MdViewerr\Services\DocumentWatcher.cs" Link="Services\DocumentWatcher.cs" />
+    <Compile Include="..\..\src\MdViewerr\Services\LinkPolicy.cs" Link="Services\LinkPolicy.cs" />
+  </ItemGroup>
+
+</Project>

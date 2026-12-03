@@ -1,0 +1,17 @@
+# Build output
+bin/
+obj/
+TestResults/
+
+# Engine: dependencies and the generated web-view assets
+# (`dotnet build` runs `npm ci` + `npm run build` itself, so a fresh clone just builds)
+engine/node_modules/
+src/MdViewerr/Resources/Raw/webview/
+
+# IDE
+.vs/
+*.user
+
+# Third-party repositories kept alongside this project (they have their own .git)
+reverse-skill/
+agent-skills/
