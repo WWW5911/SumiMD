@@ -18,8 +18,15 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/language-data": "^6.5.2",
     "@lezer/highlight": "^1.2.5",
+    "@vscode/markdown-it-katex": "^1.1.2",
     "dompurify": "^3.5.1",
+    "katex": "^0.19.1",
     "markdown-it": "^15.0.3",
     "style-mod": "^4.1.5"
+  },
+  "overrides": {
+    "@vscode/markdown-it-katex": {
+      "katex": "$katex"
+    }
   }
 }

@@ -1,3 +1,4 @@
+import 'katex/dist/katex.min.css'; // KaTeX fonts ship as local assets (CSP: 'self')
 import './styles.css';
 import { connect, type LoadDocument } from './bridge';
 import { renderDocument } from './core';

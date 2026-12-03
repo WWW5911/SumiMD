@@ -1,5 +1,10 @@
 import MarkdownIt from 'markdown-it';
 import type { MarkdownIt as Parser } from 'markdown-it'; // default export is the constructor; this is the instance type
+import katexModule from '@vscode/markdown-it-katex';
+
+// The plugin ships as CommonJS ({ __esModule, default: fn }). Vitest unwraps the default export,
+// Vite's production bundle does not — md.use() then got an object and the app rendered blank.
+const katexPlugin = (katexModule as unknown as { default?: typeof katexModule }).default ?? katexModule;
 
 export type { Parser };
 
@@ -40,9 +45,23 @@ function taskLists(md: Parser): void {
     `<input type="checkbox" disabled${tokens[idx].meta?.checked ? ' checked' : ''}>`;
 }
 
+/**
+ * Math (spec/SPEC-math.md): `$…$` and `$$…$$` become math tokens, so Markdown never touches
+ * the TeX inside (no stripped `\{` `\;` `\,` `\|`), rendered by KaTeX — the FAST channel.
+ * ponytail: the strict channel (MathJax) would switch on RenderContext.mode here; Deferred.
+ */
+const katexOptions = {
+  throwOnError: false, // invalid TeX renders as a visible error in place
+  trust: false,        // NEVER true: it lets \href / \url / \html* emit links and attributes
+  strict: 'ignore',    // CJK/emoji inside \text{} are fine; don't spam the console
+  maxSize: 50,         // cap user-specified sizes (em), e.g. \rule{1e6em}{1em}
+} as const;
+
 // CommonMark + GFM: the 'default' preset adds tables and strikethrough on top of CommonMark.
 // html: GFM allows raw HTML; blocks containing it are sanitized (core/sanitize.ts).
 // linkify: GFM autolinks (bare URLs).
 export function createParser(): Parser {
-  return new MarkdownIt('default', { html: true, linkify: true, typographer: false }).use(taskLists);
+  return new MarkdownIt('default', { html: true, linkify: true, typographer: false })
+    .use(taskLists)
+    .use(katexPlugin, katexOptions);
 }

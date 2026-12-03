@@ -7,5 +7,8 @@ export default defineConfig({
     // Built engine ships inside the MAUI app (MauiAsset: Resources/Raw/**).
     outDir: '../src/MdViewerr/Resources/Raw/webview',
     emptyOutDir: true,
+    // Never inline assets as data: URIs — the CSP only allows 'self' (KaTeX's small fonts were
+    // being inlined and then blocked). Local files cost nothing in a desktop app.
+    assetsInlineLimit: 0,
   },
 });

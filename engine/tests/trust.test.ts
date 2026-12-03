@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import DOMPurify from 'dompurify';
 import { describe, expect, it } from 'vitest';
 import { toBlocks } from '../src/core/blocks';
 import { createParser } from '../src/core/parse';
@@ -50,6 +51,48 @@ describe('trusted path: DOMPurify would change nothing on pure-Markdown blocks',
       const html = md.renderer.render(b.tokens, md.options, {});
       expect(serialize(sanitizeToFragment(html))).toBe(parsed(html));
     }
+  });
+});
+
+// KaTeX output also takes the trusted path (math tokens are not raw HTML), so the same
+// tripwire must hold for hostile TeX. Runs with trust:false (spec/SPEC-math.md).
+const hostileTex = [
+  '$\\href{javascript:alert(1)}{click}$',
+  '$\\url{javascript:alert(1)}$',
+  '$\\htmlClass{evil}{x} \\htmlStyle{background:url(javascript:alert(1))}{y}$',
+  '$\\htmlId{x}{y} \\htmlData{foo=bar}{z}$',
+  '$\\includegraphics{https://evil.test/track.png}$',
+  '$\\text{<img src=x onerror=alert(1)>}$',
+  '$x</span><script>alert(1)</script>$',
+  '$$\n\\text{<script>alert(1)</script>} \\href{javascript:alert(1)}{y}\n$$',
+  '$\\frac{1}{$ broken <b>tex</b> after', // error path echoes TeX: must be escaped
+];
+
+// The ONE accepted difference: DOMPurify bans MathML <semantics>/<annotation>, which KaTeX uses
+// to carry the original TeX as plain text (accessibility, copying a formula). The ban exists
+// because of <annotation-xml> (an HTML integration point, mXSS vector); <annotation> is
+// text-only, KaTeX never emits <annotation-xml> (asserted below), and we parse KaTeX output
+// exactly once (no sanitize→serialize→reparse cycle for mXSS to exploit).
+const katexAware = (html: string) =>
+  serialize(DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true, ADD_TAGS: ['semantics', 'annotation'], ADD_ATTR: ['encoding'] })!);
+
+describe('trusted path: KaTeX output for hostile TeX', () => {
+  it.each(hostileTex)('%s', (src) => {
+    const blocks = toBlocks(src, md);
+    for (const b of blocks) {
+      if (hasRawHtml(b)) continue; // (the last case's "<b>" is real HTML → DOMPurify path, fine)
+      const html = md.renderer.render(b.tokens, md.options, {});
+      expect(katexAware(html)).toBe(parsed(html));
+      const t = document.createElement('template');
+      t.innerHTML = html;
+      expect(t.content.querySelector('script, img, a[href], annotation-xml')).toBeNull(); // no links/images from TeX
+    }
+  });
+
+  it('the only element DOMPurify would drop from benign math is the TeX annotation', () => {
+    const html = md.renderer.render(toBlocks('$x^2$', md)[0].tokens, md.options, {});
+    expect(serialize(sanitizeToFragment(html))).not.toContain('annotation'); // production sanitizer: stricter
+    expect(katexAware(html)).toBe(parsed(html)); // …and that is the whole difference
   });
 });
 

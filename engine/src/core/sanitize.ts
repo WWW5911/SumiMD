@@ -9,6 +9,9 @@ import type { Block } from './blocks';
 //    output without raw HTML. Such blocks skip DOMPurify (it was ~2/3 of render time).
 //  * A block WITH raw HTML goes through DOMPurify, one block at a time, so unbalanced
 //    markup can't escape its block or spoof another block's id.
+//  * Math tokens are not raw HTML: KaTeX output takes the trusted path too (trust:false, see
+//    core/parse.ts). Its only DOMPurify-visible difference is the text-only TeX <annotation>
+//    — reasoned and pinned in tests/trust.test.ts.
 //  * Second layer: the web view's CSP (engine/index.html) forbids inline script, so even a
 //    bypass here can't execute.
 //
