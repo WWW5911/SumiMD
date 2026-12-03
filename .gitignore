@@ -2,6 +2,7 @@
 bin/
 obj/
 TestResults/
+dist/
 
 # Engine: dependencies and the generated web-view assets
 # (`dotnet build` runs `npm ci` + `npm run build` itself, so a fresh clone just builds)

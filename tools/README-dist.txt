@@ -1,0 +1,10 @@
+MdViewerr — Markdown viewer for Windows
+
+Run:      MdViewerr.exe
+Open:     Ctrl+O · drag a .md file onto the window · or "Open with" → MdViewerr.exe
+Live:     the view follows the file as it is saved
+
+Requires: Windows 10 (1809+) or 11, x64. Nothing else to install.
+
+First run: if Windows shows "Windows protected your PC", choose More info → Run anyway
+(the app is not code-signed). Tip: right-click the zip → Properties → Unblock, then extract.
