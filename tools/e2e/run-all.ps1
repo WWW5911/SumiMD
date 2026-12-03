@@ -1,0 +1,235 @@
+# End-to-end checks against a built MdViewerr.exe. ASCII-only (Windows PowerShell 5.1).
+#
+#   powershell -ExecutionPolicy Bypass -File tools\e2e\run-all.ps1 [-Exe <path>] [-IncludeMouse] [-IncludePerf] [-Only a,b]
+#
+# Every app instance gets its own WebView2 profile (independent of any window you have open)
+# and is closed by its own process id. -IncludeMouse runs real drag-and-drop: it moves your
+# mouse for a few seconds, drops only onto the test window, and puts the cursor back.
+param(
+  [string]$Exe = "",
+  [switch]$IncludeMouse,
+  [switch]$IncludePerf,
+  [string]$Only = ""          # comma-separated check names (a string: arrays don't survive powershell -File)
+)
+$ErrorActionPreference = 'Stop'
+$OnlyList = @($Only -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })   # new name: $Only stays [string]-typed
+. "$PSScriptRoot\lib.ps1"
+if (-not $Exe) { $Exe = Join-Path $Repo "src\MdViewerr\bin\Debug\net10.0-windows10.0.19041.0\win-x64\MdViewerr.exe" }
+$Exe = (Resolve-Path $Exe).Path
+$Run = New-TestRun
+$results = New-Object System.Collections.ArrayList
+
+function Assert([bool]$Condition, [string]$Message) { if (-not $Condition) { throw $Message } }
+function Check([string]$Name, [scriptblock]$Body, [string]$SkipReason = "") {
+  if ($OnlyList.Count -and $OnlyList -notcontains $Name) { return }
+  if ($SkipReason) { [void]$results.Add([pscustomobject]@{ Check = $Name; Result = 'SKIP'; Detail = $SkipReason }); return }
+  Write-Host ("... {0}" -f $Name)
+  try { $detail = & $Body; [void]$results.Add([pscustomobject]@{ Check = $Name; Result = 'PASS'; Detail = "$detail" }) }
+  catch { [void]$results.Add([pscustomobject]@{ Check = $Name; Result = 'FAIL'; Detail = $_.Exception.Message }) }
+}
+
+# ---------------------------------------------------------------------------------------------
+Check 'startup-clean' {
+  $app = Start-App $Exe $Run
+  try {
+    $errors = @(Invoke-Cdp $app 'errors')
+    Assert ($errors.Count -eq 0) ("startup errors: " + ($errors -join ' | '))
+    "no exceptions or console errors"
+  } finally { Stop-App $app }
+}
+
+Check 'signoff-1-math' {
+  $app = Start-App $Exe $Run "$Run\math.md"
+  try {
+    $r = Js $app @'
+(async () => {
+  await document.fonts.ready;
+  const doc = document.getElementById('doc');
+  const walker = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement.closest('.katex, .katex-display') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+  let raw = 0; for (let n; (n = walker.nextNode()); ) raw += (n.textContent.match(/\$/g) || []).length;
+  const display = doc.querySelectorAll('.katex-display').length;
+  return { raw, inline: doc.querySelectorAll('.katex').length - display, display,
+    errors: doc.querySelectorAll('.katex-error').length,
+    fonts: [...document.fonts].filter((f) => f.family.replace(/"/g, '').startsWith('KaTeX') && f.status === 'loaded').length };
+})()
+'@
+    Assert ($r.raw -eq 2) "raw `$ outside math = $($r.raw) (expected 2: the currency line)"
+    Assert ($r.inline -eq 7 -and $r.display -eq 4) "formulas inline=$($r.inline) display=$($r.display) (expected 7 / 4)"
+    Assert ($r.errors -eq 0) "KaTeX errors: $($r.errors)"
+    Assert ($r.fonts -gt 0) "no KaTeX font loaded (CSP / data: URI regression?)"
+    "7 inline + 4 display, 0 errors, currency literal, $($r.fonts) KaTeX fonts loaded"
+  } finally { Stop-App $app }
+}
+
+Check 'open-dialog' {
+  $app = Start-App $Exe $Run
+  try {
+    Assert ((Js $app 'document.querySelector("h1")?.textContent') -eq 'md_viewerr') "welcome page not shown"
+    Invoke-OpenMenu $app
+    $dlg = Wait-Dialog $app
+    Assert ($dlg -ne [IntPtr]::Zero) "File > Open did not show the dialog"
+    Assert (-not [MdvWin]::IsWindowEnabled($app.Process.MainWindowHandle)) "main window not disabled while the dialog is open"
+    Assert ([MdvWin]::TypeAndOpen($dlg, "$Run\picked.md")) "could not type into the dialog"
+    Assert (Wait-Until { (Get-Title $app) -like 'picked.md*MdViewerr' } 5000) "title did not follow: '$(Get-Title $app)'"
+    Assert ((Js $app 'document.querySelector("h1")?.textContent') -eq 'Opened via the file dialog') "picked file content not rendered"
+    $null = Invoke-Cdp $app 'ctrl-o'
+    $dlg2 = Wait-Dialog $app
+    Assert ($dlg2 -ne [IntPtr]::Zero) "Ctrl+O in the web view did not open the dialog"
+    Assert (Close-Dialog $app $dlg2) "dialog did not close on Cancel"
+    Assert ((Get-Title $app) -like 'picked.md*') "Cancel changed the document"
+    $null = Invoke-Cdp $app 'ctrl-o'
+    $dlg3 = Wait-Dialog $app 8
+    Assert ($dlg3 -ne [IntPtr]::Zero -and $dlg3 -ne $dlg2) "second Ctrl+O did not open a new dialog (guard not reset)"
+    Assert (Close-Dialog $app $dlg3) "second dialog did not close"
+    Assert (Wait-Until { [MdvWin]::IsWindowEnabled($app.Process.MainWindowHandle) } 3000) "main window not re-enabled"
+    "menu + dialog + Ctrl+O + cancel + modal all OK"
+  } finally { Stop-App $app }
+}
+
+Check 'signoff-4-links' {
+  $app = Start-App $Exe $Run "$Run\links.md"
+  try {
+    $null = Js $app 'window.__sent = []; window.HybridWebView.SendRawMessage = (m) => window.__sent.push(JSON.parse(m)); true'
+    $null = Invoke-Cdp $app 'click' 'a[href^="https"]'; Start-Sleep -Milliseconds 700
+    $s = Js $app '({ url: location.href, sent: window.__sent })'
+    Assert ($s.url -like 'https://0.0.0.1/*') "external link navigated the web view to $($s.url)"
+    Assert (@($s.sent).Count -eq 1 -and $s.sent[0].kind -eq 'link-clicked' -and $s.sent[0].data -eq 'https://example.com/page') "link not handed to the host"
+    $null = Js $app 'window.__sent = []; true'
+    $null = Invoke-Cdp $app 'click' 'a[href="other.md"]'; Start-Sleep -Milliseconds 700
+    $s = Js $app '({ url: location.href, n: window.__sent.length })'
+    Assert ($s.url -like 'https://0.0.0.1/*' -and $s.n -eq 0) "relative link escaped or was sent to the host"
+    $null = Js $app 'scrollTo(0, 0); true'
+    $null = Invoke-Cdp $app 'click' 'a[href="#target-heading"]'; Start-Sleep -Milliseconds 700
+    Assert ((Js $app 'scrollY') -gt 300) "in-page #link did not scroll"
+    $null = Js $app 'location.href = "https://example.com/"; true'; Start-Sleep -Milliseconds 1500
+    Assert ((Js $app 'location.href') -like 'https://0.0.0.1/*') "scripted navigation away was not cancelled"
+    $before = @(Get-Process SystemSettings -ErrorAction SilentlyContinue).Count
+    $null = Js $app 'window.open("ms-settings:privacy"); true'; Start-Sleep -Milliseconds 1500
+    Assert (@(Get-Process SystemSettings -ErrorAction SilentlyContinue).Count -le $before) "ms-settings: was launched"
+    "external -> host, relative inert, #anchor scrolls, navigation cancelled, ms-settings refused"
+  } finally { Stop-App $app }
+}
+
+Check 'signoff-3-live-reload' {
+  $doc = "$Run\live.md"
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $sections = foreach ($i in 1..40) {
+    $title = if ($i -eq 25) { 'Testing Strategy' } else { "Section $i" }
+    "## $title`n`n" + (("Paragraph text for section $i. " * 12) + "`n`n") + "- point one`n- point two`n"
+  }
+  $orig = "# Live reload fixture`n`n" + ($sections -join "`n")
+  [IO.File]::WriteAllText($doc, $orig, $utf8)
+  $app = Start-App $Exe $Run $doc
+  $topJs = '(() => { const b = [...document.querySelectorAll(".md-block")].find((x) => x.getBoundingClientRect().bottom > 1); return (b ? b.textContent.trim().slice(0, 40) : ""); })()'
+  try {
+    # content-visibility estimates off-screen heights; blocks rendered after the jump shift the
+    # target, so re-anchor until the layout settles (same issue Tasks 13/15 must handle in-app).
+    for ($i = 0; $i -lt 6; $i++) {
+      $null = Js $app '[...document.querySelectorAll("h2")].find((h) => h.textContent === "Testing Strategy").closest(".md-block").scrollIntoView(); true'
+      Start-Sleep -Milliseconds 300
+      $anchor = Js $app $topJs
+      if ($anchor -eq 'Testing Strategy') { break }
+    }
+    Assert ($anchor -eq 'Testing Strategy') "could not scroll to the anchor (top = '$anchor')"
+    $saves = [ordered]@{
+      'append at end'    = $orig + "`n`nLIVE-MARKER at the end`n"
+      'insert at top'    = "LIVE-MARKER at the top`n`n" + $orig
+      'edit in the middle' = $orig.Replace("## Testing Strategy`n", "## Testing Strategy`n`nLIVE-MARKER mid edit`n")
+    }
+    foreach ($k in $saves.Keys) {
+      [IO.File]::WriteAllText($doc, $saves[$k], $utf8)
+      Assert (Wait-Until { Js $app 'document.body.textContent.includes("LIVE-MARKER")' } 4000) "$k`: view did not update"
+      Start-Sleep -Milliseconds 300
+      $top = Js $app $topJs
+      Assert ($top -eq 'Testing Strategy') "$k`: reading position lost (top = '$top')"
+      [IO.File]::WriteAllText($doc, $orig, $utf8)
+      $null = Wait-Until { -not (Js $app 'document.body.textContent.includes("LIVE-MARKER")') } 4000
+    }
+    "3 save styles update the view; reader stays on 'Testing Strategy'"
+  } finally { Stop-App $app }
+}
+
+Check 'error-path' {
+  $locked = "$Run\locked.md"; Set-Content $locked "# x" -Encoding ascii
+  $fs = [IO.File]::Open($locked, 'Open', 'ReadWrite', 'None')
+  try {
+    $app = Start-App $Exe $Run $locked
+    try {
+      Start-Sleep -Seconds 2
+      Assert (-not $app.Process.HasExited) "app crashed on an unreadable file"
+      Assert ((Js $app 'document.querySelector("h1")?.textContent') -eq "Couldn't open the file") "no error page"
+      "locked file -> error page, app alive"
+    } finally { Stop-App $app }
+  } finally { $fs.Dispose() }
+}
+
+$edge = Find-Edge
+Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
+  $index = Join-Path (Split-Path $Exe) "webview\index.html"
+  $csp = [regex]::Match((Get-Content $index -Raw), 'content="(default-src[^"]+)"').Groups[1].Value
+  Assert ([bool]$csp) "no CSP in $index"
+  $payload = @'
+<script>document.title = 'PWNED:inline-script'</script>
+<img src="x" onerror="document.title = 'PWNED:onerror'">
+<iframe src="data:text/html,<script>parent.document.title='PWNED:iframe'</script>"></iframe>
+'@
+  $page = { param($head) "<!DOCTYPE html><html><head><meta charset=`"utf-8`">$head<title>safe</title></head><body>$payload</body></html>" }
+  Set-Content "$Run\attack.html" (& $page "<meta http-equiv=`"Content-Security-Policy`" content=`"$csp`">") -Encoding utf8
+  Set-Content "$Run\control.html" (& $page "") -Encoding utf8
+  # Edge logs harmless diagnostics to stderr; under 'Stop' PowerShell 5.1 turns those into errors.
+  $title = { param($f) $ErrorActionPreference = 'Continue'
+    $d = & $edge --headless=new --disable-gpu --no-first-run --user-data-dir="$Run\edge-profile" --dump-dom ("file:///" + ($f -replace '\\', '/')) 2>$null | Out-String
+    [regex]::Match($d, '<title>(.*?)</title>').Groups[1].Value }
+  $withCsp = & $title "$Run\attack.html"; $without = & $title "$Run\control.html"
+  Assert ($without -like 'PWNED*') "control page did not execute the payload (test would prove nothing): '$without'"
+  Assert ($withCsp -eq 'safe') "CSP let a payload run: '$withCsp'"
+  "payloads run without CSP ('$without'), blocked with it"
+}
+
+$mouseSkip = if (-not $IncludeMouse) { 'needs -IncludeMouse (moves the mouse)' } else { '' }
+Check 'signoff-2-drag-drop' -SkipReason $mouseSkip -Body {
+  $app = Start-App $Exe $Run
+  try {
+    $r = powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$E2E\drag-sim.ps1" -File "$Run\picked.md" -TargetHwnd $app.Process.MainWindowHandle.ToInt64()
+    Assert ("$r" -notmatch 'CANCELLED') "drag cancelled by the safety guard: $r"
+    Assert (Wait-Until { (Get-Title $app) -like 'picked.md*MdViewerr' } 5000) "drop did not open the file ($r)"
+  } finally { Stop-App $app }
+  $app = Start-App $Exe $Run
+  try {
+    $null = powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$E2E\drag-sim.ps1" -File "$Run\picked.md" -TargetHwnd $app.Process.MainWindowHandle.ToInt64() -QuickExit
+    Start-Sleep -Seconds 2
+    Assert (-not $app.Process.HasExited) ("app crashed when the drag source vanished, exit 0x{0:X8}" -f $app.Process.ExitCode)
+  } finally { Stop-App $app }
+  "real drag opens the file; survives the source vanishing"
+}
+
+$perfSkip = if (-not $IncludePerf) { 'needs -IncludePerf' } elseif (-not $edge) { 'Microsoft Edge not found' } else { '' }
+Check 'perf-1mb' -SkipReason $perfSkip -Body {
+  $engine = Join-Path $Repo "engine"
+  $port = Get-FreePort
+  $vite = Start-Process node -ArgumentList "node_modules/vite/bin/vite.js", "--port", $port, "--strictPort" -WorkingDirectory $engine -PassThru -WindowStyle Hidden
+  try {
+    Assert (Wait-Until { try { (Invoke-WebRequest "http://localhost:$port/perf.html" -UseBasicParsing -TimeoutSec 60).StatusCode -eq 200 } catch { $false } } 180000) "vite did not start"
+    $ErrorActionPreference = 'Continue'   # Edge stderr diagnostics (see csp-layer)
+    $runs = foreach ($i in 1..3) {
+      $d = & $edge --headless=new --disable-gpu --no-first-run --user-data-dir="$Run\edge-profile" --dump-dom "http://localhost:$port/perf.html?bytes=1000000" 2>$null | Out-String
+      ([regex]::Match($d, '<pre id="result">(.*?)</pre>').Groups[1].Value | ConvertFrom-Json).renderAttachLayoutMs
+    }
+    $median = ($runs | Sort-Object)[1]
+    Assert ($median -lt 1000) "1 MB median $median ms - gross regression (target < 500 on a quiet machine)"
+    $note = if ($median -lt 500) { 'within target' } else { 'over 500: re-measure on a quiet machine' }
+    "1 MB render+layout median $median ms ($($runs -join '/')) - $note"
+  } finally { Stop-Process -Id $vite.Id -Confirm:$false -ErrorAction SilentlyContinue }
+}
+
+# ---------------------------------------------------------------------------------------------
+Remove-Item $Run -Recurse -Force -ErrorAction SilentlyContinue
+Write-Host ""
+Write-Host ("MdViewerr e2e - " + $Exe)
+$results | Format-Table -AutoSize -Wrap | Out-String -Width 220 | Write-Host
+$failed = @($results | Where-Object Result -eq 'FAIL').Count
+$passed = @($results | Where-Object Result -eq 'PASS').Count
+if ($failed) { Write-Host "$failed check(s) FAILED"; exit 1 }
+if (-not $passed) { Write-Host "NO checks ran (check -Only names) - not a pass"; exit 2 }
+Write-Host "$passed check(s) passed"; exit 0

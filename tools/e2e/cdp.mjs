@@ -1,0 +1,93 @@
+// Minimal Chrome DevTools Protocol client for the app's WebView2 page.
+// The app must be started with --remote-debugging-port (see lib.ps1 Start-App).
+//
+//   node cdp.mjs <port> eval  <base64 JS>     -> {"ok":true,"value":...}
+//   node cdp.mjs <port> click <base64 CSS>    -> trusted mouse click on the element's centre
+//   node cdp.mjs <port> ctrl-o                -> trusted Ctrl+O keystroke inside the page
+//   node cdp.mjs <port> errors                -> reload; uncaught exceptions + console/log errors
+//
+// Arguments are base64 so callers never fight shell quoting (PowerShell 5.1 strips quotes).
+const [port, cmd, arg] = process.argv.slice(2);
+const decode = (b64) => Buffer.from(b64 ?? '', 'base64').toString('utf8');
+const out = (o) => { console.log(JSON.stringify(o)); process.exit(o.ok === false ? 1 : 0); };
+
+let page;
+for (let i = 0; i < 80 && !page; i++) {
+  try {
+    const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+    page = targets.find((t) => t.type === 'page');
+  } catch { /* not listening yet */ }
+  if (!page) await new Promise((r) => setTimeout(r, 250));
+}
+if (!page) out({ ok: false, error: 'no page target (is the app running with the debug port?)' });
+
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener('open', r));
+let nextId = 1;
+const call = (method, params = {}) => new Promise((resolve) => {
+  const id = nextId++;
+  const onMsg = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.id === id) { ws.removeEventListener('message', onMsg); resolve(m); }
+  };
+  ws.addEventListener('message', onMsg);
+  ws.send(JSON.stringify({ id, method, params }));
+});
+const evaluate = async (expression) => {
+  const r = await call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (r.error) return { ok: false, error: r.error.message };
+  if (r.result.exceptionDetails) return { ok: false, error: r.result.exceptionDetails.exception?.description ?? r.result.exceptionDetails.text };
+  return { ok: true, value: r.result.result.value };
+};
+
+// Wait for the APP page (not the initial about:blank) to have rendered blocks.
+if (cmd !== 'errors') {
+  for (let i = 0; i < 100; i++) {
+    const r = await evaluate('location.href.startsWith("https://0.0.0.1/") && document.querySelectorAll(".md-block").length > 0');
+    if (r.ok && r.value) break;
+    await new Promise((res) => setTimeout(res, 100));
+  }
+}
+
+if (cmd === 'eval') {
+  let r;
+  for (let attempt = 0; attempt < 3; attempt++) { // a reload can destroy the context mid-call
+    r = await evaluate(decode(arg));
+    if (r.ok || !/context was destroyed|Cannot find context/i.test(r.error)) break;
+    await new Promise((res) => setTimeout(res, 300));
+  }
+  ws.close(); out(r);
+} else if (cmd === 'click') {
+  const sel = JSON.stringify(decode(arg));
+  const r = await evaluate(`(() => { const el = document.querySelector(${sel}); if (!el) return null;
+    el.scrollIntoView({ block: 'center' }); const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+  if (!r.ok || !r.value) { ws.close(); out({ ok: false, error: 'element not found: ' + decode(arg) }); }
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await call('Input.dispatchMouseEvent', { type, x: r.value.x, y: r.value.y, button: 'left', clickCount: 1 });
+  }
+  ws.close(); out({ ok: true, value: r.value });
+} else if (cmd === 'ctrl-o') {
+  const key = { modifiers: 2, key: 'o', code: 'KeyO', windowsVirtualKeyCode: 79 };
+  await call('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key });
+  await call('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
+  ws.close(); out({ ok: true, value: 'Ctrl+O' });
+} else if (cmd === 'errors') {
+  const errors = [];
+  ws.addEventListener('message', (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.method === 'Runtime.exceptionThrown') {
+      const d = m.params.exceptionDetails;
+      errors.push('exception: ' + (d.exception?.description ?? d.text).split('\n')[0]);
+    } else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
+      errors.push('console.error: ' + m.params.args.map((a) => a.value ?? a.description).join(' ').slice(0, 200));
+    } else if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') {
+      errors.push('log: ' + m.params.entry.text.slice(0, 160) + (m.params.entry.url ? ' [' + m.params.entry.url.slice(0, 100) + ']' : ''));
+    }
+  });
+  await call('Runtime.enable'); await call('Log.enable'); await call('Page.enable');
+  await call('Page.reload', { ignoreCache: true });
+  await new Promise((r) => setTimeout(r, 3000));
+  ws.close(); out({ ok: true, value: errors });
+} else {
+  ws.close(); out({ ok: false, error: 'unknown command: ' + cmd });
+}
