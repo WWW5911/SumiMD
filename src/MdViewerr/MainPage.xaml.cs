@@ -296,6 +296,35 @@ public partial class MainPage : ContentPage
 
 	void OnExportPdfClicked(object? sender, EventArgs e) => ShowExportDialog();
 
+	TaskCompletionSource<string>? _exportHtml;
+
+	/// <summary>Export ▸ HTML (Task 30b): the engine's standalone page, images + fonts inlined by the host.</summary>
+	async Task ExportHtmlAsync()
+	{
+#if WINDOWS
+		if (!_engineReady || _picking || Active is not { } doc) return;
+		_picking = true;
+		try
+		{
+			var hwnd = WinRT.Interop.WindowNative.GetWindowHandle((Microsoft.UI.Xaml.Window)Window!.Handler!.PlatformView!);
+			var path = await Platforms.Windows.NativeFilePicker.SaveFileAsync(hwnd, "Export HTML", "Web page", ".html", Path.ChangeExtension(Path.GetFileName(doc.Doc.Path), ".html"));
+			if (path is null) return;
+			_exportHtml = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+			Web.SendRawMessage(BridgeJson.Serialize(new ExportHtml()));
+			if (await Task.WhenAny(_exportHtml.Task, Task.Delay(60_000)) != _exportHtml.Task) return;
+			var html = await Platforms.Windows.WebViewGuard.InlineAsync(_exportHtml.Task.Result);
+			try { await File.WriteAllTextAsync(path, html, new System.Text.UTF8Encoding(false)); }
+			catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await DisplayAlertAsync("Export HTML", $"Couldn't write {path}.", "OK"); }
+		}
+		finally
+		{
+			_picking = false;
+		}
+#else
+		await Task.CompletedTask;
+#endif
+	}
+
 	// Export ▸ PDF (Task 30a): the engine shows the settings dialog; its answer ('export-pdf') comes back here.
 	readonly string _exportFile = PdfSettings.DefaultFile();
 	TaskCompletionSource<bool>? _exportReady; // true = the page printed dark
@@ -414,6 +443,9 @@ public partial class MainPage : ContentPage
 				break;
 			case "export-pdf": // the dialog's Export: settings JSON (validated by PdfSettings.Parse)
 				MainThread.BeginInvokeOnMainThread(() => _ = ExportPdfAsync(ev.Data));
+				break;
+			case "export-html-data": // the standalone page the engine built (Export ▸ HTML)
+				if (ev.Data is { } page) _exportHtml?.TrySetResult(page);
 				break;
 			case "export-ready": // the page is prepared (TOC, title, theme)
 				_exportReady?.TrySetResult(ev.Data == "dark");

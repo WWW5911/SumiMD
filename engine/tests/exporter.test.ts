@@ -78,3 +78,31 @@ describe('preparing the page', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('standalone HTML (Task 30b)', () => {
+  it('the document without app chrome, no script, a closed CSP, CSS inlined with app paths', async () => {
+    const { standaloneHtml } = await import('../src/exporter');
+    const style = document.createElement('style');
+    style.textContent = 'h1 { color: red; } .x { background: url("/assets/a.png"); } .y { content: "</style><script>alert(1)</script>"; }';
+    document.head.append(style);
+    const root = document.createElement('article');
+    root.className = 'md-doc enter';
+    root.innerHTML = '<div class="md-block md-heading changed"><h1 id="user-content-t">T &amp; <b>x</b></h1></div>'
+      + '<div class="md-block md-fence"><figure class="code-block"><button class="code-copy">Copy</button><pre>code</pre></figure></div>'
+      + '<p><span class="img-blocked"><code>C:\\x.png</code></span><img hidden src="https://mdv-local.example/i?b=1&amp;h=x"><img alt="ok" src="https://mdv-local.example/i?b=1&amp;h=y"></p>';
+    const html = await standaloneHtml(root, 'T & "x"');
+    style.remove();
+    expect(html.startsWith('<!DOCTYPE html>')).toBe(true);
+    expect(html).toContain(`content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"`);
+    expect(html).toContain('<title>T &amp; &quot;x&quot;</title>');
+    expect(html).not.toMatch(/<script/i);                 // even the one inside a CSS string is escaped
+    expect(html).not.toMatch(/\son[a-z]+=/i);
+    expect(html).not.toContain('code-copy');
+    expect(html).not.toContain('img-blocked');
+    expect(html).not.toMatch(/<img[^>]*hidden/);
+    expect(html).toContain('alt="ok"');
+    expect(html).toContain('url("/assets/a.png")');
+    expect(html).toContain('id="user-content-t"');
+    expect(html).not.toMatch(/class="[^"]*\b(changed|enter)\b/);
+  });
+});

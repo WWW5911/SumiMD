@@ -24,7 +24,8 @@ export interface PdfSettings {
 export interface ExportDialog { type: 'export-dialog'; format: 'pdf'; settings: PdfSettings }
 export interface ExportPrepare { type: 'export-prepare'; toc: boolean; theme: 'light' | 'follow' }
 export interface ExportDone { type: 'export-done' }
-export type ExportMessage = ExportDialog | ExportPrepare | ExportDone;
+export interface ExportHtml { type: 'export-html' }
+export type ExportMessage = ExportDialog | ExportPrepare | ExportDone | ExportHtml;
 
 const DEFAULTS: PdfSettings = { paper: 'A4', margins: 'default', customMm: 15, header: false, headerText: '{title}', footer: true, footerText: '{page} / {total}', toc: false, theme: 'light' };
 const PAPERS = ['A4', 'Letter', 'Legal', 'B5'] as const;
@@ -32,6 +33,7 @@ const MARGINS = ['default', 'narrow', 'none', 'custom'] as const;
 
 export function parseExportMessage(m: Record<string, unknown>): ExportMessage | null {
   if (m.type === 'export-done') return { type: 'export-done' };
+  if (m.type === 'export-html') return { type: 'export-html' };
   if (m.type === 'export-prepare') return { type: 'export-prepare', toc: m.toc === true, theme: m.theme === 'follow' ? 'follow' : 'light' };
   if (m.type !== 'export-dialog' || m.format !== 'pdf') return null;
   const s = (m.settings ?? {}) as Partial<PdfSettings>;
@@ -173,4 +175,51 @@ function freezeTokens(doc: Document): void {
 export function finishExport(_doc: Document = document): void {
   for (const f of undo.reverse()) f();
   undo = [];
+}
+
+/**
+ * Export ▸ HTML (Task 30b): one self-contained page — the rendered document (already sanitized), the engine's CSS,
+ * no script, a CSP that allows nothing from outside. The host then inlines images (same decision as the preview)
+ * and fonts as data: URIs. UI chrome and refused images are left out; heading anchors and footnote links still work.
+ */
+export async function standaloneHtml(root: Element, title: string, doc: Document = document): Promise<string> {
+  const clone = root.cloneNode(true) as Element;
+  // Not the reader's content: code Copy buttons, placeholders (and the images they stand for), an export TOC.
+  for (const e of clone.querySelectorAll('.code-copy, .img-blocked, img[hidden], .export-toc')) e.remove();
+  for (const e of clone.querySelectorAll('.md-block')) e.classList.remove('changed');
+  clone.classList.remove('enter', 'switch');
+
+  // Fonts actually in use (KaTeX has ~20 faces; most documents load a few).
+  const used = new Set<string>();
+  doc.fonts?.forEach((f) => { if (f.status === 'loaded') used.add(f.family.replace(/["']/g, '')); });
+  // The stylesheets' own text, not re-serialized rules: Chromium serializes a shorthand holding var()
+  // ("font: var(--text)/var(--leading) …") as empty longhands, which lost the body font (measured in Edge).
+  let css = '';
+  for (const sheet of doc.styleSheets) {
+    const base = sheet.href ?? doc.baseURI;
+    let text = '';
+    if (sheet.href) {
+      try { text = await (await fetch(sheet.href)).text(); } catch { continue; } // same origin (the app's assets)
+    } else text = sheet.ownerNode?.textContent ?? '';
+    text = text.replace(/@font-face\s*\{[^}]*\}/g, (face) => {
+      const family = /font-family:\s*([^;}]+)/.exec(face)?.[1].replace(/["']/g, '').trim() ?? '';
+      return used.has(family) ? face : '';
+    });
+    // Same-origin url(...) → an app path the host inlines ("/assets/x.woff2"); anything else dropped.
+    css += text.replace(/url\((["']?)([^)"']+)\1\)/g, (all, _q, u: string) => {
+      if (u.startsWith('data:')) return all;
+      try {
+        const abs = new URL(u, base);
+        return abs.origin === doc.location?.origin ? `url("${abs.pathname}")` : 'none';
+      } catch {
+        return 'none';
+      }
+    }) + '\n';
+  }
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  return '<!DOCTYPE html>\n<html lang="' + esc(doc.documentElement.lang || 'en') + '"><head><meta charset="utf-8">'
+    + '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; font-src data:">'
+    + '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="generator" content="MdViewerr">'
+    + `<title>${esc(title)}</title><style>\n${css.replace(/</g, '\\3c ')}</style></head>` // "<" only occurs in CSS strings / comments, where \3c is the same
+    + `<body><div id="doc">${clone.outerHTML}</div></body></html>\n`;
 }

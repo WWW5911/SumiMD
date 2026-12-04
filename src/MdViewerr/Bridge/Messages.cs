@@ -87,6 +87,12 @@ public sealed record ExportPrepare(bool Toc, string Theme)
 	public string Type => "export-prepare";
 }
 
+/// <summary>C# → JS: Export ▸ HTML — answer 'export-html-data' with the standalone page (Task 30b).</summary>
+public sealed record ExportHtml
+{
+	public string Type => "export-html";
+}
+
 /// <summary>C# → JS: the PDF is written (or failed): undo the preparation.</summary>
 public sealed record ExportDone
 {
@@ -129,6 +135,8 @@ public static class BridgeJson
 	public static string Serialize(ExportPrepare prepare) => JsonSerializer.Serialize(prepare, Options);
 
 	public static string Serialize(ExportDone done) => JsonSerializer.Serialize(done, Options);
+
+	public static string Serialize(ExportHtml html) => JsonSerializer.Serialize(html, Options);
 
 	/// <summary>Malformed or kind-less messages → null (the web view is a trust boundary).</summary>
 	public static WebEvent? ParseEvent(string raw)

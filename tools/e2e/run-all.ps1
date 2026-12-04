@@ -288,6 +288,60 @@ Check 'pdf-30a' {
   } finally { Stop-App $app; Remove-Item Env:MDV_COLOR_SCHEME -ErrorAction SilentlyContinue }
 }
 
+Check 'html-30b' {
+  # Task 30b: Export > HTML -> one self-contained file. Opened offline in another browser (Edge, headless): images,
+  # math fonts and highlighting all there, zero requests, no script; the image the preview blocks isn't in it.
+  $edge = Find-Edge
+  Assert ([bool]$edge) "Microsoft Edge not found (needed to open the export in another browser)"
+  $png = [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+  New-Item -ItemType Directory "$Run\h30\img" -Force | Out-Null
+  [IO.File]::WriteAllBytes("$Run\h30\img\dot.png", $png)
+  [IO.File]::WriteAllBytes("$Run\out30.png", $png)
+  $md = "# Standalone`n`nInline `$E = mc^2`$ and a footnote.[^1]`n`n`$`$`n\int_0^1 x^2\,dx`n`$`$`n`n" + '```ts' + "`nconst a: number = 1;`n" + '```' +
+    "`n`n| a | b |`n|---|--:|`n| x | 1 |`n`n![dot](img/dot.png)`n`n![out](../out30.png)`n`n[^1]: The note.`n"
+  [IO.File]::WriteAllText("$Run\h30\doc.md", $md, (New-Object Text.UTF8Encoding $false))
+  $out = "$Run\h30\export.html"
+  $app = Start-App $Exe $Run "$Run\h30\doc.md"
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .katex") && !!document.querySelector("#doc .img-blocked")' } 15000) "document not rendered (or the outside image not blocked)"
+    $exp = Open-AppMenu $app 'Export'
+    $exp.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    Assert (Wait-Until { [bool](Find-InApp $app (ByName ('HTML' + [char]0x2026))) } 4000) "Export > HTML... missing"
+    (Find-InApp $app (ByName ('HTML' + [char]0x2026))).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $dlg = Wait-Dialog $app
+    Assert ($dlg -ne [IntPtr]::Zero) "Export HTML showed no Save dialog"
+    Assert ([MdvWin]::TypeAndOpen($dlg, $out)) "could not type into the Save dialog"
+    Assert (Wait-Until { (Test-Path $out) -and (Get-Item $out).Length -gt 1000 } 20000) "no HTML written"
+    Start-Sleep -Milliseconds 500
+  } finally { Stop-App $app }
+
+  $html = [IO.File]::ReadAllText($out)
+  Assert ($html -notmatch '(?i)<script') "a <script> in the export"
+  Assert ($html -notmatch '(?i)\son[a-z]+\s*=') "an on* attribute in the export"
+  Assert ($html -match "default-src 'none'") "no CSP in the export"
+  Assert ($html -notmatch 'https://mdv-') "an app URL left in the export (not inlined)"
+  Assert ($html -match 'data:image/png;base64,') "image not inlined"
+  Assert ($html -match 'data:font/woff2;base64,') "fonts not inlined"
+
+  # Another browser, offline, its own profile: what loads, and that nothing is fetched.
+  $port = Get-FreePort
+  $url = 'file:///' + $out.Replace('\', '/')
+  $p = Start-Process $edge -ArgumentList "--headless=new", "--disable-gpu", "--no-first-run", "--user-data-dir=`"$Run\edge-h30`"", "--remote-debugging-port=$port", $url -PassThru
+  $browser = [pscustomobject]@{ Process = $p; Port = $port }
+  try {
+    Assert (Wait-Until { try { (Js $browser 'document.readyState') -eq 'complete' } catch { $false } } 20000) "Edge did not load the export"
+    $null = Wait-Until { (Js $browser 'document.fonts.status') -eq 'loaded' } 5000
+    $r = (Js $browser 'JSON.stringify({ imgs: [...document.images].map((i) => i.naturalWidth), katex: document.fonts.check("16px KaTeX_Main"), loadedFonts: [...document.fonts].filter((f) => f.status === "loaded").length, requests: performance.getEntriesByType("resource").length, tok: document.querySelectorAll("[class*=tok-]").length, h1: getComputedStyle(document.querySelector("h1")).fontWeight, cell: getComputedStyle(document.querySelector("td:last-child")).textAlign, fn: !!document.querySelector(".footnotes li"), copy: document.querySelectorAll(".code-copy").length, body: getComputedStyle(document.querySelector("#doc p")).fontFamily, size: getComputedStyle(document.querySelector("#doc p")).fontSize })') | ConvertFrom-Json
+    Assert (($r.imgs -join ',') -match '^[1-9]\d*$') "images in the export: $($r.imgs -join ',') (expected exactly the one the preview shows)"
+    Assert ($r.katex -and $r.loadedFonts -ge 2) "math fonts not available offline: $($r | ConvertTo-Json -Compress)"
+    Assert ($r.requests -eq 0) "the export fetched $($r.requests) resource(s)"
+    Assert ($r.tok -gt 0 -and $r.fn -and $r.copy -eq 0) "highlighting / footnotes / chrome: $($r | ConvertTo-Json -Compress)"
+    Assert ($r.h1 -ge 600 -and $r.cell -eq 'right') "styles not applied: $($r | ConvertTo-Json -Compress)"
+    Assert ($r.body -match 'Sitka' -and $r.size -eq '18px') "body text not in the reading face: $($r.body) $($r.size)"
+    "$([math]::Round((Get-Item $out).Length / 1KB)) KB; offline in Edge: 1 image (blocked one left out), $($r.loadedFonts) fonts, highlighting, footnotes; 0 requests, no script, CSP"
+  } finally { cmd.exe /c "taskkill /PID $($p.Id) /T /F >nul 2>&1" | Out-Null }   # the headless Edge this check started
+}
+
 Check 'copy-17' {
   # Uses the real clipboard: the user's text is saved first and put back afterwards.
   $saved = Get-Clipboard -Raw -ErrorAction SilentlyContinue

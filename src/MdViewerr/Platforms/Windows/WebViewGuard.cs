@@ -1,4 +1,4 @@
-﻿using MdViewerr.Services;
+using MdViewerr.Services;
 using Microsoft.Web.WebView2.Core;
 using global::Windows.ApplicationModel.DataTransfer;
 
@@ -95,25 +95,25 @@ static class WebViewGuard
 	/// <c>https://mdv-local.example/i?b=&lt;document base URL&gt;&amp;h=&lt;href as written&gt;</c> → one decision
 	/// (LinkPolicy.Image): served only if the bytes are an image; outside the root / network → 403 and a placeholder.
 	/// </summary>
-	static async Task ServeLocalImage(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, Uri uri)
+	/// <summary>One decision for a local-image URL (preview and every export): verdict, path, and the bytes + their
+	/// sniffed type when it may be served.</summary>
+	static async Task<(LinkPolicy.ImageVerdict Verdict, string? Path, byte[]? Bytes, string? Type)> LoadLocalImage(Uri uri)
 	{
 		var q = System.Web.HttpUtility.ParseQueryString(uri.Query);
 		if (q["h"] is not { Length: > 0 } href || !Uri.TryCreate(q["b"], UriKind.Absolute, out var b) || !Roots.TryGetValue(b.Host, out var root))
-		{
-			e.Response = core.Environment.CreateWebResourceResponse(null, 404, "Not Found", "");
-			return;
-		}
+			return (LinkPolicy.ImageVerdict.NotImage, null, null, null);
 		var folder = Path.Combine(root, Uri.UnescapeDataString(b.AbsolutePath).TrimStart('/').Replace('/', '\\'));
 		var (verdict, path) = LinkPolicy.Image(root, folder, href, _imageAllowed);
-		byte[]? bytes = null;
-		string? type = null;
-		if (verdict == LinkPolicy.ImageVerdict.Serve && File.Exists(path))
-		{
-			bytes = await File.ReadAllBytesAsync(path!);
-			type = PathGuard.SniffImage(bytes); // what the bytes are, not what the name says
-		}
+		if (verdict != LinkPolicy.ImageVerdict.Serve || !File.Exists(path)) return (verdict, path ?? href, null, null);
+		var bytes = await File.ReadAllBytesAsync(path!);
+		return (verdict, path, bytes, PathGuard.SniffImage(bytes)); // what the bytes are, not what the name says
+	}
+
+	static async Task ServeLocalImage(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, Uri uri)
+	{
+		var (verdict, path, bytes, type) = await LoadLocalImage(uri);
 		if (verdict is LinkPolicy.ImageVerdict.Outside or LinkPolicy.ImageVerdict.Refused)
-			_imageBlocked(new Bridge.ImageBlocked(e.Request.Uri, path ?? href, verdict == LinkPolicy.ImageVerdict.Outside));
+			_imageBlocked(new Bridge.ImageBlocked(e.Request.Uri, path ?? "", verdict == LinkPolicy.ImageVerdict.Outside));
 		e.Response = bytes is null || type is null
 			? core.Environment.CreateWebResourceResponse(null, verdict == LinkPolicy.ImageVerdict.Serve || verdict == LinkPolicy.ImageVerdict.NotImage ? 404 : 403, "No", "")
 			: core.Environment.CreateWebResourceResponse(new MemoryStream(bytes).AsRandomAccessStream(), 200, "OK",
@@ -145,6 +145,36 @@ static class WebViewGuard
 		{
 			deferral.Complete();
 		}
+	}
+
+	static readonly System.Text.RegularExpressions.Regex LocalImageSrc = new("src=\"(https://mdv-local\\.example/i\\?[^\"]+)\"");
+	static readonly System.Text.RegularExpressions.Regex AppFont = new("url\\(\"(/[^\"]+\\.(woff2|woff|ttf))\"\\)");
+
+	/// <summary>
+	/// The engine's standalone page (Task 30b) made self-contained: every local image through the same decision as the
+	/// preview (an image it wouldn't serve is dropped), the app's own fonts — and nothing else — as data: URIs.
+	/// </summary>
+	public static async Task<string> InlineAsync(string html)
+	{
+		var sb = new System.Text.StringBuilder(html.Length + 1024);
+		var last = 0;
+		foreach (System.Text.RegularExpressions.Match m in LocalImageSrc.Matches(html))
+		{
+			sb.Append(html, last, m.Index - last);
+			last = m.Index + m.Length;
+			var uri = new Uri(System.Net.WebUtility.HtmlDecode(m.Groups[1].Value));
+			var (_, _, bytes, type) = await LoadLocalImage(uri);
+			sb.Append(bytes is null || type is null ? "src=\"\" data-mdv-missing=\"\"" : $"src=\"data:{type};base64,{Convert.ToBase64String(bytes)}\"");
+		}
+		sb.Append(html, last, html.Length - last);
+		var assets = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "webview"));
+		return AppFont.Replace(sb.ToString(), m =>
+		{
+			var file = Path.GetFullPath(Path.Combine(assets, m.Groups[1].Value.TrimStart('/').Replace('/', '\\')));
+			if (!PathGuard.Inside(assets, file) || !File.Exists(file)) return "none";
+			var mime = m.Groups[2].Value switch { "woff2" => "font/woff2", "woff" => "font/woff", _ => "font/ttf" };
+			return $"url(\"data:{mime};base64,{Convert.ToBase64String(File.ReadAllBytes(file))}\")";
+		});
 	}
 
 	/// <summary>Chromium's print dialog (preview, printer, Save as PDF) for the rendered document.</summary>
