@@ -19,9 +19,14 @@ export interface CopyRequest {
   format: 'markdown' | 'html' | 'tex';
 }
 
-export type HostMessage = LoadDocument | CopyRequest | RelatedMessage;
+/** The host's "Open in VS Code" menu item: answer with 'open-in-editor' and the top line. */
+export interface EditorRequest {
+  type: 'editor';
+}
 
-export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related';
+export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest;
+
+export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor';
 
 declare global {
   interface Window {
@@ -38,6 +43,7 @@ export function parseHostMessage(raw: string): HostMessage | null {
     const m = JSON.parse(raw);
     if (m?.type === 'copy') return FORMATS.includes(m.format) ? { type: 'copy', format: m.format } : null;
     if (m?.type === 'related') return parseRelated(m);
+    if (m?.type === 'editor') return { type: 'editor' };
     return m?.type === 'load' && typeof m.path === 'string' && typeof m.markdown === 'string'
       ? { type: 'load', path: m.path, markdown: m.markdown, ...(typeof m.base === 'string' && m.base ? { base: m.base } : {}), ...(m.focus === true ? { focus: true } : {}) }
       : null;

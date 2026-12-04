@@ -75,11 +75,12 @@ function Start-App([string]$Exe, [string]$RunDir, [string]$File) {
   $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $RunDir "wv2-profile"
   $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$port"
   $env:MDV_DATA_DIR = Join-Path $RunDir "data"   # recent files etc.: never the user's own
+  $env:MDV_EDITOR = Join-Path $env:SystemRoot "System32\notepad.exe"   # "Open in VS Code" target: never the user's VS Code
   try {
     if ($File) { $p = Start-Process $Exe -ArgumentList "`"$File`"" -PassThru }
     else { $p = Start-Process $Exe -PassThru }
   } finally {
-    Remove-Item Env:WEBVIEW2_USER_DATA_FOLDER, Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, Env:MDV_DATA_DIR -ErrorAction SilentlyContinue
+    Remove-Item Env:WEBVIEW2_USER_DATA_FOLDER, Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, Env:MDV_DATA_DIR, Env:MDV_EDITOR -ErrorAction SilentlyContinue
   }
   $deadline = (Get-Date).AddSeconds(30)
   do { Start-Sleep -Milliseconds 200; $p.Refresh() } until ($p.MainWindowHandle -ne 0 -or $p.HasExited -or (Get-Date) -gt $deadline)

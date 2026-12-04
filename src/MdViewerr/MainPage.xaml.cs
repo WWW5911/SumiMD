@@ -27,6 +27,8 @@ public partial class MainPage : ContentPage
 	bool _picking;
 	readonly RecentFiles _recent = new(RecentFiles.DefaultFile());
 	CancellationTokenSource? _relatedScan;
+	// VS Code if installed (MDV_EDITOR overrides: the e2e suite must not open the user's VS Code).
+	readonly string? _editor = Environment.GetEnvironmentVariable("MDV_EDITOR") is { Length: > 0 } e ? e : EditorLauncher.FindVsCode();
 	HashSet<string> _relatedAllowed = new(StringComparer.OrdinalIgnoreCase); // the only paths the panel may open
 
 	public MainPage()
@@ -40,6 +42,13 @@ public partial class MainPage : ContentPage
 #endif
 
 		RebuildRecentMenu();
+		if (_editor is not null) // hidden when VS Code isn't installed
+		{
+			var edit = new MenuFlyoutItem { Text = "Open in VS Code" };
+			edit.KeyboardAccelerators.Add(new KeyboardAccelerator { Modifiers = KeyboardAcceleratorModifiers.Ctrl, Key = "E" });
+			edit.Clicked += (_, _) => { if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new EditorRequest())); };
+			FileMenu.Insert(FileMenu.IndexOf(RecentMenu) + 1, edit);
+		}
 
 		// "Open with…" / a file dropped on the exe arrives as the first argument.
 		var args = Environment.GetCommandLineArgs();
@@ -293,6 +302,17 @@ public partial class MainPage : ContentPage
 				MainThread.BeginInvokeOnMainThread(() =>
 				{
 					if (ev.Data is { } p && _relatedAllowed.Contains(p) && Active is { } from) _ = OpenInTabAsync(p, from.Root);
+				});
+				break;
+			case "open-in-editor": // Ctrl+E / File > Open in VS Code: the line comes from the page, the path never does
+				MainThread.BeginInvokeOnMainThread(() =>
+				{
+					if (_editor is null || Active is not { } doc || EditorLauncher.StartInfo(_editor, doc.Doc.Path, ev.Data) is not { } info) return;
+					try { System.Diagnostics.Process.Start(info)?.Dispose(); }
+					catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+					{
+						System.Diagnostics.Debug.WriteLine($"[editor] {ex.Message}");
+					}
 				});
 				break;
 			case "tab-closed":

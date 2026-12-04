@@ -468,6 +468,29 @@ Check 'bigfile-20' {
   } finally { Stop-App $app }
 }
 
+Check 'editor-21' {
+  # CRLF document whose name carries cmd.exe metacharacters. MDV_EDITOR (lib.ps1) = notepad, never VS Code.
+  $doc = "$Run\a & b (x).md"
+  $sections = foreach ($i in 1..60) { "## Section $i`r`n`r`n" + ("Line of text for section $i. " * 12) + "`r`n" }
+  $md = "# Editor`r`n`r`n" + ($sections -join "`r`n")
+  [IO.File]::WriteAllText($doc, $md, (New-Object Text.UTF8Encoding $false))
+  $want = [array]::IndexOf(($md -split "`r`n"), '## Section 30') + 1
+  $app = Start-App $Exe $Run $doc
+  $spawned = { Get-CimInstance Win32_Process -Filter "Name = 'notepad.exe'" | Where-Object { $_.ParentProcessId -eq $app.Process.Id } }
+  try {
+    Assert (Wait-Until { Js $app '!!document.getElementById("user-content-section-30")' } 15000) "document not rendered"
+    $null = Js $app '(async () => { const el = document.getElementById("user-content-section-30"); for (let i = 0; i < 8; i++) { el.scrollIntoView(); await new Promise((r) => requestAnimationFrame(r)); } return true; })()'
+    $null = Invoke-Cdp $app 'key' 'ctrl+e'
+    Assert (Wait-Until { [bool](& $spawned) } 5000) "Ctrl+E launched nothing"
+    $cmd = @(& $spawned)[0].CommandLine
+    Assert ($cmd -like "*--goto*`"$doc`:$want`"*") "editor command line: $cmd (expected --goto `"$doc`:$want`")"
+    "Ctrl+E -> editor at line $want (CRLF), file name with & ( ) passed as one argument"
+  } finally {
+    & $spawned | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }   # only the one our test app started
+    Stop-App $app
+  }
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {

@@ -32,6 +32,12 @@ public sealed record RelatedMessage(string Path, IReadOnlyList<MdViewerr.Service
 	public string Type => "related";
 }
 
+/// <summary>C# → JS: {"type":"editor"} — the engine answers "open-in-editor" with the line on top of the view.</summary>
+public sealed record EditorRequest
+{
+	public string Type => "editor";
+}
+
 /// <summary>JS → C#: {"kind":"ready"} | {"kind":"open-requested"} | {"kind":"link-clicked","data":url} | {"kind":"doc-link","data":relativeHref}</summary>
 public sealed record WebEvent(string Kind, string? Data = null);
 
@@ -44,6 +50,8 @@ public static class BridgeJson
 	public static string Serialize(CopyRequest request) => JsonSerializer.Serialize(request, Options);
 
 	public static string Serialize(RelatedMessage related) => JsonSerializer.Serialize(related, Options);
+
+	public static string Serialize(EditorRequest request) => JsonSerializer.Serialize(request, Options);
 
 	/// <summary>Malformed or kind-less messages → null (the web view is a trust boundary).</summary>
 	public static WebEvent? ParseEvent(string raw)

@@ -4,7 +4,7 @@
              x:Class="MdViewerr.MainPage">
 
     <ContentPage.MenuBarItems>
-        <MenuBarItem Text="File">
+        <MenuBarItem x:Name="FileMenu" Text="File">
             <MenuFlyoutItem Text="Open…" Clicked="OnOpenClicked">
                 <MenuFlyoutItem.KeyboardAccelerators>
                     <KeyboardAccelerator Modifiers="Ctrl" Key="O" />
