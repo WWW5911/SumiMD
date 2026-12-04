@@ -1,6 +1,7 @@
 import 'katex/dist/katex.min.css'; // KaTeX fonts ship as local assets (CSP: 'self')
 import './styles.css';
-import { connect, type LoadDocument } from './bridge';
+import { connect, postEvent, type HostMessage, type LoadDocument } from './bridge';
+import { bindCopy, copyText, type CopyFormat } from './copy';
 import { renderDocument } from './core';
 import { matchBlock, type Rendered } from './core/anchor';
 import { patchBlocks } from './core/patch';
@@ -12,6 +13,19 @@ import { bindShortcuts } from './shortcuts';
 let current: (Rendered & { path: string; root: HTMLElement }) | undefined;
 const find = bindFind(() => current?.root ?? null);
 const outline = bindOutline(() => current?.root ?? null);
+const copy = bindCopy();
+
+/** Copy via the host's clipboard (the page may not write it without a permission prompt). */
+function copyAs(format: CopyFormat): void {
+  const text = copyText(format, current, copy.target());
+  if (text) postEvent('copy-text', text);
+}
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'c') {
+    e.preventDefault(); // (also keeps WebView2's DevTools "inspect" chord away)
+    copyAs('markdown');
+  }
+});
 
 /** First block visible at the top of the viewport, and where its top sits on screen. */
 function topAnchor(root: HTMLElement): { index: number; el: Element; top: number } | undefined {
@@ -65,7 +79,7 @@ function show(doc: LoadDocument): void {
 
 bindShortcuts();
 bindLinks();
-const hosted = connect(show);
+const hosted = connect((m: HostMessage) => (m.type === 'load' ? show(m) : copyAs(m.format)));
 if (!hosted) {
   // Plain-browser dev loop (`npm run dev`): no MAUI host, so render a sample.
   show({

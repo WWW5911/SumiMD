@@ -237,6 +237,49 @@ Check 'pdf-16' {
   } finally { Stop-App $app }
 }
 
+Check 'copy-17' {
+  # Uses the real clipboard: the user's text is saved first and put back afterwards.
+  $saved = Get-Clipboard -Raw -ErrorAction SilentlyContinue
+  $doc = "$Run\copy.md"
+  $md = "# Copy`r`n`r`nSome **bold** and `$x^2`$.`r`n`r`n`$`$`r`n\frac{a}{b}`r`n`$`$`r`n`r`n[ref]: https://x.test`r`n`r`n- one`r`n- two`r`n"
+  [IO.File]::WriteAllText($doc, $md, (New-Object Text.UTF8Encoding $false))
+  $app = Start-App $Exe $Run $doc
+  $clip = { param($before) Wait-Until { (Get-Clipboard -Raw) -ne $before } 3000 | Out-Null; Get-Clipboard -Raw }
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .katex-display")' } 15000) "document not rendered"
+    $select = '(() => { const b = document.querySelector("#doc article").children; const r = document.createRange(); r.setStart(b[FROM], 0); r.setEnd(b[TO], b[TO].childNodes.length); getSelection().removeAllRanges(); getSelection().addRange(r); return true; })()'
+    # Ctrl+Shift+C: the blocks' original Markdown, byte for byte (CRLF, the [ref] definition in a gap).
+    Set-Clipboard -Value 'sentinel-1'
+    $null = Js $app $select.Replace('FROM', '1').Replace('TO', '3')
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+c'
+    $got = & $clip 'sentinel-1'
+    $want = $md.Substring($md.IndexOf('Some'), $md.IndexOf('- two') + 5 - $md.IndexOf('Some'))
+    Assert ($got -ceq $want) "Copy as Markdown: '$got'"
+    # Plain Ctrl+C: formulas as TeX instead of KaTeX glyph soup.
+    Set-Clipboard -Value 'sentinel-2'
+    $null = Js $app $select.Replace('FROM', '1').Replace('TO', '1')
+    $null = Invoke-Cdp $app 'key' 'ctrl+c'
+    $plain = & $clip 'sentinel-2'
+    Assert ($plain.Trim() -ceq 'Some bold and $x^2$.') "Ctrl+C plain text: '$plain'"
+    # Right-click a formula -> native menu -> "Copy TeX".
+    Set-Clipboard -Value 'sentinel-3'
+    $null = Js $app 'getSelection().removeAllRanges(); true'
+    $null = Invoke-Cdp $app 'rclick' '.katex-display .katex-html'
+    $UIA = [System.Windows.Automation.AutomationElement]
+    $byName = New-Object System.Windows.Automation.PropertyCondition($UIA::NameProperty, 'Copy TeX')
+    $item = $null
+    $null = Wait-Until { $script:item = $UIA::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $byName); [bool]$script:item } 5000
+    Assert ([bool]$script:item) "context menu has no 'Copy TeX' item"
+    $script:item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $tex = & $clip 'sentinel-3'
+    Assert ($tex -ceq "`$`$`n\frac{a}{b}`n`$`$") "Copy TeX: '$tex'"
+    "Markdown = source slice (CRLF, refdef), Ctrl+C -> `$x^2`$, context menu Copy TeX exact"
+  } finally {
+    Stop-App $app
+    if ($null -ne $saved) { Set-Clipboard -Value $saved } else { Set-Clipboard -Value $null }
+  }
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {

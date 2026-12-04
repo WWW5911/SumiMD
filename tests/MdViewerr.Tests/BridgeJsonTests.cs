@@ -37,4 +37,8 @@ public class BridgeJsonTests
 	[InlineData("null")]
 	[InlineData("[1,2]")]
 	public void ParseEvent_rejects_malformed(string raw) => Assert.Null(BridgeJson.ParseEvent(raw));
+
+	[Fact]
+	public void Copy_request_matches_engine_contract() => // engine/src/bridge.ts parseHostMessage
+		Assert.Equal("{\"format\":\"tex\",\"type\":\"copy\"}", BridgeJson.Serialize(new CopyRequest("tex")));
 }

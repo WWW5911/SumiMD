@@ -22,7 +22,9 @@ public partial class MainPage : ContentPage
 		InitializeComponent();
 		Web.RawMessageReceived += OnWebMessage;
 #if WINDOWS
-		Platforms.Windows.WebViewGuard.Attach(Web, path => MainThread.BeginInvokeOnMainThread(() => _ = OpenFileAsync(path)));
+		Platforms.Windows.WebViewGuard.Attach(Web,
+			path => MainThread.BeginInvokeOnMainThread(() => _ = OpenFileAsync(path)),
+			format => MainThread.BeginInvokeOnMainThread(() => Web.SendRawMessage(BridgeJson.Serialize(new CopyRequest(format)))));
 #endif
 
 		// "Open with…" / a file dropped on the exe arrives as the first argument.
@@ -172,6 +174,10 @@ public partial class MainPage : ContentPage
 				break;
 			case "open-requested": // Ctrl+O while the web view has focus (WebView2 swallows it from MAUI)
 				MainThread.BeginInvokeOnMainThread(() => _ = OpenAsync());
+				break;
+			case "copy-text": // Copy as Markdown / HTML / TeX: the host owns the clipboard (no web permission prompt)
+				if (!string.IsNullOrEmpty(ev.Data))
+					MainThread.BeginInvokeOnMainThread(() => _ = Clipboard.Default.SetTextAsync(ev.Data));
 				break;
 			case "export-pdf-requested": // Ctrl+Shift+E, same reason
 				MainThread.BeginInvokeOnMainThread(() => _ = ExportPdfAsync());

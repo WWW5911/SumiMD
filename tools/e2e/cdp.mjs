@@ -4,6 +4,7 @@
 //   node cdp.mjs <port> eval  <base64 JS>     -> {"ok":true,"value":...}
 //   node cdp.mjs <port> click <base64 CSS>    -> trusted mouse click on the element's centre
 //   node cdp.mjs <port> ctrl-o                -> trusted Ctrl+O keystroke inside the page
+//   node cdp.mjs <port> rclick <b64 css>     -> trusted right-click (opens the native context menu)
 //   node cdp.mjs <port> key <b64 chord>     -> trusted chord, e.g. ctrl+shift+o
 //   node cdp.mjs <port> errors                -> reload; uncaught exceptions + console/log errors
 //
@@ -58,13 +59,13 @@ if (cmd === 'eval') {
     await new Promise((res) => setTimeout(res, 300));
   }
   ws.close(); out(r);
-} else if (cmd === 'click') {
+} else if (cmd === 'click' || cmd === 'rclick') {
   const sel = JSON.stringify(decode(arg));
   const r = await evaluate(`(() => { const el = document.querySelector(${sel}); if (!el) return null;
     el.scrollIntoView({ block: 'center' }); const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
   if (!r.ok || !r.value) { ws.close(); out({ ok: false, error: 'element not found: ' + decode(arg) }); }
   for (const type of ['mousePressed', 'mouseReleased']) {
-    await call('Input.dispatchMouseEvent', { type, x: r.value.x, y: r.value.y, button: 'left', clickCount: 1 });
+    await call('Input.dispatchMouseEvent', { type, x: r.value.x, y: r.value.y, button: cmd === 'rclick' ? 'right' : 'left', clickCount: 1 });
   }
   ws.close(); out({ ok: true, value: r.value });
 } else if (cmd === 'ctrl-o') {

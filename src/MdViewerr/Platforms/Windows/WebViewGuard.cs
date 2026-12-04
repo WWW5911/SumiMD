@@ -14,8 +14,10 @@ namespace MdViewerr.Platforms.Windows;
 /// </summary>
 static class WebViewGuard
 {
-	public static void Attach(HybridWebView web, Action<string> openFile)
+	/// <param name="copyAs">Ask the engine for the selection in a format ("markdown", "html", "tex").</param>
+	public static void Attach(HybridWebView web, Action<string> openFile, Action<string> copyAs)
 	{
+		_copyAs = copyAs;
 		web.HandlerChanged += (_, _) =>
 		{
 			if (web.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.WebView2 view) return;
@@ -113,9 +115,29 @@ static class WebViewGuard
 		return await _core.PrintToPdfAsync(path, settings);
 	}
 
+	static Action<string>? _copyAs;
+
+	/// <summary>Right-click: "Copy as Markdown / HTML" and "Copy TeX" right after the browser's own Copy.</summary>
+	static void AddCopyItems(CoreWebView2 core, CoreWebView2ContextMenuRequestedEventArgs e)
+	{
+		if (_copyAs is null) return;
+		var items = e.MenuItems;
+		var at = 0;
+		for (var i = 0; i < items.Count; i++) if (items[i].Name == "copy") at = i + 1;
+		var selection = e.ContextMenuTarget.HasSelection;
+		foreach (var (label, format, enabled) in new[] { ("Copy as Markdown", "markdown", selection), ("Copy as HTML", "html", selection), ("Copy TeX", "tex", true) })
+		{
+			var item = core.Environment.CreateContextMenuItem(label, null, CoreWebView2ContextMenuItemKind.Command);
+			item.IsEnabled = enabled;
+			item.CustomItemSelected += (_, _) => _copyAs?.Invoke(format);
+			items.Insert(at++, item);
+		}
+	}
+
 	static void Hook(CoreWebView2 core)
 	{
 		_core = core;
+		core.ContextMenuRequested += (sender, e) => AddCopyItems(sender, e);
 		core.AddWebResourceRequestedFilter("https://mdv-*.example/*", CoreWebView2WebResourceContext.Image);
 		core.WebResourceRequested += (sender, e) => ServeRootImage(sender, e);
 		core.NavigationStarting += (_, e) =>
