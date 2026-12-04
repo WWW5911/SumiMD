@@ -307,6 +307,43 @@ Check 'reload-mark-19' {
   } finally { Stop-App $app }
 }
 
+Check 'wide-table-19a' {
+  $cols = 1..16
+  $wide = '| ' + (($cols | ForEach-Object { "Column $_ header" }) -join ' | ') + " |`n|" + (($cols | ForEach-Object { '---' }) -join '|') + "|`n" +
+    '| ' + (($cols | ForEach-Object { "value $_ with text" }) -join ' | ') + " |`n"
+  $md = "# Tables`n`nA paragraph of ordinary text that sets the reading column.`n`n$wide`n## Narrow`n`n| a | b |`n|---|---|`n| 1 | 2 |`n"
+  $doc = "$Run\tables.md"
+  [IO.File]::WriteAllText($doc, $md, (New-Object Text.UTF8Encoding $false))
+  $app = Start-App $Exe $Run $doc
+  $measure = @'
+(() => {
+  const box = (el) => { const r = el.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width) }; };
+  const [wide, narrow] = [...document.querySelectorAll('#doc .md-block.md-table')];
+  const para = document.querySelector('#doc .md-block.md-paragraph');
+  const nav = document.querySelector('nav.outline');
+  const left = nav && !nav.hidden ? nav.getBoundingClientRect().right : 0;
+  const t = wide.querySelector('table');
+  return JSON.stringify({ wide: box(wide), narrow: box(narrow), para: box(para), avail: [Math.round(left + 40), document.documentElement.clientWidth - 40],
+    natural: t.scrollWidth, shown: t.clientWidth });
+})()
+'@
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("nav.outline a")' } 15000
+    $out = @()
+    foreach ($state in 'outline', 'no outline') {
+      $m = (Js $app $measure) | ConvertFrom-Json
+      $availW = $m.avail[1] - $m.avail[0]
+      Assert ($m.para.w -le 800) "[$state] text column grew: $($m.para.w)"
+      Assert ($m.wide.l -ge $m.avail[0] - 1 -and $m.wide.r -le $m.avail[1] + 1) "[$state] wide table outside the available area: $($m.wide.l)..$($m.wide.r) vs $($m.avail -join '..')"
+      Assert ($m.wide.w -ge [math]::Min($m.natural, $availW) - 2) "[$state] wide table not using the space: $($m.wide.w) px of $availW (natural $($m.natural))"
+      Assert ([math]::Abs($m.narrow.l - $m.para.l) -le 1) "[$state] narrow table not aligned with the text: $($m.narrow.l) vs $($m.para.l)"
+      $out += "$state $($m.wide.w)/$availW px"
+      $null = Invoke-Cdp $app 'key' 'ctrl+shift+o'; Start-Sleep -Milliseconds 400
+    }
+    "wide table uses the available width ($($out -join ', ')); narrow aligned with text; text column <= 800"
+  } finally { Stop-App $app }
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {

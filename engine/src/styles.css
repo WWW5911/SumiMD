@@ -19,7 +19,13 @@ body {
   font: 16px/1.65 "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
   overflow-wrap: break-word;
 }
-#doc { max-width: 880px; margin: 0 auto; padding: 24px 40px 96px; }
+/* The reading column is per block, not the page: text stays 800 px wide and centred, while a wide table may
+   grow past it to the full available width (Task 19a). Plain block layout: no grid over 30k+ blocks. */
+#doc { padding: 24px 40px 96px; }
+.md-doc > .md-block { max-width: 800px; margin-inline: auto; }
+/* fit-content = the table's natural width; min = the column (a narrow table lines up with the text);
+   max = everything available (wider still → the table scrolls inside itself). */
+.md-doc > .md-block.md-table { max-width: 100%; width: fit-content; min-width: min(800px, 100%); }
 
 /* --- Blocks ---------------------------------------------------------------------- */
 
@@ -135,12 +141,13 @@ dl dd { margin: 0 0 0 1.5em; }
   color: var(--muted); cursor: pointer; font-size: 0.8em; }
 .outline .fold::before { content: "▾"; }
 .outline .fold[aria-expanded="false"]::before { content: "▸"; }
-body.with-outline #doc { margin-left: max(280px, calc((100vw - 880px) / 2)); }
+body.with-outline #doc { margin-left: 260px; } /* the column centres in what's left of the window */
 
 /* Print / PDF (Task 16): the document only, no app chrome; keep atomic things on one page. */
 @media print {
   .outline, .find-bar { display: none !important; }
   body.with-outline #doc, #doc { max-width: none; margin: 0; padding: 0; }
+  .md-doc > .md-block, .md-doc > .md-block.md-table { max-width: none; width: auto; min-width: 0; }
   .md-block { content-visibility: visible; } /* never print a skipped (blank) block */
   pre, table, img, .katex-display, .markdown-alert, .front-matter, blockquote { break-inside: avoid; }
   h1, h2, h3, h4, h5, h6 { break-after: avoid; }

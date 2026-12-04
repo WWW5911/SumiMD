@@ -6,6 +6,7 @@
 //   node cdp.mjs <port> ctrl-o                -> trusted Ctrl+O keystroke inside the page
 //   node cdp.mjs <port> rclick <b64 css>     -> trusted right-click (opens the native context menu)
 //   node cdp.mjs <port> key <b64 chord>     -> trusted chord, e.g. ctrl+shift+o
+//   node cdp.mjs <port> shot <b64 path>      -> viewport screenshot (PNG)
 //   node cdp.mjs <port> errors                -> reload; uncaught exceptions + console/log errors
 //
 // Arguments are base64 so callers never fight shell quoting (PowerShell 5.1 strips quotes).
@@ -84,6 +85,12 @@ if (cmd === 'eval') {
   const ev = { modifiers, key, code, windowsVirtualKeyCode: vk };
   await call('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...ev });
   await call('Input.dispatchKeyEvent', { type: 'keyUp', ...ev });
+  ws.close(); out({ ok: true, value: decode(arg) });
+} else if (cmd === 'shot') {
+  // PNG of the viewport, written to the path given (base64 arg).
+  const r = await call('Page.captureScreenshot', { format: 'png' });
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(decode(arg), Buffer.from(r.result.data, 'base64'));
   ws.close(); out({ ok: true, value: decode(arg) });
 } else if (cmd === 'errors') {
   const errors = [];
