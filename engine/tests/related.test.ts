@@ -33,13 +33,15 @@ beforeEach(() => {
 const nav = () => document.querySelector('nav.related') as HTMLElement;
 
 describe('related-files panel', () => {
-  it('two sections: links + backlinks on top, the folder below', () => {
+  it('two sections: links + backlinks on top, the folder below; empty sections are left out', () => {
     panel.show(msg);
     expect([...nav().querySelectorAll('.rel-top h2')].map((h) => h.textContent)).toEqual(['Links', 'Backlinks']);
     expect(nav().querySelector('.rel-bottom h2')!.textContent).toBe('This folder');
     expect(nav().querySelector('.rel-top .rel-empty')!.textContent).toBe('Scanning…'); // backlinks pending
     panel.show({ ...msg, backlinks: [] });
-    expect(nav().querySelector('.rel-top .rel-empty')!.textContent).toBe('Nothing links here');
+    expect([...nav().querySelectorAll('.rel-top h2')].map((h) => h.textContent)).toEqual(['Links']);
+    panel.show({ ...msg, links: [], backlinks: [] });
+    expect((nav().querySelector('.rel-top') as HTMLElement).hidden).toBe(true);
   });
 
   it('only existing Markdown other than the current file is clickable; a click asks the host', () => {

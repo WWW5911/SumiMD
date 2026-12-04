@@ -34,7 +34,7 @@
   --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
   --row-alt: color-mix(in srgb, var(--surface) 55%, transparent);
   --mark: #fbe9a6;
-  --find: rgb(250 204 21 / 0.42);
+  --find: rgb(250 204 21 / 0.6);
   --find-current: #f59e0b;
   --find-current-fg: #1f1d1a;
   --changed: rgb(250 204 21 / 0.36);
@@ -69,7 +69,7 @@
     --accent: #5cc8b8;
     --row-alt: color-mix(in srgb, var(--surface) 70%, transparent);
     --mark: #5c4a10;
-    --find: rgb(250 204 21 / 0.26);
+    --find: rgb(250 204 21 / 0.4);
     --find-current: #fbbf24;
     --find-current-fg: #141517;
     --changed: rgb(250 204 21 / 0.18);

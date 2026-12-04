@@ -88,8 +88,10 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
     if (!last) return nav.replaceChildren();
     const top = doc.createElement('section');
     top.className = 'rel-top';
-    top.append(...section('Links', last.links, last.path, 'No links to other files'),
-      ...section('Backlinks', last.backlinks, last.path, 'Nothing links here'));
+    // Empty sections are left out (no filler text); backlinks still say they're being looked for.
+    if (last.links.length) top.append(...section('Links', last.links, last.path, ''));
+    if (last.backlinks === null || last.backlinks.length) top.append(...section('Backlinks', last.backlinks, last.path, ''));
+    if (!top.childElementCount) top.hidden = true;
     const bottom = doc.createElement('section');
     bottom.className = 'rel-bottom';
     bottom.append(...section('This folder', last.folder, last.path, 'No Markdown files'));

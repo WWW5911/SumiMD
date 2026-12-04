@@ -6,7 +6,7 @@
  * text — offsets never shift (toLowerCase can change string length, e.g. "İ").
  */
 
-const SKIP = '.katex-mathml, script, style'; // KaTeX's hidden MathML copy would double every math match
+const SKIP = '.katex-mathml, .code-head, script, style'; // KaTeX's hidden MathML copy; code blocks' UI labels (TS, Copy)
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -99,8 +99,47 @@ export function bindFind(root: () => Element | null, doc: Document = document): 
   let matches: Range[] = [];
   let current = -1;
 
+  // Task 27: where the matches are in the whole document — ticks along the right edge (one canvas, so 27k
+  // matches cost one draw), the current one in the accent colour.
+  const ticks = doc.createElement('canvas');
+  ticks.className = 'find-ticks';
+  ticks.hidden = true;
+  ticks.setAttribute('aria-hidden', 'true');
+  doc.body.append(ticks);
+  let tickYs: number[] = [];
+  const drawTicks = () => {
+    const ctx = ticks.getContext?.('2d');
+    if (!ctx || bar.hidden) return;
+    const h = ticks.clientHeight;
+    ticks.width = ticks.clientWidth * devicePixelRatio;
+    ticks.height = h * devicePixelRatio;
+    ctx.scale(devicePixelRatio, devicePixelRatio);
+    const css = getComputedStyle(ticks);
+    ctx.fillStyle = css.getPropertyValue('--tick').trim() || 'gray';
+    for (const y of tickYs) ctx.fillRect(1, Math.round(y * h), ticks.clientWidth - 2, 2);
+    if (current >= 0 && tickYs[current] !== undefined) {
+      ctx.fillStyle = css.getPropertyValue('--tick-current').trim() || 'black';
+      ctx.fillRect(0, Math.round(tickYs[current] * h) - 1, ticks.clientWidth, 4);
+    }
+  };
+  const measureTicks = () => {
+    // Position = the match's block in the document (cheap: one offsetTop per block, not per match).
+    const height = doc.documentElement.scrollHeight || 1;
+    const seen = new Map<Element, number>();
+    tickYs = matches.map((m) => {
+      const block = (m.startContainer.parentElement ?? null)?.closest('.md-block') ?? doc.body;
+      let y = seen.get(block);
+      if (y === undefined) seen.set(block, (y = (block as HTMLElement).offsetTop / height));
+      return y;
+    });
+    ticks.hidden = !matches.length;
+    drawTicks();
+  };
+  addEventListener('resize', () => requestAnimationFrame(measureTicks));
+
   const paint = () => {
     count.textContent = matches.length ? `${current + 1}/${matches.length}` : input.value ? '0/0' : '';
+    drawTicks();
     if (!highlights || !Highlight) return;
     highlights.set('find', new Highlight(...matches));
     highlights.set('find-current', current >= 0 ? new Highlight(matches[current]) : new Highlight());
@@ -126,6 +165,7 @@ export function bindFind(root: () => Element | null, doc: Document = document): 
       void reveal(matches[current]);
     }
     paint();
+    requestAnimationFrame(measureTicks);
   };
 
   const step = (dir: 1 | -1) => {
@@ -145,6 +185,7 @@ export function bindFind(root: () => Element | null, doc: Document = document): 
 
   const close = () => {
     bar.hidden = true;
+    ticks.hidden = true;
     dock(false);
     matches = [];
     current = -1;

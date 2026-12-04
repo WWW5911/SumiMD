@@ -117,15 +117,22 @@ th { font-weight: 600; text-align: left; border-bottom: 1.5px solid var(--fg); }
 tr:nth-child(2n) td { background: var(--row-alt); }
 
 /* Task 12 syntax. ponytail: plain light theme; Phase 5 (Task 24) owns dark mode and polish. */
-.front-matter { display: grid; grid-template-columns: max-content 1fr; gap: 0.25em 1em; margin: 0 0 1.5em; padding: 0.75em 1em; font: var(--small)/1.5 var(--font-ui); color: var(--muted); background: var(--code-bg); border-radius: var(--radius); }
-.front-matter > div { display: contents; }
-.front-matter dt { font-weight: 600; }
-.front-matter dd { margin: 0; }
+.front-matter { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4em 1.6em; margin: 0 0 1.2em; padding: 0 0 0.8em;
+  font: var(--small)/1.5 var(--font-ui); color: var(--muted); border-bottom: 1px solid var(--rule); }
+.front-matter > div { display: flex; align-items: baseline; gap: 0.5em; }
+.front-matter dt { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.front-matter dd { margin: 0; color: var(--fg); }
+.fm-chip { display: inline-block; padding: 0 0.55em; margin: 0 0.3em 0 0; border-radius: 999px; color: var(--accent); background: var(--accent-soft); }
+.fm-sep { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 pre.front-matter { display: block; }
 .markdown-alert { padding: 0.75em 1.1em; border-left: 3px solid var(--alert); border-radius: 0 var(--radius) var(--radius) 0;
   background: color-mix(in srgb, var(--alert) 7%, transparent); }
 .markdown-alert > :last-child { margin-bottom: 0; }
-.markdown-alert-title { font: 600 var(--small) var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--alert); margin-bottom: 0.25em; }
+.markdown-alert-title { float: left; margin: 0.18em 0.75em 0 0; font: 600 0.72rem/1.5 var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--alert); }
+.markdown-alert::after { content: ""; display: block; clear: both; }
+.markdown-alert p { margin: 0.45em 0 0; }
+.markdown-alert-title + p, .markdown-alert > p:first-child { margin-top: 0; }
+.markdown-alert p.markdown-alert-title { margin: 0.33em 0.8em 0 0; }
 .markdown-alert-note { --alert: var(--alert-note); }
 .markdown-alert-tip { --alert: var(--alert-tip); }
 .markdown-alert-important { --alert: var(--alert-important); }
@@ -166,7 +173,8 @@ dl dd { margin: 0 0 0 1.5em; }
    A leaf entry is one line, so the estimate is exact; a branch is under-estimated until first seen, then remembered. */
 .outline li { content-visibility: auto; contain-intrinsic-size: auto 1.45em; }
 .outline a:hover, .outline a:focus-visible { color: var(--fg); background: var(--code-bg); }
-.outline a[aria-current] { color: var(--accent); font-weight: 600; }
+.outline a[aria-current] { color: var(--accent); font-weight: 600; background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.outline ul ul { margin-left: 0.4em; padding-left: 0.6em; border-left: 1px solid var(--rule); }
 .outline .fold { position: absolute; left: -1.1em; top: 0.2em; width: 1.1em; padding: 0; border: 0; background: none;
   color: var(--muted); cursor: pointer; font-size: 0.8em; }
 .outline .fold::before { content: "▾"; }
@@ -298,3 +306,34 @@ html { scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
   .drop-overlay { animation: none; }
   .drop-target, .recent-item { transition: none; }
 }
+
+/* --- Reading components (Task 27) ------------------------------------------------------ */
+
+/* Code: a quiet header with the language and Copy, joined to the block. */
+.code-block { border-radius: var(--radius); background: var(--code-bg); overflow: hidden; }
+.code-block > pre { margin: 0; border-radius: 0; padding-top: 0.4rem; }
+.code-head { display: flex; align-items: center; justify-content: space-between; padding: 0.35rem 0.5rem 0 1.2rem;
+  font: 600 0.72rem/1 var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.code-copy { font: 500 0.75rem var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--muted); padding: 0.3rem 0.6rem;
+  border: 0; border-radius: var(--radius); background: transparent; cursor: pointer; opacity: 0.6; }
+.code-block:hover .code-copy, .code-copy:focus-visible { opacity: 1; }
+.code-copy:hover, .code-copy:focus-visible { color: var(--fg); background: var(--rule); outline: none; }
+.code-copy.done { color: var(--accent); opacity: 1; }
+
+/* Images: a soft frame, centred, never wider than the column. */
+img { display: block; margin-inline: auto; border-radius: var(--radius); }
+p img { display: inline; }
+
+/* Footnotes: set apart, small, numbered quietly. */
+.footnotes { margin-top: 2.5em; padding-top: 1em; border-top: 1px solid var(--rule); font-size: 0.86em; }
+.footnotes ol { padding-left: 1.4em; }
+.footnote-ref a { font: 600 0.72em var(--font-ui); text-decoration: none; padding: 0 0.15em; }
+.footnote-backref { text-decoration: none; }
+hr.footnotes-sep { display: none; }
+
+/* Find: match ticks along the right edge. */
+.find-ticks { position: fixed; top: var(--top); right: calc(var(--rp) - 40px); width: 8px; height: calc(100vh - var(--top)); z-index: 10; pointer-events: none;
+  --tick: var(--find-current); --tick-current: var(--accent); opacity: 0.85; }
+.find-ticks[hidden] { display: none; }
+@media print { .code-copy, .find-ticks { display: none !important; } }
+input[type="checkbox"] { accent-color: var(--accent); }

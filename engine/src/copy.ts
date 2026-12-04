@@ -1,3 +1,4 @@
+import { postEvent } from './bridge';
 import type { Block } from './core/blocks';
 
 /**
@@ -71,6 +72,7 @@ export function markdownOf(range: Range, doc: Doc): string {
 export function htmlOf(range: Range): string {
   const box = document.createElement('div');
   box.append(wholeFormulas(range).cloneContents());
+  box.querySelectorAll('.code-head').forEach((h) => h.remove()); // the code header is UI, not content
   for (const f of box.querySelectorAll(FORMULA)) {
     if (!box.contains(f)) continue; // inner .katex of an already replaced display
     const math = f.querySelector('math') ?? f.querySelector('svg'); // KaTeX's MathML, or MathJax's SVG
@@ -85,6 +87,7 @@ export function plainOf(range: Range): string {
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;left:-99999px;top:0;white-space:pre-wrap'; // innerText needs layout
   box.append(wholeFormulas(range).cloneContents());
+  box.querySelectorAll('.code-head').forEach((h) => h.remove()); // the code header is UI, not content
   for (const f of box.querySelectorAll(FORMULA)) {
     if (!box.contains(f)) continue;
     const tex = texOf(f);
@@ -119,6 +122,19 @@ export function copyText(format: CopyFormat, doc: Doc | undefined, target: Node 
  */
 export function bindCopy(doc: Document = document): { target(): Node | null } {
   let target: Node | null = null;
+  // Code blocks' Copy button (core/render/code.ts): the code as written, via the host's clipboard.
+  doc.addEventListener('click', (e) => {
+    const btn = (e.target as Element | null)?.closest?.('.code-copy');
+    const code = btn?.closest('.code-block')?.querySelector('pre code');
+    if (!btn || !code) return;
+    postEvent('copy-text', code.textContent ?? '');
+    btn.textContent = 'Copied';
+    btn.classList.add('done');
+    setTimeout(() => {
+      btn.textContent = 'Copy';
+      btn.classList.remove('done');
+    }, 1200);
+  });
   doc.addEventListener('contextmenu', (e) => (target = e.target as Node), true);
   doc.addEventListener('copy', (e) => {
     const sel = getSelection();

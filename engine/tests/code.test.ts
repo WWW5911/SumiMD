@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderDocument } from '../src/core';
+import { bindCopy } from '../src/copy';
 import { highlightInto } from '../src/core/render/code';
 
 const codeEl = () => document.createElement('code');
@@ -8,9 +9,22 @@ const codeEl = () => document.createElement('code');
 describe('fenced code — synchronous render', () => {
   it('renders plain text immediately, with the language class, inside its block', () => {
     const { root } = renderDocument('```js\nlet x = 1;\n```');
-    const code = root.querySelector('[data-block-id] > pre > code')!;
+    const code = root.querySelector('[data-block-id] > .code-block > pre > code')!;
     expect(code.className).toBe('language-js');
     expect(code.textContent).toBe('let x = 1;\n');
+  });
+
+  it('a header carries the language and a Copy button that sends the code as written', () => {
+    const send = vi.fn();
+    window.HybridWebView = { SendRawMessage: send };
+    bindCopy();
+    const { root } = renderDocument('```ts\nconst a = "<b>";\n```');
+    document.body.replaceChildren(root);
+    expect(root.querySelector('.code-lang')!.textContent).toBe('ts');
+    const btn = root.querySelector('.code-copy') as HTMLButtonElement;
+    btn.click();
+    expect(JSON.parse(send.mock.calls[0][0])).toEqual({ kind: 'copy-text', data: 'const a = "<b>";\n' });
+    expect(btn.textContent).toBe('Copied');
   });
 
   it('no language → plain pre/code, no class', () => {

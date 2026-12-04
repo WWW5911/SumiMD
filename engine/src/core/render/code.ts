@@ -50,5 +50,20 @@ export const codeRenderer: BlockRenderer = (block) => {
   pre.append(code);
   // Grammar load can fail (missing chunk); the plain text already shown is the fallback.
   if (lang) highlightInto(code, fence.content, lang).catch(() => {});
-  return pre;
+  // Task 27: language tag + copy, in one quiet header (built from text: the tag is never markup).
+  const figure = document.createElement('div');
+  figure.className = 'code-block';
+  const head = document.createElement('div');
+  head.className = 'code-head';
+  const tag = document.createElement('span');
+  tag.className = 'code-lang';
+  tag.textContent = lang;
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.className = 'code-copy';
+  copy.textContent = 'Copy';
+  copy.setAttribute('aria-label', lang ? `Copy ${lang} code` : 'Copy code');
+  head.append(tag, copy);
+  figure.append(head, pre);
+  return figure;
 };

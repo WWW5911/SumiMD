@@ -74,3 +74,11 @@ describe('find bar shortcut', () => {
     expect((document.querySelector('.find-bar') as HTMLElement).hidden).toBe(true);
   });
 });
+
+describe('find ignores UI labels', () => {
+  it("a code block's header (language, Copy) is not document text", () => {
+    const root = renderDocument('```ts\nconst copy = 1;\n```').root;
+    expect(findMatches(root, 'copy').map((r) => r.toString())).toEqual(['copy']);
+    expect(findMatches(root, 'ts')).toEqual([]);
+  });
+});

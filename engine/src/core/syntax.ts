@@ -31,18 +31,20 @@ export function frontMatter(md: Parser): void {
 
 /** A compact key/value card for top-level `key: value` pairs; nested lines join their key. */
 export function frontMatterCard(yaml: string, esc: (s: string) => string): string {
-  const pairs: [string, string][] = [];
+  const pairs: [string, string[]][] = [];
   for (const line of yaml.split('\n')) {
     const m = /^([\w.-]+)\s*:\s*(.*)$/.exec(line);
-    if (m) pairs.push([m[1], unquote(m[2])]);
+    if (m) pairs.push([m[1], m[2].trim() ? [unquote(m[2])] : []]);
     else if (pairs.length && line.trim() && !line.trim().startsWith('#')) {
-      const last = pairs[pairs.length - 1];
-      const item = unquote(line.trim().replace(/^-\s*/, ''));
-      last[1] = last[1] ? `${last[1]}, ${item}` : item;
+      pairs[pairs.length - 1][1].push(unquote(line.trim().replace(/^-\s*/, '')));
     }
   }
   if (!pairs.length) return `<pre class="front-matter">${esc(yaml)}</pre>\n`;
-  const rows = pairs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+  // A list (tags, authors…) reads as chips; a hidden ", " keeps the text natural for copy / screen readers.
+  const value = (v: string[]) => v.length > 1
+    ? v.map((x) => `<span class="fm-chip">${esc(x)}</span>`).join('<span class="fm-sep">, </span>')
+    : esc(v[0] ?? '');
+  const rows = pairs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${value(v)}</dd></div>`).join('');
   return `<dl class="front-matter">${rows}</dl>\n`;
 }
 const unquote = (s: string) => s.trim().replace(/^(['"])(.*)\1$/, '$2');
