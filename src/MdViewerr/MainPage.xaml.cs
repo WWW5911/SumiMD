@@ -121,6 +121,38 @@ public partial class MainPage : ContentPage
 
 	void OnOpenClicked(object? sender, EventArgs e) => _ = OpenAsync();
 
+	void OnPrintClicked(object? sender, EventArgs e)
+	{
+#if WINDOWS
+		Platforms.Windows.WebViewGuard.Print();
+#endif
+	}
+
+	void OnExportPdfClicked(object? sender, EventArgs e) => _ = ExportPdfAsync();
+
+	async Task ExportPdfAsync()
+	{
+#if WINDOWS
+		if (_picking) return; // menu accelerator and the web view's shortcut can both fire
+		_picking = true;
+		try
+		{
+			var hwnd = WinRT.Interop.WindowNative.GetWindowHandle((Microsoft.UI.Xaml.Window)Window!.Handler!.PlatformView!);
+			var name = _current.Path.Length == 0 ? "document.pdf" : Path.ChangeExtension(Path.GetFileName(_current.Path), ".pdf");
+			var path = await Platforms.Windows.NativeFilePicker.SaveFileAsync(hwnd, "Export PDF", "PDF", ".pdf", name);
+			if (path is null) return;
+			if (!await Platforms.Windows.WebViewGuard.ExportPdfAsync(path))
+				await DisplayAlertAsync("Export PDF", $"Couldn't write {path}.", "OK");
+		}
+		finally
+		{
+			_picking = false;
+		}
+#else
+		await Task.CompletedTask; // ponytail: macOS gets WKWebView.createPDF when that head lands
+#endif
+	}
+
 	void OnWebMessage(object? sender, HybridWebViewRawMessageReceivedEventArgs e)
 	{
 		var ev = BridgeJson.ParseEvent(e.Message ?? "");
@@ -140,6 +172,9 @@ public partial class MainPage : ContentPage
 				break;
 			case "open-requested": // Ctrl+O while the web view has focus (WebView2 swallows it from MAUI)
 				MainThread.BeginInvokeOnMainThread(() => _ = OpenAsync());
+				break;
+			case "export-pdf-requested": // Ctrl+Shift+E, same reason
+				MainThread.BeginInvokeOnMainThread(() => _ = ExportPdfAsync());
 				break;
 		}
 	}

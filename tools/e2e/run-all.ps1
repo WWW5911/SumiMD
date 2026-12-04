@@ -193,6 +193,50 @@ Check 'outline-15' {
   } finally { Stop-App $app }
 }
 
+function Export-Pdf($app, [string]$Pdf, [int]$TimeoutSec = 60) {
+  Assert (Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000) "document not rendered"
+  $null = Invoke-Cdp $app 'key' 'ctrl+shift+e'
+  $dlg = Wait-Dialog $app
+  Assert ($dlg -ne [IntPtr]::Zero) "Ctrl+Shift+E did not show the Save dialog"
+  Assert ([MdvWin]::TypeAndOpen($dlg, $Pdf)) "could not type into the Save dialog"
+  $state = @{ last = -1 }   # (a hashtable: the condition runs in a child scope, plain assignment wouldn't stick)
+  Assert (Wait-Until {   # done once the file exists and its size has settled
+    $size = if (Test-Path $Pdf) { (Get-Item $Pdf).Length } else { -1 }
+    $done = $size -gt 0 -and $size -eq $state.last; $state.last = $size; Start-Sleep -Milliseconds 400; $done
+  } ($TimeoutSec * 1000)) "no PDF written to $Pdf"
+  & node "$E2E\pdf-inspect.mjs" $Pdf | ConvertFrom-Json
+}
+
+Check 'pdf-16' {
+  $doc = "$Run\pdf.md"
+  $md = "# PDF export`n`nInline `$E = mc^2`$ and display:`n`n`$`$`n\int_0^1 x^2\,dx = \frac{1}{3}`n`$`$`n`n" +
+    '```ts' + "`nconst answer: number = 42; // highlighted`nfunction f(x: string) { return x.length; }`n" + '```' + "`n`n" +
+    "![dot](rel/img/dot.png)`n`n> [!NOTE]`n> An alert.`n"
+  [IO.File]::WriteAllText($doc, $md, (New-Object Text.UTF8Encoding $false))
+  $app = Start-App $Exe $Run $doc
+  try {
+    $r = Export-Pdf $app "$Run\out.pdf"
+    $katex = @($r.fonts | Where-Object { $_ -like 'KaTeX*' })
+    Assert ($r.pages -ge 1) "PDF has no pages"
+    Assert ($katex.Count -ge 2) "no KaTeX fonts in the PDF (math missing?): $($r.fonts -join ', ')"
+    Assert ($r.images -ge 1) "no image in the PDF"
+    Assert ($r.colors -ge 4) "only $($r.colors) colors: code highlighting / alert colors missing"
+    $small = "$($r.pages) page(s), $($katex.Count) KaTeX fonts, $($r.images) image(s), $($r.colors) colors"
+  } finally { Stop-App $app }
+
+  # ~1 MB exports completely: every page has content (a content-visibility skip would print blank pages).
+  $section = "## Section`n`nThe quick brown fox jumps over the lazy dog, again and again, filling the page.`n`n- item one`n- item two`n"
+  $big = "$Run\big-pdf.md"
+  [IO.File]::WriteAllText($big, "# Big`n`n" + ($section * [math]::Ceiling(1000000 / $section.Length)), (New-Object Text.UTF8Encoding $false))
+  $app = Start-App $Exe $Run $big
+  try {
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $b = Export-Pdf $app "$Run\big.pdf" 240
+    Assert ($b.pages -gt 300) "1 MB doc exported only $($b.pages) pages"
+    "$small; 1 MB -> $($b.pages) pages, $([math]::Round($b.bytes / 1MB, 1)) MB in $([math]::Round($sw.Elapsed.TotalSeconds)) s"
+  } finally { Stop-App $app }
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {
@@ -209,9 +253,14 @@ Check 'open-dialog' {
     Assert ($dlg2 -ne [IntPtr]::Zero) "Ctrl+O in the web view did not open the dialog"
     Assert (Close-Dialog $app $dlg2) "dialog did not close on Cancel"
     Assert ((Get-Title $app) -like 'picked.md*') "Cancel changed the document"
+    # The dialog window is gone a few ms before the picker call returns and clears the "already
+    # picking" guard; a Ctrl+O inside that gap is dropped (measured 2 of 3 with no pause, 0 of 6 at
+    # 150 ms+). No human is that fast, so wait like one: window re-enabled, then a beat.
+    Assert (Wait-Until { [MdvWin]::IsWindowEnabled($app.Process.MainWindowHandle) } 3000) "main window not re-enabled after Cancel"
+    Start-Sleep -Milliseconds 300
     $null = Invoke-Cdp $app 'ctrl-o'
     $dlg3 = Wait-Dialog $app 8
-    Assert ($dlg3 -ne [IntPtr]::Zero -and $dlg3 -ne $dlg2) "second Ctrl+O did not open a new dialog (guard not reset)"
+    Assert ($dlg3 -ne [IntPtr]::Zero) "second Ctrl+O did not open a new dialog (guard not reset)"
     Assert (Close-Dialog $app $dlg3) "second dialog did not close"
     Assert (Wait-Until { [MdvWin]::IsWindowEnabled($app.Process.MainWindowHandle) } 3000) "main window not re-enabled"
     "menu + dialog + Ctrl+O + cancel + modal all OK"

@@ -136,3 +136,14 @@ dl dd { margin: 0 0 0 1.5em; }
 .outline .fold::before { content: "▾"; }
 .outline .fold[aria-expanded="false"]::before { content: "▸"; }
 body.with-outline #doc { margin-left: max(280px, calc((100vw - 880px) / 2)); }
+
+/* Print / PDF (Task 16): the document only, no app chrome; keep atomic things on one page. */
+@media print {
+  .outline, .find-bar { display: none !important; }
+  body.with-outline #doc, #doc { max-width: none; margin: 0; padding: 0; }
+  .md-block { content-visibility: visible; } /* never print a skipped (blank) block */
+  pre, table, img, .katex-display, .markdown-alert, .front-matter, blockquote { break-inside: avoid; }
+  h1, h2, h3, h4, h5, h6 { break-after: avoid; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; } /* code highlighting + alert colors */
+  a { color: inherit; }
+}

@@ -33,11 +33,17 @@ public static class MdvWin {
       if (p == pid) { found = h; return false; } return true; }, IntPtr.Zero);
     return found;
   }
-  // Type into the "File name" box (control 1148 -> its Edit) and press Open (IDOK).
+  // Type into the "File name" box and press OK (IDOK). Open dialog: combo 1148 -> its Edit;
+  // Save dialog: the Edit with id 1001 (or inside combo 1001), nested deeper in the DUI tree.
+  [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
   public static bool TypeAndOpen(IntPtr dlg, string path) {
-    IntPtr combo = GetDlgItem(dlg, 1148), edit = IntPtr.Zero;
-    if (combo == IntPtr.Zero) return false;
-    EnumChildWindows(combo, (h, l) => { if (Cls(h) == "Edit") { edit = h; return false; } return true; }, IntPtr.Zero);
+    IntPtr edit = IntPtr.Zero;
+    EnumChildWindows(dlg, (h, l) => {
+      if (Cls(h) != "Edit") return true;
+      int id = GetDlgCtrlID(h), pid = GetDlgCtrlID(GetParent(h));
+      if (id == 1001 || pid == 1148 || pid == 1001) { edit = h; return false; }
+      return true; }, IntPtr.Zero);
     if (edit == IntPtr.Zero) return false;
     SendMessage(edit, 0x000C /*WM_SETTEXT*/, IntPtr.Zero, path);
     SendMessage(dlg, 0x0111 /*WM_COMMAND*/, (IntPtr)1 /*IDOK*/, IntPtr.Zero);

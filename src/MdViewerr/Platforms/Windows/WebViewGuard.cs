@@ -97,6 +97,22 @@ static class WebViewGuard
 		}
 	}
 
+	/// <summary>Chromium's print dialog (preview, printer, Save as PDF) for the rendered document.</summary>
+	public static void Print() => _core?.ShowPrintUI(CoreWebView2PrintDialogKind.Browser);
+
+	/// <summary>
+	/// The rendered document as a PDF: what you see (math, highlighting, images), backgrounds on,
+	/// no browser header/footer. The print stylesheet (engine styles.css) drops the UI chrome.
+	/// </summary>
+	public static async Task<bool> ExportPdfAsync(string path)
+	{
+		if (_core is null) return false;
+		var settings = _core.Environment.CreatePrintSettings();
+		settings.ShouldPrintBackgrounds = true;
+		settings.ShouldPrintHeaderAndFooter = false;
+		return await _core.PrintToPdfAsync(path, settings);
+	}
+
 	static void Hook(CoreWebView2 core)
 	{
 		_core = core;

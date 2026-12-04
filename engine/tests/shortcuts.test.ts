@@ -38,3 +38,18 @@ describe('Ctrl+O inside the web view', () => {
     expect(send).not.toHaveBeenCalled();
   });
 });
+
+describe('Ctrl+Shift+E inside the web view', () => {
+  it('asks the host to export a PDF (any case), and stops the browser default', () => {
+    const e = press({ key: 'E', ctrlKey: true, shiftKey: true });
+    expect(send).toHaveBeenCalledWith(JSON.stringify({ kind: 'export-pdf-requested' }));
+    expect(e.defaultPrevented).toBe(true);
+    press({ key: 'e', ctrlKey: true, shiftKey: true });
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('plain Ctrl+E is not it', () => {
+    press({ key: 'e', ctrlKey: true });
+    expect(send).not.toHaveBeenCalled();
+  });
+});

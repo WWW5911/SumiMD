@@ -3,14 +3,14 @@ using System.Runtime.InteropServices;
 namespace MdViewerr.Platforms.Windows;
 
 /// <summary>
-/// Windows' in-process common item dialog (IFileOpenDialog) — the one Notepad uses.
+/// Windows' in-process common item dialogs (IFileOpenDialog / IFileSaveDialog) — the ones Notepad uses.
 /// MAUI's FilePicker wraps the UWP picker, which goes through the out-of-process
 /// PickerHost.exe broker: measured 1.0–1.6 s from "Open" to dialog, even warm. This is
 /// 0.8–0.9 s; the rest is the dialog itself (0.55–1.05 s in a bare process on this machine).
 /// </summary>
 static class NativeFilePicker
 {
-	const uint FOS_NOCHANGEDIR = 0x8, FOS_FORCEFILESYSTEM = 0x40, FOS_PATHMUSTEXIST = 0x800, FOS_FILEMUSTEXIST = 0x1000;
+	const uint FOS_OVERWRITEPROMPT = 0x2, FOS_NOCHANGEDIR = 0x8, FOS_FORCEFILESYSTEM = 0x40, FOS_PATHMUSTEXIST = 0x800, FOS_FILEMUSTEXIST = 0x1000;
 	const int HRESULT_CANCELLED = unchecked((int)0x800704C7); // HRESULT_FROM_WIN32(ERROR_CANCELLED)
 	const uint SIGDN_FILESYSPATH = 0x80058000;
 
@@ -19,12 +19,21 @@ static class NativeFilePicker
 	/// a little faster than WinUI's ASTA UI thread (measured), and the UI thread — and the web
 	/// view — stay responsive while it's open. Resolves to the chosen path, or null if cancelled.
 	/// </summary>
-	public static Task<string?> PickFileAsync(IntPtr owner, string title, IEnumerable<string> extensions)
+	public static Task<string?> PickFileAsync(IntPtr owner, string title, IEnumerable<string> extensions) =>
+		OnStaThread(() => Show(new FileOpenDialogCoClass(), owner, title, "Markdown", extensions, null,
+			FOS_NOCHANGEDIR | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_FILEMUSTEXIST));
+
+	/// <summary>Save As: the chosen path (extension added if typed without), or null if cancelled.</summary>
+	public static Task<string?> SaveFileAsync(IntPtr owner, string title, string typeName, string extension, string fileName) =>
+		OnStaThread(() => Show(new FileSaveDialogCoClass(), owner, title, typeName, [extension], fileName,
+			FOS_NOCHANGEDIR | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_OVERWRITEPROMPT));
+
+	static Task<string?> OnStaThread(Func<string?> show)
 	{
 		var tcs = new TaskCompletionSource<string?>();
 		var thread = new Thread(() =>
 		{
-			try { tcs.SetResult(PickFile(owner, title, extensions)); }
+			try { tcs.SetResult(show()); }
 			catch (Exception ex) { tcs.SetException(ex); }
 		});
 		thread.SetApartmentState(ApartmentState.STA);
@@ -33,18 +42,23 @@ static class NativeFilePicker
 		return tcs.Task;
 	}
 
-	static string? PickFile(IntPtr owner, string title, IEnumerable<string> extensions)
+	static string? Show(object coClass, IntPtr owner, string title, string typeName, IEnumerable<string> extensions, string? fileName, uint options)
 	{
-		var dialog = (IFileDialog)new FileOpenDialogCoClass();
+		var dialog = (IFileDialog)coClass;
 		try
 		{
 			dialog.SetTitle(title);
 			dialog.SetFileTypes(2,
 			[
-				new() { pszName = "Markdown", pszSpec = string.Join(';', extensions.Select(e => "*" + e)) },
+				new() { pszName = typeName, pszSpec = string.Join(';', extensions.Select(e => "*" + e)) },
 				new() { pszName = "All files", pszSpec = "*.*" },
 			]);
-			dialog.SetOptions(FOS_NOCHANGEDIR | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_FILEMUSTEXIST);
+			dialog.SetOptions(options);
+			if (fileName is not null)
+			{
+				dialog.SetFileName(fileName);
+				dialog.SetDefaultExtension(extensions.First().TrimStart('.'));
+			}
 
 			int hr = dialog.Show(owner);
 			if (hr == HRESULT_CANCELLED) return null;
@@ -71,6 +85,9 @@ static class NativeFilePicker
 
 	[ComImport, Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")]
 	class FileOpenDialogCoClass { }
+
+	[ComImport, Guid("C0B4E2F3-BA21-4773-8DBA-335EC946EB8B")]
+	class FileSaveDialogCoClass { }
 
 	[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
 	struct COMDLG_FILTERSPEC
@@ -100,6 +117,8 @@ static class NativeFilePicker
 		void SetOkButtonLabel([MarshalAs(UnmanagedType.LPWStr)] string pszText);
 		void SetFileNameLabel([MarshalAs(UnmanagedType.LPWStr)] string pszLabel);
 		void GetResult(out IShellItem ppsi);
+		void AddPlace(IntPtr psi, int fdap);
+		void SetDefaultExtension([MarshalAs(UnmanagedType.LPWStr)] string pszDefaultExtension);
 	}
 
 	[ComImport, Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

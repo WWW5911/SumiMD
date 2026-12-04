@@ -10,7 +10,7 @@ export interface LoadDocument {
   base?: string;
 }
 
-export type WebEventKind = 'ready' | 'open-requested' | 'link-clicked' | 'doc-link';
+export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link';
 
 declare global {
   interface Window {
