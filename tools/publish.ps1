@@ -21,5 +21,14 @@ if ($LASTEXITCODE -ne 0) { throw "publish failed" }
 
 Copy-Item "$PSScriptRoot\README-dist.txt" "$out\README.txt"
 if (Test-Path $zip) { Remove-Item $zip -Force }
-Compress-Archive -Path "$out\*" -DestinationPath $zip -CompressionLevel Optimal
+# Retried: right after the publish writes ~800 files, a scanner (e.g. Defender) can still hold one open, and
+# Compress-Archive then fails with "being used by another process" (seen twice; the retry always succeeded).
+for ($try = 1; ; $try++) {
+  try { Compress-Archive -Path "$out\*" -DestinationPath $zip -CompressionLevel Optimal -ErrorAction Stop; break }
+  catch {
+    if ($try -ge 4) { throw }
+    Remove-Item $zip -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds (3 * $try)
+  }
+}
 "OK: $zip ($([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB)"
