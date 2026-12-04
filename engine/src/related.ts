@@ -1,5 +1,5 @@
 import { postEvent } from './bridge';
-import { peekable } from './peek';
+import { peekable, PANEL_QUERY } from './peek';
 
 /**
  * Related-files panel (Task 18c, Ctrl+Shift+F). Two sections, as decided by the user:
@@ -35,12 +35,13 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
   doc.body.append(nav);
   let open = localStorage.getItem(KEY) === '1';
   let last: RelatedMessage | undefined;
-  // Narrow windows (< 1200 px): opens over the text instead of docking (styles.css).
-  const peek = peekable(nav, '(max-width: 1199px)', () => apply(), doc);
+  // Where it can't dock beside the centred column, it opens over the text (styles.css).
+  const peek = peekable(nav, PANEL_QUERY, () => apply(), doc);
 
   const apply = () => {
     nav.hidden = !(open || peek.isOpen());
     doc.body.classList.toggle('with-related', open);
+    doc.body.classList.toggle('related-shown', !nav.hidden && (peek.isOpen() || !peek.narrow())); // toggle lit = on screen
   };
 
   const entry = (e: RelatedEntry, current: string): HTMLLIElement => {

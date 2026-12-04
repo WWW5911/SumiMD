@@ -77,7 +77,7 @@ Check 'syntax-tour' {
     alertToken: (() => { const p = document.createElement('i'); p.style.color = 'var(--alert-warning)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; })() };
 })()
 '@
-    Assert ($r.fm -eq 2) "front matter rows=$($r.fm) (expected 2)"
+    Assert ($r.fm -eq 1) "front matter rows=$($r.fm) (expected 1: tags; the title repeats the H1 and is left out)"
     Assert ($r.alerts -eq 2) "alerts=$($r.alerts)"
     Assert ($r.sub -eq 1 -and $r.sup -eq 1 -and $r.mark -eq 1) "sub/sup/mark = $($r.sub)/$($r.sup)/$($r.mark)"
     Assert ($r.fnRefs -eq 1 -and $r.fnSection -eq 1) "footnotes ref/section = $($r.fnRefs)/$($r.fnSection)"
@@ -323,26 +323,32 @@ Check 'wide-table-19a' {
   const [wide, narrow] = [...document.querySelectorAll('#doc .md-block.md-table')];
   const para = document.querySelector('#doc .md-block.md-paragraph');
   const nav = document.querySelector('nav.outline');
-  const left = nav && !nav.hidden ? nav.getBoundingClientRect().right : 0;
+  const navR = nav && !nav.hidden ? Math.round(nav.getBoundingClientRect().right) : 0;
+  const d = getComputedStyle(document.getElementById('doc'));
   const t = wide.querySelector('table');
-  return JSON.stringify({ wide: box(wide), narrow: box(narrow), para: box(para), avail: [Math.round(left + 40), document.documentElement.clientWidth - 40],
+  // Available = between #doc's side paddings (symmetric: the column stays centred; panels dock in the margins).
+  return JSON.stringify({ wide: box(wide), narrow: box(narrow), para: box(para), navR,
+    avail: [Math.round(parseFloat(d.paddingLeft)), document.documentElement.clientWidth - Math.round(parseFloat(d.paddingRight))],
     natural: t.scrollWidth, shown: t.clientWidth });
 })()
 '@
   try {
     $null = Wait-Until { Js $app '!!document.querySelector("nav.outline a")' } 15000
-    $out = @()
+    $out = @(); $paraL = @()
     foreach ($state in 'outline', 'no outline') {
       $m = (Js $app $measure) | ConvertFrom-Json
       $availW = $m.avail[1] - $m.avail[0]
+      $paraL += $m.para.l
       Assert ($m.para.w -le 800) "[$state] text column grew: $($m.para.w)"
+      Assert ($m.wide.l -ge $m.navR) "[$state] wide table under the outline: $($m.wide.l) < $($m.navR)"
       Assert ($m.wide.l -ge $m.avail[0] - 1 -and $m.wide.r -le $m.avail[1] + 1) "[$state] wide table outside the available area: $($m.wide.l)..$($m.wide.r) vs $($m.avail -join '..')"
       Assert ($m.wide.w -ge [math]::Min($m.natural, $availW) - 2) "[$state] wide table not using the space: $($m.wide.w) px of $availW (natural $($m.natural))"
       Assert ([math]::Abs($m.narrow.l - $m.para.l) -le 1) "[$state] narrow table not aligned with the text: $($m.narrow.l) vs $($m.para.l)"
       $out += "$state $($m.wide.w)/$availW px"
       $null = Invoke-Cdp $app 'key' 'ctrl+shift+o'; Start-Sleep -Milliseconds 400
     }
-    "wide table uses the available width ($($out -join ', ')); narrow aligned with text; text column <= 800"
+    Assert ($paraL[0] -eq $paraL[1]) "opening the outline moved the reading column: x $($paraL -join ' -> ')"
+    "wide table uses the available width ($($out -join ', ')); narrow aligned with text; column fixed at x=$($paraL[0]) with/without outline"
   } finally { Stop-App $app }
 }
 

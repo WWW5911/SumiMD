@@ -12,9 +12,9 @@
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft JhengHei", sans-serif;
   --font-mono: "Cascadia Code", "Cascadia Mono", Consolas, "Microsoft JhengHei", monospace;
 
-  --text: 17px;          /* body size; everything else is relative to it */
+  --text: 18px;          /* body size; everything else is relative to it */
   --leading: 1.72;       /* generous: CJK needs room */
-  --measure: 44rem;      /* reading column, ~70 characters of Sitka */
+  --measure: 40rem;      /* reading column: 640 px of 18 px Sitka ≈ 68 characters */
   --step-1: 1.2rem;      /* type scale, ratio 1.2 */
   --step-2: 1.44rem;
   --step-3: 1.728rem;
@@ -34,7 +34,8 @@
   --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
   --row-alt: color-mix(in srgb, var(--surface) 55%, transparent);
   --mark: #fbe9a6;
-  --find: rgb(250 204 21 / 0.6);
+  --find: rgb(250 204 21 / 0.45);
+  --find-line: #d97706;
   --find-current: #f59e0b;
   --find-current-fg: #1f1d1a;
   --changed: rgb(250 204 21 / 0.36);
@@ -61,7 +62,7 @@
 @media screen and (prefers-color-scheme: dark) { /* screen only: print / PDF stays paper-light */
   :root {
     --bg: #141517;
-    --surface: #1b1c1f;
+    --surface: #1f2124;     /* a step above the page, so the chrome reads as its own surface */
     --fg: #e8e4dc;
     --muted: #a39d92;
     --rule: #2c2e33;
@@ -69,8 +70,9 @@
     --accent: #5cc8b8;
     --row-alt: color-mix(in srgb, var(--surface) 70%, transparent);
     --mark: #5c4a10;
-    --find: rgb(250 204 21 / 0.4);
-    --find-current: #fbbf24;
+    --find: rgb(245 185 60 / 0.22);
+    --find-line: #f2b53a;
+    --find-current: #f2b53a;
     --find-current-fg: #141517;
     --changed: rgb(250 204 21 / 0.18);
     --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.55), 0 1px 2px rgb(0 0 0 / 0.4);

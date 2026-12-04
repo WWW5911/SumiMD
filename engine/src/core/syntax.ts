@@ -23,14 +23,17 @@ export function frontMatter(md: Parser): void {
     token.map = [0, end + 1];
     token.content = body.join('\n');
     token.markup = '---';
+    // The document's first ATX H1, so a `title` that only repeats it can be left out of the card.
+    token.meta = { h1: /^#[ \t]+(.+?)[ \t#]*$/m.exec(state.src.slice(state.eMarks[end]))?.[1] };
     state.line = end + 1;
     return true;
   });
-  md.renderer.rules.front_matter = (tokens, idx) => frontMatterCard(tokens[idx].content, md.utils.escapeHtml);
+  md.renderer.rules.front_matter = (tokens, idx) => frontMatterCard(tokens[idx].content, md.utils.escapeHtml, (tokens[idx].meta as { h1?: string } | null)?.h1);
 }
 
-/** A compact key/value card for top-level `key: value` pairs; nested lines join their key. */
-export function frontMatterCard(yaml: string, esc: (s: string) => string): string {
+/** A compact key/value card for top-level `key: value` pairs; nested lines join their key. A `title` equal to the
+ *  document's H1 is left out (it would say the same thing twice, one line apart). */
+export function frontMatterCard(yaml: string, esc: (s: string) => string, h1?: string): string {
   const pairs: [string, string[]][] = [];
   for (const line of yaml.split('\n')) {
     const m = /^([\w.-]+)\s*:\s*(.*)$/.exec(line);
@@ -40,11 +43,14 @@ export function frontMatterCard(yaml: string, esc: (s: string) => string): strin
     }
   }
   if (!pairs.length) return `<pre class="front-matter">${esc(yaml)}</pre>\n`;
+  const plain = (t: string) => t.replace(/[*_`~]/g, '').trim().toLowerCase();
+  const shown = pairs.filter(([k, v]) => !(h1 && k.toLowerCase() === 'title' && plain(v.join(' ')) === plain(h1)));
+  if (!shown.length) return '';
   // A list (tags, authors…) reads as chips; a hidden ", " keeps the text natural for copy / screen readers.
   const value = (v: string[]) => v.length > 1
     ? v.map((x) => `<span class="fm-chip">${esc(x)}</span>`).join('<span class="fm-sep">, </span>')
     : esc(v[0] ?? '');
-  const rows = pairs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${value(v)}</dd></div>`).join('');
+  const rows = shown.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${value(v)}</dd></div>`).join('');
   return `<dl class="front-matter">${rows}</dl>\n`;
 }
 const unquote = (s: string) => s.trim().replace(/^(['"])(.*)\1$/, '$2');

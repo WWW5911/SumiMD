@@ -39,11 +39,14 @@ const keys = (...k: string[]) => {
   return span;
 };
 
-/** Welcome: the wordmark, one drop target (also a button: click = Open), and recent files. */
+/** Welcome: laid out on the reading column — masthead (the spine motif + wordmark), one open/drop row (also a
+ *  button: click = Open; the whole window takes drops), and recent files. */
 export function welcomeScreen(recent: RecentEntry[]): HTMLElement {
   const root = el('article', 'screen welcome');
+  const head = el('div', 'welcome-head');
   const mark = el('h1', 'wordmark');
   mark.append(el('span', 'wordmark-md', 'Md'), el('span', 'wordmark-viewer', 'Viewerr'));
+  head.append(mark);
   const drop = el('button', 'drop-target');
   drop.type = 'button';
   drop.setAttribute('aria-label', 'Open a Markdown file');
@@ -51,15 +54,17 @@ export function welcomeScreen(recent: RecentEntry[]): HTMLElement {
   glyph.setAttribute('aria-hidden', 'true');
   drop.append(glyph, el('span', 'drop-label', 'Drop a Markdown file'), keys('Ctrl', 'O'));
   drop.addEventListener('click', () => postEvent('open-requested'));
-  root.append(mark, drop);
+  root.append(head, drop);
   if (recent.length) {
+    root.append(el('h2', 'recent-label', 'Recent'));
     const list = el('ul', 'recent');
     list.setAttribute('aria-label', 'Recent files');
     for (const r of recent) {
       const b = el('button', 'recent-item');
       b.type = 'button';
       b.title = r.path;
-      b.append(el('span', 'recent-name', r.name), el('span', 'recent-folder', r.folder));
+      // The folder's own name is enough to tell files apart; the full path is the tooltip.
+      b.append(el('span', 'recent-name', r.name), el('span', 'recent-folder', r.folder.split(/[\\/]/).filter(Boolean).pop() ?? r.folder));
       b.addEventListener('click', () => postEvent('open-recent', r.path));
       const li = el('li');
       li.append(b);

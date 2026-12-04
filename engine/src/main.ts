@@ -15,6 +15,7 @@ import { bindOutline } from './outline';
 import { bindRelated } from './related';
 import { bindDropOverlay, errorScreen, welcomeScreen, type ScreenMessage } from './screens';
 import { bindShortcuts } from './shortcuts';
+import { bindSpine } from './spine';
 import { wake } from './wake';
 import { restore, Tabs } from './tabs';
 
@@ -22,12 +23,14 @@ const tabs = new Tabs(document.getElementById('doc')!, (fresh) => {
   find.refresh();
   if (!fresh && tabs.active) wake(tabs.active.root, ':scope > .md-block'); // a tab detached mid-wake finishes now
   if (!fresh) outline.refresh(); // a new document builds its outline after its first paint (show)
+  spine.refresh();
 });
 const active = () => tabs.active;
 const find = bindFind(() => active()?.root ?? null);
 const outline = bindOutline(() => active()?.root ?? null);
 const copy = bindCopy();
 const related = bindRelated();
+const spine = bindSpine(() => active()?.root ?? null, { outline: () => outline.toggle(), related: () => related.toggle() });
 const drop = bindDropOverlay();
 (window as unknown as { __mdvDrop: typeof drop }).__mdvDrop = drop; // tools/e2e reads the overlay latency
 
@@ -119,6 +122,7 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
   requestAnimationFrame(() => setTimeout(() => {
     performance.measure(quiet ? 'mdv:complete' : 'mdv:show', { start });
     outline.refresh();
+    spine.refresh();
     if (tabs.active) wake(tabs.active.root, ':scope > .md-block'); // smooth scrolling once painted (wake.ts)
   }));
   const tab = tabs.get(doc.path);

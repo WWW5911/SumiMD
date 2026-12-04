@@ -18,6 +18,13 @@ describe('YAML front matter', () => {
     expect(root.querySelector('hr')).toBeNull();
   });
 
+  it('a title that repeats the H1 is left out; a different one stays', () => {
+    const keys = (md: string) => [...html(md).querySelectorAll('dl.front-matter dt')].map((d) => d.textContent);
+    expect(keys('---\ntitle: "Spec v2"\ndate: 2026\n---\n\n# Spec *v2*\n')).toEqual(['date']);
+    expect(keys('---\ntitle: Other\ndate: 2026\n---\n\n# Spec v2\n')).toEqual(['title', 'date']);
+    expect(html('---\ntitle: Spec\n---\n\n# Spec\n').querySelector('.front-matter')).toBeNull();
+  });
+
   it('CRLF documents too', () => {
     expect(html(doc.replace(/\n/g, '\r\n')).querySelector('dl.front-matter')).not.toBeNull();
   });
@@ -46,6 +53,7 @@ describe('footnotes', () => {
   it('references + a footnotes section that is NOT dropped (derived block at the end)', () => {
     const { root, blocks } = render(doc);
     expect(root.querySelectorAll('sup.footnote-ref')).toHaveLength(2);
+    expect(root.querySelector('sup.footnote-ref a')!.textContent).toBe('1'); // a numeral, not "[1]"
     const section = root.querySelector('section.footnotes')!;
     expect(section).not.toBeNull();
     expect([...section.querySelectorAll('li')].map((li) => li.textContent!.replace(/↩︎/g, '').trim())).toEqual(['First note.', 'Second note.']);

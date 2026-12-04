@@ -5,7 +5,7 @@
  * (not ones inside quotes/alerts/lists), matching GitHub's outline.
  */
 
-import { peekable } from './peek';
+import { peekable, PANEL_QUERY } from './peek';
 
 const HEADINGS = ':scope > .md-block > :is(h1, h2, h3, h4, h5, h6)';
 const KEY = 'mdv.outline';
@@ -36,13 +36,14 @@ export function bindOutline(root: () => Element | null, doc: Document = document
   let active = -1;
   let announce = 0; // timer: aria-current follows the highlight once scrolling settles
   let open = (localStorage.getItem(KEY) ?? '1') === '1';
-  // Narrow windows (< 1000 px): the outline opens over the text instead of docking (styles.css).
-  const peek = peekable(nav, '(max-width: 999px)', () => apply(), doc);
+  // Where it can't dock beside the centred column, the outline opens over the text (styles.css).
+  const peek = peekable(nav, PANEL_QUERY, () => apply(), doc);
 
   const apply = () => {
     const enough = items.length > 1;
     nav.hidden = !((open || peek.isOpen()) && enough);
     doc.body.classList.toggle('with-outline', open && enough); // docks only where there's room (CSS)
+    doc.body.classList.toggle('outline-shown', !nav.hidden && (peek.isOpen() || !peek.narrow())); // toggle lit = on screen
   };
 
   let stale = true; // built lazily: a closed outline costs nothing per load

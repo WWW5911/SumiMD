@@ -37,7 +37,7 @@ function taskLists(md: Parser): void {
       const box = new state.Token('task_checkbox', 'input', 0);
       box.meta = { checked: m[1] !== ' ' };
       t[i].children!.unshift(box);
-      t[i - 2].attrJoin('class', 'task-list-item');
+      t[i - 2].attrJoin('class', m[1] !== ' ' ? 'task-list-item done' : 'task-list-item');
 
       const item = t[i - 2];
       for (let j = i - 3; j >= 0; j--) {
@@ -104,5 +104,10 @@ export function createParser(): Parser {
     .use(esm(supModule))       // x^2^
     .use(esm(emojiFull), { shortcuts: {} }) // :smile: — no ":)" -> emoji surprises in technical text
     .use(katexPlugin, katexOptions)
-    .use(strictPlaceholders);
+    .use(strictPlaceholders)
+    // Footnote references as bare numerals ("text¹"), not "[1]": the brackets read as citation noise.
+    .use((md: Parser) => { md.renderer.rules.footnote_caption = (tokens, idx) => {
+      const m = tokens[idx].meta as { id: number; subId?: number };
+      return `${m.id + 1}${m.subId ? `:${m.subId}` : ''}`;
+    }; });
 }

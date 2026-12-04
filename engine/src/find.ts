@@ -116,10 +116,15 @@ export function bindFind(root: () => Element | null, doc: Document = document): 
     ctx.scale(devicePixelRatio, devicePixelRatio);
     const css = getComputedStyle(ticks);
     ctx.fillStyle = css.getPropertyValue('--tick').trim() || 'gray';
-    for (const y of tickYs) ctx.fillRect(1, Math.round(y * h), ticks.clientWidth - 2, 2);
+    const w = ticks.clientWidth;
+    for (const y of tickYs) ctx.fillRect(w / 2 - 4, Math.round(y * h), 8, 2);
     if (current >= 0 && tickYs[current] !== undefined) {
+      // The current hit: a larger mark with a ring in the page colour, readable on the filled and the empty rail.
+      const y = Math.round(tickYs[current] * h);
+      ctx.fillStyle = css.getPropertyValue('--tick-ring').trim() || 'white';
+      ctx.fillRect(w / 2 - 7, y - 4, 14, 9);
       ctx.fillStyle = css.getPropertyValue('--tick-current').trim() || 'black';
-      ctx.fillRect(0, Math.round(tickYs[current] * h) - 1, ticks.clientWidth, 4);
+      ctx.fillRect(w / 2 - 5, y - 2, 10, 5);
     }
   };
   const measureTicks = () => {

@@ -10,6 +10,9 @@ export interface Peek {
   close(): void;
 }
 
+/** Narrower than the centred column + a docked panel each side: panels become pop-overs (styles.css). */
+export const PANEL_QUERY = '(max-width: 1263px)';
+
 export function peekable(nav: HTMLElement, query: string, onChange: () => void, doc: Document = document): Peek {
   // (no matchMedia in some environments, e.g. jsdom: treat as wide)
   const mq = typeof matchMedia === 'function' ? matchMedia(query) : undefined;
