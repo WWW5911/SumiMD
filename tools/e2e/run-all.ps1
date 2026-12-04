@@ -386,6 +386,30 @@ Check 'tabs-18a' {
   } finally { Stop-App $app }
 }
 
+Check 'recent-18b' {
+  $utf8 = New-Object Text.UTF8Encoding $false
+  [IO.File]::WriteAllText("$Run\ra.md", "# Recent A`n", $utf8)
+  [IO.File]::WriteAllText("$Run\rb.md", "# Recent B`n", $utf8)
+  [IO.File]::WriteAllText("$Run\rc.md", "# Recent C`n", $utf8)
+  Remove-Item "$Run\data\recent.txt" -ErrorAction SilentlyContinue   # earlier checks share this run's data folder
+  $userList =Join-Path $env:LOCALAPPDATA 'MdViewerr\recent.txt'
+  $userBefore = if (Test-Path $userList) { (Get-Item $userList).LastWriteTimeUtc } else { $null }
+  foreach ($f in 'ra', 'rc', 'rb') { $app = Start-App $Exe $Run "$Run\$f.md"; Start-Sleep -Milliseconds 1500; Stop-App $app }
+  Remove-Item "$Run\rc.md"   # missing files are hidden
+  $app = Start-App $Exe $Run
+  try {
+    $items = Get-RecentMenu $app
+    $names = @($items | ForEach-Object { $_.Current.Name.Split(' ')[0] })
+    Assert (($names -join ',') -eq 'rb.md,ra.md') "Open Recent lists '$($names -join ',')' (expected rb.md,ra.md: newest first, missing rc.md hidden)"
+    $items[1].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert (Wait-Until { (Get-Title $app) -like 'ra.md*' } 5000) "opening from Open Recent failed: '$(Get-Title $app)'"
+    Assert (Wait-Until { (Get-Content "$Run\data\recent.txt" -TotalCount 1) -like '*ra.md' } 3000) "reopening did not move ra.md to the front: $((Get-Content "$Run\data\recent.txt") -join ' | ')"
+    $userAfter = if (Test-Path $userList) { (Get-Item $userList).LastWriteTimeUtc } else { $null }
+    Assert ($userAfter -eq $userBefore) "the test touched the user's own recent list"
+    "newest first, missing file hidden, opens from the menu, persisted in the test's own data folder"
+  } finally { Stop-App $app }
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {

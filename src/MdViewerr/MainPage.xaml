@@ -10,6 +10,7 @@
                     <KeyboardAccelerator Modifiers="Ctrl" Key="O" />
                 </MenuFlyoutItem.KeyboardAccelerators>
             </MenuFlyoutItem>
+            <MenuFlyoutSubItem x:Name="RecentMenu" Text="Open Recent" />
             <MenuFlyoutSeparator />
             <MenuFlyoutItem Text="Print…" Clicked="OnPrintClicked">
                 <MenuFlyoutItem.KeyboardAccelerators>

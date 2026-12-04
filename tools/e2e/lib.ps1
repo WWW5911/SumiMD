@@ -74,11 +74,12 @@ function Start-App([string]$Exe, [string]$RunDir, [string]$File) {
   $port = Get-FreePort
   $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $RunDir "wv2-profile"
   $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$port"
+  $env:MDV_DATA_DIR = Join-Path $RunDir "data"   # recent files etc.: never the user's own
   try {
     if ($File) { $p = Start-Process $Exe -ArgumentList "`"$File`"" -PassThru }
     else { $p = Start-Process $Exe -PassThru }
   } finally {
-    Remove-Item Env:WEBVIEW2_USER_DATA_FOLDER, Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
+    Remove-Item Env:WEBVIEW2_USER_DATA_FOLDER, Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, Env:MDV_DATA_DIR -ErrorAction SilentlyContinue
   }
   $deadline = (Get-Date).AddSeconds(30)
   do { Start-Sleep -Milliseconds 200; $p.Refresh() } until ($p.MainWindowHandle -ne 0 -or $p.HasExited -or (Get-Date) -gt $deadline)
@@ -129,6 +130,32 @@ function Close-Dialog($app, [IntPtr]$Dialog) {
 }
 
 # File -> Open... through UI Automation (WinUI flyouts sometimes need a second Expand).
+# File > Open Recent: expand it and return the menu item elements (names "file.md  <em dash>  folder").
+function Get-RecentMenu($app) {
+  $UIA = [System.Windows.Automation.AutomationElement]; $Tree = [System.Windows.Automation.TreeScope]
+  $win = $UIA::FromHandle($app.Process.MainWindowHandle)
+  $byName = { param($n) New-Object System.Windows.Automation.PropertyCondition($UIA::NameProperty, $n) }
+  $file = $null
+  $deadline = (Get-Date).AddSeconds(6)
+  do { $file = $win.FindFirst($Tree::Descendants, (& $byName 'File')); if (-not $file) { Start-Sleep -Milliseconds 300 } } until ($file -or (Get-Date) -gt $deadline)
+  if (-not $file) { throw "File menu not found" }
+  $sub = $null
+  for ($try = 0; $try -lt 3 -and -not $sub; $try++) {   # the first Expand can land before the menu bar is ready
+    $file.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $deadline = (Get-Date).AddSeconds(3)
+    do { $sub = $UIA::RootElement.FindFirst($Tree::Descendants, (& $byName 'Open Recent')); if (-not $sub) { Start-Sleep -Milliseconds 200 } } until ($sub -or (Get-Date) -gt $deadline)
+  }
+  if (-not $sub) { throw "File > Open Recent not found" }
+  $sub.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+  $isItem = New-Object System.Windows.Automation.PropertyCondition($UIA::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuItem)
+  $deadline = (Get-Date).AddSeconds(4)
+  do {   # the submenu's items show up a moment after it expands
+    Start-Sleep -Milliseconds 300
+    $found = @($UIA::RootElement.FindAll($Tree::Descendants, $isItem) | Where-Object { $_.Current.Name -like '*.md *' -or $_.Current.Name -eq 'No recent files' })
+  } until ($found.Count -gt 0 -or (Get-Date) -gt $deadline)
+  $found
+}
+
 function Invoke-OpenMenu($app) {
   $UIA = [System.Windows.Automation.AutomationElement]; $Tree = [System.Windows.Automation.TreeScope]
   $win = $UIA::FromHandle($app.Process.MainWindowHandle)

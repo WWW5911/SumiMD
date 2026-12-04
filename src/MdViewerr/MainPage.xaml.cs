@@ -25,6 +25,7 @@ public partial class MainPage : ContentPage
 	LoadDocument _placeholder = new("", WelcomeMarkdown);
 	bool _engineReady;
 	bool _picking;
+	readonly RecentFiles _recent = new(RecentFiles.DefaultFile());
 
 	public MainPage()
 	{
@@ -35,6 +36,8 @@ public partial class MainPage : ContentPage
 			path => MainThread.BeginInvokeOnMainThread(() => _ = OpenFileAsync(path)),
 			format => MainThread.BeginInvokeOnMainThread(() => Web.SendRawMessage(BridgeJson.Serialize(new CopyRequest(format)))));
 #endif
+
+		RebuildRecentMenu();
 
 		// "Open with…" / a file dropped on the exe arrives as the first argument.
 		var args = Environment.GetCommandLineArgs();
@@ -52,6 +55,7 @@ public partial class MainPage : ContentPage
 		{
 			_active = full;
 			Send(open, focus: true);
+			Remember(full);
 			return;
 		}
 		LoadDocument doc;
@@ -79,7 +83,36 @@ public partial class MainPage : ContentPage
 		}));
 		_active = full;
 		Send(od, focus: true);
+		Remember(full);
 	}
+
+	void Remember(string path)
+	{
+		_recent.Add(path);
+		RebuildRecentMenu();
+	}
+
+	/// <summary>File > Open Recent: files that still exist, newest first; then "Clear Recent".</summary>
+	void RebuildRecentMenu() => MainThread.BeginInvokeOnMainThread(() =>
+	{
+		RecentMenu.Clear();
+		var items = _recent.Existing();
+		if (items.Count == 0)
+		{
+			RecentMenu.Add(new MenuFlyoutItem { Text = "No recent files", IsEnabled = false });
+			return;
+		}
+		foreach (var path in items)
+		{
+			var item = new MenuFlyoutItem { Text = $"{Path.GetFileName(path)}  —  {Path.GetDirectoryName(path)}" };
+			item.Clicked += (_, _) => _ = OpenFileAsync(path);
+			RecentMenu.Add(item);
+		}
+		RecentMenu.Add(new MenuFlyoutSeparator());
+		var clear = new MenuFlyoutItem { Text = "Clear Recent" };
+		clear.Clicked += (_, _) => { _recent.Clear(); RebuildRecentMenu(); };
+		RecentMenu.Add(clear);
+	});
 
 	OpenDoc? Active => _docs.GetValueOrDefault(_active);
 
