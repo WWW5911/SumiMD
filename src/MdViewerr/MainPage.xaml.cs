@@ -11,6 +11,8 @@ public partial class MainPage : ContentPage
 	{
 		public LoadDocument Doc = doc;
 		public readonly string Root = root;
+		/// <summary>Task 42: the source last read, when it differs from what's open (until "Mark as read").</summary>
+		public string? Baseline;
 		public DocumentWatcher? Watcher;
 	}
 
@@ -126,6 +128,7 @@ public partial class MainPage : ContentPage
 		if (_docs.TryGetValue(full, out open)) { _active = full; Send(open, focus: true); return; } // opened twice at once
 		_error = null;
 		var od = new OpenDoc(doc, root);
+		od.Baseline = _review.Load(full) is { } last && last != doc.Markdown ? last : null;
 		_docs[full] = od;
 		od.Watcher = new DocumentWatcher(doc, changed => MainThread.BeginInvokeOnMainThread(() =>
 		{
@@ -210,7 +213,7 @@ public partial class MainPage : ContentPage
 	{
 		if (focus) UpdateTitle();
 		if (_engineReady)
-			Web.SendRawMessage(BridgeJson.Serialize(od.Doc with { Base = BaseUrl(od), Focus = focus }));
+			Web.SendRawMessage(BridgeJson.Serialize(od.Doc with { Base = BaseUrl(od), Focus = focus, Baseline = od.Baseline }));
 	});
 
 	void SendPlaceholder() => MainThread.BeginInvokeOnMainThread(() =>
@@ -240,9 +243,25 @@ public partial class MainPage : ContentPage
 		if (Active is { } a) Send(a, focus: true);
 	}
 
+	// Task 42: what's been read. A document counts as read when the reader leaves it (switches away, closes it,
+	// quits) or says so ("Mark as read"); the review shows what changed since.
+	readonly ReviewStore _review = new(ReviewStore.DefaultDir());
+
+	void MarkRead(OpenDoc? od) { if (od is not null) _review.Save(od.Doc.Path, od.Doc.Markdown); }
+
+	/// <summary>Leaving the app: everything open has been read.</summary>
+	public void SaveReadState() { foreach (var od in _docs.Values) MarkRead(od); }
+
+	async Task ClearReviewHistoryAsync()
+	{
+		if (await DisplayAlertAsync("Clear review history?", "MdViewerr forgets what you last read in every file (kept only on this computer). Changes will show again from the next time you read a file.", "Clear", "Cancel"))
+			_review.Clear();
+	}
+
 	void CloseTab(string path)
 	{
 		if (!_docs.Remove(path, out var od)) return;
+		MarkRead(od);
 		od.Watcher?.Dispose();
 		if (_docs.Count == 0)
 		{
@@ -456,7 +475,11 @@ public partial class MainPage : ContentPage
 			case "tab-activated": // the engine switched tabs (click, Ctrl+Tab, a close)
 				MainThread.BeginInvokeOnMainThread(() =>
 				{
-					if (ev.Data is { } p && (_docs.ContainsKey(p) || p.Length == 0)) { _active = p; UpdateTitle(); UpdateRelated(); }
+					if (ev.Data is { } p && (_docs.ContainsKey(p) || p.Length == 0))
+					{
+						if (!p.Equals(_active, StringComparison.OrdinalIgnoreCase)) MarkRead(Active); // left: read
+						_active = p; UpdateTitle(); UpdateRelated();
+					}
 				});
 				break;
 			case "open-related": // a click in the related-files panel: only a path the host itself listed
@@ -496,6 +519,12 @@ public partial class MainPage : ContentPage
 				break;
 			case "image-trust": // placeholder "Trust this folder": same check, then a native confirmation names the folder
 				if (WasBlocked(ev.Data)) MainThread.BeginInvokeOnMainThread(() => _ = TrustFolderAsync(ev.Data!));
+				break;
+			case "review-read": // "Mark as read" on the review bar: this version is the new baseline
+				MainThread.BeginInvokeOnMainThread(() =>
+				{
+					if (ev.Data is { } p && _docs.TryGetValue(p, out var od)) { MarkRead(od); od.Baseline = null; }
+				});
 				break;
 			case "open-recent": // the welcome screen's recent list: only a path that list holds
 				MainThread.BeginInvokeOnMainThread(() =>

@@ -56,8 +56,12 @@ function wholeFormulas(range: Range): Range {
 /** Original Markdown of the blocks the range touches: one slice of the source, gaps included. */
 export function markdownOf(range: Range, doc: Doc): string {
   const index = (n: Node) => {
-    const el = (n instanceof Element ? n : n.parentElement)?.closest('[data-block-id]');
-    return el && doc.root.contains(el) ? Array.prototype.indexOf.call(doc.root.children, el) : -1;
+    // A top-level block of this document (not a removed-block ghost, Task 42), by its id — not by DOM position:
+    // the root may also hold the review bar and ghosts.
+    let el = (n instanceof Element ? n : n.parentElement)?.closest('[data-block-id]');
+    while (el && el.parentElement !== doc.root) el = el.parentElement?.closest('[data-block-id]') ?? null;
+    const id = (el as HTMLElement | null)?.dataset.blockId;
+    return id ? doc.blocks.findIndex((b) => b.id === id) : -1;
   };
   let first = index(range.startContainer);
   let last = index(range.endContainer);
@@ -72,7 +76,7 @@ export function markdownOf(range: Range, doc: Doc): string {
 export function htmlOf(range: Range): string {
   const box = document.createElement('div');
   box.append(wholeFormulas(range).cloneContents());
-  box.querySelectorAll('.code-head').forEach((h) => h.remove()); // the code header is UI, not content
+  box.querySelectorAll('.code-head, .review-bar, .review-deleted').forEach((h) => h.remove()); // UI, not content
   for (const f of box.querySelectorAll(FORMULA)) {
     if (!box.contains(f)) continue; // inner .katex of an already replaced display
     const math = f.querySelector('math') ?? f.querySelector('svg'); // KaTeX's MathML, or MathJax's SVG
@@ -87,7 +91,7 @@ export function plainOf(range: Range): string {
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;left:-99999px;top:0;white-space:pre-wrap'; // innerText needs layout
   box.append(wholeFormulas(range).cloneContents());
-  box.querySelectorAll('.code-head').forEach((h) => h.remove()); // the code header is UI, not content
+  box.querySelectorAll('.code-head, .review-bar, .review-deleted').forEach((h) => h.remove()); // UI, not content
   for (const f of box.querySelectorAll(FORMULA)) {
     if (!box.contains(f)) continue;
     const tex = texOf(f);

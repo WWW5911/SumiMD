@@ -197,8 +197,8 @@ export function finishExport(_doc: Document = document): void {
 export async function standaloneHtml(root: Element, title: string, doc: Document = document): Promise<string> {
   const clone = root.cloneNode(true) as Element;
   // Not the reader's content: code Copy buttons, placeholders (and the images they stand for), an export TOC.
-  for (const e of clone.querySelectorAll('.code-copy, .img-blocked, img[hidden], .export-toc')) e.remove();
-  for (const e of clone.querySelectorAll('.md-block')) e.classList.remove('changed');
+  for (const e of clone.querySelectorAll('.code-copy, .img-blocked, img[hidden], .export-toc, .review-bar, .review-deleted')) e.remove();
+  for (const e of clone.querySelectorAll('.md-block')) e.classList.remove('changed', 'md-changed', 'review-added', 'review-changed');
   clone.classList.remove('enter', 'switch');
 
   // Fonts actually in use (KaTeX has ~20 faces; most documents load a few).

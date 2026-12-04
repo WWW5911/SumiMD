@@ -466,6 +466,67 @@ Check 'docx-30d' {
   } finally { $zip.Dispose() }
 }
 
+Check 'review-baseline-42' {
+  # Task 42: read a file, quit, someone edits it, reopen -> exactly the changed blocks marked, the removed one a
+  # ghost (not found by find); Mark as read -> nothing left; the baseline stays in the test's own data folder.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $doc = "$Run\review42.md"
+  $closeApp = { param($a) $null = $a.Process.CloseMainWindow(); if (-not $a.Process.WaitForExit(15000)) { Stop-App $a; throw "app did not close" } }   # like the user: X
+  $state = 'JSON.stringify({ bar: document.querySelector("#doc .review-bar")?.textContent ?? "", changed: [...document.querySelectorAll("#doc .review-changed")].map((e) => e.textContent.trim()), added: [...document.querySelectorAll("#doc .review-added")].map((e) => e.textContent.trim()), ghosts: [...document.querySelectorAll("#doc .review-deleted")].map((e) => e.textContent) })'
+  Remove-Item "$Run\data\review" -Recurse -ErrorAction SilentlyContinue
+  [IO.File]::WriteAllText($doc, "# Review`n`nKept paragraph.`n`nOld wording here.`n`nWill be removed.`n`nAlso kept.`n", $utf8)
+  $app = Start-App $Exe $Run $doc
+  Assert (Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000) "document not rendered"
+  Start-Sleep -Milliseconds 500
+  & $closeApp $app
+  Assert (@(Get-ChildItem "$Run\data\review" -Filter *.md -ErrorAction SilentlyContinue).Count -eq 1) "no baseline saved on quit (in the test's data folder)"
+
+  [IO.File]::WriteAllText($doc, "# Review`n`nKept paragraph.`n`nNew wording here.`n`nAlso kept.`n`nA brand new ending.`n", $utf8)   # an agent edits it
+  $app = Start-App $Exe $Run $doc
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .review-bar")' } 15000) "no review after the file changed"
+    $s = (Js $app $state) | ConvertFrom-Json
+    Assert (($s.changed -join '|') -eq 'New wording here.' -and ($s.added -join '|') -eq 'A brand new ending.') "marks: $($s | ConvertTo-Json -Compress)"
+    Assert ($s.ghosts.Count -eq 1 -and $s.ghosts[0] -match 'Old wording here' -and $s.ghosts[0] -match 'Will be removed') "removed blocks: $($s | ConvertTo-Json -Compress)"
+    Assert ($s.bar -match '1 changed' -and $s.bar -match '1 new' -and $s.bar -match '2 removed') "summary: $($s.bar)"
+    # Removed text isn't part of find.
+    $null = Invoke-Cdp $app 'key' 'ctrl+f'
+    $null = Js $app '(() => { const i = document.querySelector(".find-bar input"); i.value = "Will be removed"; i.dispatchEvent(new Event("input")); return true; })()'
+    Start-Sleep -Milliseconds 400
+    Assert ((Js $app 'document.querySelector(".find-bar output").textContent') -eq '0/0') "find counts removed text: $(Js $app 'document.querySelector(".find-bar output").textContent')"
+    $null = Invoke-Cdp $app 'key' 'Escape'
+    # Mark as read.
+    $null = Js $app 'document.querySelector("#doc .review-bar button").click(); true'
+    Assert (Wait-Until { Js $app '!document.querySelector("#doc .review-bar, #doc .review-deleted, #doc .review-added, #doc .review-changed")' } 3000) "Mark as read left marks"
+    Start-Sleep -Milliseconds 500
+  } finally { if (-not $app.Process.HasExited) { & $closeApp $app } }
+  $app = Start-App $Exe $Run $doc
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000) "document not rendered"
+    Start-Sleep -Milliseconds 800
+    Assert (Js $app '!document.querySelector("#doc .review-bar")') "changes shown again after Mark as read"
+  } finally { & $closeApp $app }
+
+  # 1 MB with a baseline: first paint as before; the review runs after the complete render.
+  $section = "## Section NUM`n`nThe quick brown fox jumps over the lazy dog, again and again.`n`n"
+  $sb = New-Object Text.StringBuilder; $i = 0
+  while ($sb.Length -lt 1000000) { $i++; $null = $sb.Append($section.Replace('NUM', "$i")) }
+  $big = "$Run\review42-big.md"
+  [IO.File]::WriteAllText($big, "# Big`n`n" + $sb.ToString(), $utf8)
+  $app = Start-App $Exe $Run $big
+  Assert (Wait-Until { (Js $app 'performance.getEntriesByName("mdv:complete").length') -gt 0 } 60000) "1 MB document never finished"
+  & $closeApp $app
+  [IO.File]::WriteAllText($big, "# Big`n`nOne new paragraph at the top.`n`n" + $sb.ToString(), $utf8)
+  $app = Start-App $Exe $Run $big
+  try {
+    Assert (Wait-Until { (Js $app 'performance.getEntriesByName("mdv:review").length') -gt 0 } 60000) "no review on the 1 MB document"
+    $t = (Js $app 'JSON.stringify({ show: Math.round(performance.getEntriesByName("mdv:show")[0].duration), review: Math.round(performance.getEntriesByName("mdv:review")[0].duration), added: document.querySelectorAll("#doc .review-added").length, after: performance.getEntriesByName("mdv:review")[0].startTime >= performance.getEntriesByName("mdv:complete")[0].startTime })') | ConvertFrom-Json
+    Assert ($t.added -eq 1 -and $t.after) "1 MB review: $($t | ConvertTo-Json -Compress)"
+    Assert ($t.show -lt 300) "first paint with a baseline: $($t.show) ms"
+  } finally { & $closeApp $app }
+  "changed / new marked exactly, 2 removed as a ghost (not in find), Mark as read persists, baseline in the test's data folder; 1 MB: first paint $($t.show) ms, review $($t.review) ms after the complete render"
+}
+
 Check 'copy-17' {
   # Uses the real clipboard: the user's text is saved first and put back afterwards.
   $saved = Get-Clipboard -Raw -ErrorAction SilentlyContinue
@@ -979,7 +1040,8 @@ Check 'open-dialog' {
     $dlg2 = Wait-Dialog $app
     Assert ($dlg2 -ne [IntPtr]::Zero) "Ctrl+O in the web view did not open the dialog"
     Assert (Close-Dialog $app $dlg2) "dialog did not close on Cancel"
-    Assert ((Get-Title $app) -like 'picked.md*') "Cancel changed the document"
+    # MainWindowTitle reads '' for a moment while the modal dialog goes away (old builds too): wait, don't sample.
+    Assert (Wait-Until { (Get-Title $app) -like 'picked.md*' } 3000) "Cancel changed the document: title '$(Get-Title $app)'"
     # The dialog window is gone a few ms before the picker call returns and clears the "already
     # picking" guard; a Ctrl+O inside that gap is dropped (measured 2 of 3 with no pause, 0 of 6 at
     # 150 ms+). No human is that fast, so wait like one: window re-enabled, then a beat.

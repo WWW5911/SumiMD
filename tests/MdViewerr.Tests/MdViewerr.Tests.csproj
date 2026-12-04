@@ -32,6 +32,7 @@
     <Compile Include="..\..\src\MdViewerr\Services\PdfSettings.cs" Link="Services\PdfSettings.cs" />
     <Compile Include="..\..\src\MdViewerr\Services\Omml.cs" Link="Services\Omml.cs" />
     <Compile Include="..\..\src\MdViewerr\Services\DocxWriter.cs" Link="Services\DocxWriter.cs" />
+    <Compile Include="..\..\src\MdViewerr\Services\ReviewStore.cs" Link="Services\ReviewStore.cs" />
   </ItemGroup>
 
 </Project>

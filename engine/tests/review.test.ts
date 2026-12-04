@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from 'vitest';
+import { renderDocument } from '../src/core';
+import { applyReview, clearReview } from '../src/review';
+import { markdownOf } from '../src/copy';
+import { standaloneHtml } from '../src/exporter';
+import { docxModel } from '../src/docx';
+
+// Task 42: what changed since the reader last read the file.
+const sent: unknown[] = [];
+beforeEach(() => {
+  sent.length = 0;
+  window.HybridWebView = { SendRawMessage: (m: string) => void sent.push(JSON.parse(m)) };
+});
+
+const before = '# Title\n\nKept paragraph.\n\nOld wording here.\n\nWill be removed.\n\nAlso kept.\n';
+const after = '# Title\n\nKept paragraph.\n\nNew wording here.\n\nAlso kept.\n\nA brand new ending.\n';
+
+function reviewed() {
+  const view = renderDocument(after, 'fast');
+  document.body.replaceChildren(view.root);
+  const sum = applyReview(view.root, view.blocks, before, 'C:\\d\\a.md');
+  return { view, sum };
+}
+
+describe('changes since last read', () => {
+  it('marks exactly the new and changed blocks; removed ones become a collapsed ghost where they were', () => {
+    const { view, sum } = reviewed();
+    expect(sum).toEqual({ changed: 1, added: 1, removed: 2 });
+    const kids = [...view.root.children];
+    expect(kids[0].className).toBe('review-bar');
+    expect(kids[0].textContent).toContain('1 changed · 1 new · 2 removed');
+    const marked = kids.filter((k) => k.matches('.review-added, .review-changed')).map((k) => [k.className.match(/review-\w+/)![0], k.textContent!.trim()]);
+    expect(marked).toEqual([['review-changed', 'New wording here.'], ['review-added', 'A brand new ending.']]);
+    const ghost = view.root.querySelector(':scope > details.review-deleted')!;
+    expect(ghost.textContent).toContain('Old wording here.');
+    expect(ghost.textContent).toContain('Will be removed.');
+    expect(ghost.nextElementSibling!.textContent!.trim()).toBe('New wording here.'); // shown before what replaced it
+    expect(ghost.hasAttribute('open')).toBe(false);
+  });
+
+  it('nothing changed → no bar, no marks; ghosts never duplicate heading anchors', () => {
+    const view = renderDocument(after, 'fast');
+    expect(applyReview(view.root, view.blocks, after, 'p')).toEqual({ changed: 0, added: 0, removed: 0 });
+    expect(view.root.querySelector('.review-bar')).toBeNull();
+    const v2 = renderDocument('# A\n\nx\n', 'fast');
+    applyReview(v2.root, v2.blocks, '# A\n\n# Gone\n\nx\n', 'p');
+    expect(v2.root.querySelectorAll('#user-content-gone')).toHaveLength(0);
+  });
+
+  it('Mark as read clears the review and tells the host', () => {
+    const { view } = reviewed();
+    view.root.querySelector<HTMLButtonElement>('.review-bar button')!.click();
+    expect(view.root.querySelector('.review-bar, .review-deleted, .review-added, .review-changed')).toBeNull();
+    expect(sent).toEqual([{ kind: 'review-read', data: 'C:\\d\\a.md' }]);
+  });
+
+  it('clearReview leaves exactly the document blocks (what live reload patches)', () => {
+    const { view } = reviewed();
+    clearReview(view.root);
+    expect([...view.root.children].every((c) => c.matches('.md-block:not(.review-added):not(.review-changed)'))).toBe(true);
+    expect(view.root.children).toHaveLength(view.blocks.length);
+  });
+
+  it('copy, the HTML export and the Word export leave the review out', async () => {
+    const { view } = reviewed();
+    const r = document.createRange();
+    r.selectNodeContents(view.root);
+    expect(markdownOf(r, { root: view.root, blocks: view.blocks, markdown: after } as never)).not.toContain('Will be removed');
+    const html = await standaloneHtml(view.root, 'T');
+    expect(html).not.toContain('Will be removed');
+    expect(html).not.toMatch(/review-(added|changed|bar|deleted)/);
+    const words = JSON.stringify(docxModel(view.root, 'T'));
+    expect(words).not.toContain('Will be removed');
+    expect(words).not.toContain('Since you last read');
+  });
+});

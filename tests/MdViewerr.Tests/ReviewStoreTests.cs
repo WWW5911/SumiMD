@@ -1,0 +1,48 @@
+using MdViewerr.Services;
+
+namespace MdViewerr.Tests;
+
+// Task 42: the last-read source per file — local, keyed by path (no paths on disk), capped.
+public sealed class ReviewStoreTests : IDisposable
+{
+	readonly string _dir = Directory.CreateTempSubdirectory("mdv-review-").FullName;
+	public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
+
+	[Fact]
+	public void Round_trip_per_file_case_insensitive_and_no_path_on_disk()
+	{
+		var store = new ReviewStore(Path.Combine(_dir, "review"));
+		Assert.Null(store.Load(@"C:\Notes\a.md"));
+		store.Save(@"C:\Notes\a.md", "# A\n\nfirst");
+		store.Save(@"C:\Notes\b.md", "# B");
+		Assert.Equal("# A\n\nfirst", store.Load(@"c:\notes\A.MD"));
+		Assert.Equal("# B", store.Load(@"C:\Notes\b.md"));
+		Assert.All(Directory.GetFiles(Path.Combine(_dir, "review")), f => Assert.Matches(@"^[0-9a-f]{32}\.md$", Path.GetFileName(f)));
+	}
+
+	[Fact]
+	public void Least_recently_read_go_first_and_huge_files_are_not_kept()
+	{
+		var dir = Path.Combine(_dir, "review");
+		var store = new ReviewStore(dir);
+		for (var i = 0; i < ReviewStore.MaxFiles + 5; i++)
+		{
+			store.Save($@"C:\n\{i}.md", "x");
+			File.SetLastWriteTimeUtc(Directory.GetFiles(dir).OrderBy(File.GetLastWriteTimeUtc).Last(), DateTime.UtcNow.AddMinutes(i)); // a clear order
+		}
+		Assert.Equal(ReviewStore.MaxFiles, Directory.GetFiles(dir, "*.md").Length);
+		Assert.Null(store.Load(@"C:\n\0.md"));
+		Assert.NotNull(store.Load($@"C:\n\{ReviewStore.MaxFiles + 4}.md"));
+		store.Save(@"C:\n\huge.md", new string('x', (int)ReviewStore.MaxFileBytes + 1));
+		Assert.Null(store.Load(@"C:\n\huge.md"));
+	}
+
+	[Fact]
+	public void Clear_forgets_everything()
+	{
+		var store = new ReviewStore(Path.Combine(_dir, "review"));
+		store.Save(@"C:\a.md", "a");
+		store.Clear();
+		Assert.Null(store.Load(@"C:\a.md"));
+	}
+}

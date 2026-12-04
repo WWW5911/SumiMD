@@ -17,6 +17,7 @@ import { docxModel } from './docx';
 import { bindDropOverlay, errorScreen, welcomeScreen, type ScreenMessage } from './screens';
 import { finishExport, prepareExport, showExportDialog, standaloneHtml } from './exporter';
 import { retryBlocked, showBlocked } from './images';
+import { applyReview, clearReview } from './review';
 import { bindShortcuts } from './shortcuts';
 import { bindSpine } from './spine';
 import { wake } from './wake';
@@ -98,6 +99,7 @@ function toggleMath(): void {
   for (const tab of tabs.list) {
     const view = renderDocument(tab.markdown, mode, tab.base);
     const at = tabs.replaceRoot(tab, view.root, view.blocks);
+    if (baselines.has(tab.path)) review(tab.path);
     if (mode === 'strict') {
       // MathJax changes formula heights after the swap: put the reader back once it's done.
       void typesetStrict(view.root).then(() => {
@@ -115,9 +117,23 @@ function toggleMath(): void {
  * @param quiet  the second half of a progressive first load: no change fade, measured as 'mdv:complete'.
  * @param since  when the load started (so 'mdv:complete' covers the whole load).
  */
+// Task 42: per file, the source last read (from the host). Reviewed once the complete document has painted.
+const baselines = new Map<string, string>();
+function review(path: string): void {
+  const tab = tabs.get(path);
+  const baseline = baselines.get(path);
+  if (!tab) return;
+  if (baseline === undefined) return clearReview(tab.root);
+  applyReview(tab.root, tab.blocks, baseline, path, tab.base, () => baselines.delete(path));
+}
+
 function show(doc: LoadDocument, quiet = false, since?: number): void {
   const host = document.getElementById('doc');
   if (!host) return;
+  if (doc.path) {
+    if (doc.baseline !== undefined) baselines.set(doc.path, doc.baseline);
+    else baselines.delete(doc.path);
+  }
   // After the frame that paints this document (rAF, then a task): measure load → painted (tools/e2e,
   // Task 20), then build the outline — built in the same frame it added ~0.3 s to a 1 MB first paint
   // (measured: median ~0.97 s vs ~0.67 s; after the paint: ~0.69 s vs ~0.67 s).
@@ -127,6 +143,8 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
     outline.refresh();
     spine.refresh();
     if (tabs.active) wake(tabs.active.root, ':scope > .md-block'); // smooth scrolling once painted (wake.ts)
+    // The review needs the whole document (not a progressive prefix): after the paint, off the first frame.
+    if (doc.path && tabs.get(doc.path)?.markdown === doc.markdown) review(doc.path);
   }));
   const tab = tabs.get(doc.path);
 
@@ -159,6 +177,7 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
 
   // Live reload of an open file — active or in the background: patch only the changed blocks.
   const isActive = tab === tabs.active;
+  clearReview(tab.root); // the root's children must be just the blocks (patch, anchor); reviewed again after the paint
   const anchor = isActive ? topAnchor(tab.root) : undefined;
   const prev: Rendered = { markdown: tab.markdown, blocks: tab.blocks };
   const { changed } = patchBlocks(tab.root, prev, view, doc.markdown);

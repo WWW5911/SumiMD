@@ -47,12 +47,14 @@ public partial class MainPage
 		StrictMathItem.KeyboardAccelerators.Add(new KeyboardAccelerator { Modifiers = ctrlShift, Key = "M" });
 		_menu.Add(StrictMathItem);
 		_menu.Add(Command("Trusted folders…", (_, _) => _ = ManageTrustedFoldersAsync()));
+		_menu.Add(Command("Clear review history…", (_, _) => _ = ClearReviewHistoryAsync()));
 	}
 
 	/// <summary>Installed once the page has a window.</summary>
 	void InstallTitleBar()
 	{
 		if (Window is null || _titleBar is not null) return;
+		Window.Destroying += (_, _) => SaveReadState(); // closing the app: what's open has been read (Task 42)
 
 		Button ChromeButton(string text, string name, string id)
 		{

@@ -15,6 +15,8 @@ export interface LoadDocument {
   base?: string;
   /** The user opened it (bring its tab to the front); absent for a background live reload. */
   focus?: boolean;
+  /** Task 42: the source the reader last saw, when it differs (this machine only). */
+  baseline?: string;
 }
 
 export interface CopyRequest {
@@ -34,7 +36,7 @@ export interface MathToggle {
 
 export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | MathToggle | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage;
 
-export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data';
+export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read';
 
 declare global {
   interface Window {
@@ -58,7 +60,7 @@ export function parseHostMessage(raw: string): HostMessage | null {
     if (m?.type === 'image-blocked' || m?.type === 'image-retry') return parseImageMessage(m);
     if (typeof m?.type === 'string' && m.type.startsWith('export-')) return parseExportMessage(m);
     return m?.type === 'load' && typeof m.path === 'string' && typeof m.markdown === 'string'
-      ? { type: 'load', path: m.path, markdown: m.markdown, ...(typeof m.base === 'string' && m.base ? { base: m.base } : {}), ...(m.focus === true ? { focus: true } : {}) }
+      ? { type: 'load', path: m.path, markdown: m.markdown, ...(typeof m.base === 'string' && m.base ? { base: m.base } : {}), ...(m.focus === true ? { focus: true } : {}), ...(typeof m.baseline === 'string' ? { baseline: m.baseline } : {}) }
       : null;
   } catch {
     return null;

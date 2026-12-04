@@ -69,3 +69,13 @@ function renderPerBlock(blocks: Block[], ctx: { md: typeof parser; mode: RenderM
   }
   return { root, blocks };
 }
+
+/** The blocks of a Markdown source, without rendering (Task 42: diffing against the last-read version). */
+export function parseBlocks(markdown: string): Block[] {
+  return toBlocks(markdown, parser);
+}
+
+/** Render some blocks (Task 42: the removed ones, shown as ghosts). One wrapper per block, like renderDocument. */
+export function renderBlocks(blocks: Block[], mode: RenderMode = 'fast', base?: string): HTMLElement {
+  return renderPerBlock(blocks, { md: parser, mode, base }).root;
+}

@@ -494,3 +494,24 @@ html.export-shot body { --tabs-h: 0px; --find-h: 0px; }
 html.export-shot :is(.tabbar, .find-bar, .outline, .related, .spine, .panel-toggle, .find-ticks, .img-blocked, .drop-overlay, .code-copy) { display: none !important; }
 html.export-shot .md-block { content-visibility: visible; }
 html.export-shot body.with-outline, html.export-shot body.with-related { --side: 64px; }
+
+/* --- Changes since last read (Task 42, review.ts) -------------------------------------------------------------
+   New and changed blocks carry a bar in the left margin (green / amber) and a faint tint; removed blocks sit where
+   they were, collapsed, struck through. Never printed or exported. */
+.review-bar { display: flex; align-items: center; gap: 12px; max-width: var(--measure); margin: 0 auto 1.2em; padding: 8px 12px;
+  font: 13px/1.4 var(--font-ui); color: var(--fg); background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; box-sizing: border-box; }
+.review-bar span { flex: 1; }
+.review-bar button { font: 600 12px var(--font-ui); padding: 4px 10px; border: 0; border-radius: 6px; cursor: pointer; color: var(--accent); background: var(--accent-soft); }
+.review-bar button:hover, .review-bar button:focus-visible { color: var(--bg); background: var(--accent); }
+/* The bar: two stacked shadows — a 3 px strip 9–12 px left of the block, the page colour over the gap — full height,
+   no layout change (the text stays exactly on the column). */
+.md-block.review-added, .md-block.review-changed, .review-deleted { --bar: var(--alert-tip); box-shadow: -9px 0 0 0 var(--bg), -12px 0 0 0 var(--bar); border-radius: 0 4px 4px 0; }
+.md-block.review-added { background: color-mix(in srgb, var(--alert-tip) 5%, transparent); }
+.md-block.review-changed { --bar: var(--alert-warning); background: color-mix(in srgb, var(--alert-warning) 5%, transparent); }
+.review-deleted { --bar: var(--alert-caution); max-width: var(--measure); margin: 0.6em auto; font-family: var(--font-ui); }
+.review-deleted > summary { cursor: pointer; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--alert-caution); list-style-position: inside; }
+.review-deleted .review-old { opacity: 0.6; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--alert-caution) 60%, transparent); }
+.review-deleted .review-old .md-block { content-visibility: visible; max-width: none; }
+@media print { .review-bar, .review-deleted { display: none !important; } .md-block.review-added, .md-block.review-changed { box-shadow: none; background: none; } }
+html.export-shot :is(.review-bar, .review-deleted) { display: none !important; }
+html.export-shot .md-block:is(.review-added, .review-changed) { box-shadow: none; background: none; }
