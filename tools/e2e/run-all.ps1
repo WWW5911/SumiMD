@@ -446,6 +446,28 @@ Check 'related-18c' {
   } finally { Stop-App $app }
 }
 
+Check 'bigfile-20' {
+  # ~5 MB: sections with headings, lists, code and math, and the last section is unique.
+  $section = "## Section NUM`n`nSome **text** with ``code`` and `$x^2`$, wrapping a little further along the line.`n`n- one`n- two`n`n" +
+    '```js' + "`nconst n = NUM;`n" + '```' + "`n`n"
+  $parts = New-Object System.Text.StringBuilder
+  $i = 0
+  while ($parts.Length -lt 5000000) { $i++; $null = $parts.Append($section.Replace('NUM', "$i")) }
+  $null = $parts.Append("## The very end`n`nlast words`n")
+  [IO.File]::WriteAllText("$Run\big5.md", "# Big`n`n" + $parts.ToString(), (New-Object Text.UTF8Encoding $false))
+  $app = Start-App $Exe $Run "$Run\big5.md"
+  try {
+    Assert (Wait-Until { Js $app '!!document.getElementById("user-content-the-very-end")' } 60000) "the full document never finished rendering"
+    Start-Sleep -Milliseconds 500
+    $m = (Js $app 'JSON.stringify(Object.fromEntries(performance.getEntriesByType("measure").filter((e) => e.name.startsWith("mdv:")).map((e) => [e.name.slice(4), Math.round(e.duration)])))') | ConvertFrom-Json
+    $heads = Js $app 'document.querySelectorAll("#doc h2").length'
+    Assert ($heads -eq $i + 1) "headings rendered: $heads (expected $($i + 1))"
+    Assert ($m.show -lt 150) "first paint took $($m.show) ms (target < 150)"
+    Assert ($m.complete -gt 0) "no complete measure: $($m | ConvertTo-Json -Compress)"
+    "5 MB ($i sections): first paint $($m.show) ms, complete $($m.complete) ms, all $heads headings"
+  } finally { Stop-App $app }
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {

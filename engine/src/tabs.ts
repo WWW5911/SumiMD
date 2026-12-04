@@ -24,7 +24,7 @@ export class Tabs {
   active: Tab | undefined;
   private readonly bar: HTMLElement;
 
-  constructor(private readonly host: HTMLElement, private readonly onSwitch: () => void, doc: Document = document) {
+  constructor(private readonly host: HTMLElement, private readonly onSwitch: (fresh: boolean) => void, doc: Document = document) {
     this.bar = doc.createElement('div');
     this.bar.className = 'tabbar';
     this.bar.setAttribute('role', 'tablist');
@@ -76,7 +76,7 @@ export class Tabs {
       if (fresh || !tab.saved) scrollTo(0, 0);
       else void restore(tab.root, tab.saved);
       postEvent('tab-activated', path);
-      this.onSwitch();
+      this.onSwitch(fresh);
     }
     this.paint();
   }

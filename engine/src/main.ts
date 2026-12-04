@@ -5,6 +5,7 @@ import { bindCopy, copyText, type CopyFormat } from './copy';
 import { renderDocument } from './core';
 import { matchBlock, type Rendered } from './core/anchor';
 import { patchBlocks } from './core/patch';
+import { hasLateDefinitions, PROGRESSIVE_MIN, safePrefixEnd } from './core/progressive';
 import { bindFind } from './find';
 import { bindLinks } from './links';
 import { bindOutline } from './outline';
@@ -12,9 +13,9 @@ import { bindRelated } from './related';
 import { bindShortcuts } from './shortcuts';
 import { Tabs } from './tabs';
 
-const tabs = new Tabs(document.getElementById('doc')!, () => {
+const tabs = new Tabs(document.getElementById('doc')!, (fresh) => {
   find.refresh();
-  outline.refresh();
+  if (!fresh) outline.refresh(); // a new document builds its outline after its first paint (show)
 });
 const active = () => tabs.active;
 const find = bindFind(() => active()?.root ?? null);
@@ -56,19 +57,41 @@ function markChanged(blocks: Element[]): void {
   }
 }
 
-function show(doc: LoadDocument): void {
+/**
+ * @param quiet  the second half of a progressive first load: no change fade, measured as 'mdv:complete'.
+ * @param since  when the load started (so 'mdv:complete' covers the whole load).
+ */
+function show(doc: LoadDocument, quiet = false, since?: number): void {
   const host = document.getElementById('doc');
   if (!host) return;
   // After the frame that paints this document (rAF, then a task): measure load → painted (tools/e2e,
   // Task 20), then build the outline — built in the same frame it added ~0.3 s to a 1 MB first paint
   // (measured: median ~0.97 s vs ~0.67 s; after the paint: ~0.69 s vs ~0.67 s).
-  const start = performance.now();
+  const start = since ?? performance.now();
   requestAnimationFrame(() => setTimeout(() => {
-    performance.measure('mdv:show', { start });
+    performance.measure(quiet ? 'mdv:complete' : 'mdv:show', { start });
     outline.refresh();
   }));
-  const view = renderDocument(doc.markdown, 'fast', doc.base);
   const tab = tabs.get(doc.path);
+
+  if ((!tab || doc.path === '') && doc.path !== '' && doc.markdown.length >= PROGRESSIVE_MIN) {
+    // Large file (Task 20): paint a safe prefix now; render the whole thing once that has painted, as a
+    // quiet reload — the prefix's blocks are kept (same keys), so what's on screen doesn't move.
+    const cut = safePrefixEnd(doc.markdown);
+    if (cut < doc.markdown.length) {
+      const prefix = doc.markdown.slice(0, cut);
+      const first = renderDocument(prefix, 'fast', doc.base);
+      // Definitions further down can change how prefix links/footnotes render: then keep nothing.
+      const late = hasLateDefinitions(doc.markdown, cut);
+      const blocks = late ? first.blocks.map((b) => ({ ...b, key: `partial:${b.key}` })) : first.blocks;
+      tabs.add({ markdown: prefix, blocks, path: doc.path, root: first.root });
+      requestAnimationFrame(() => setTimeout(() => {
+        if (tabs.get(doc.path)?.markdown === prefix) show({ ...doc, focus: false }, true, start); // not superseded
+      }));
+      return;
+    }
+  }
+  const view = renderDocument(doc.markdown, 'fast', doc.base);
 
   if (!tab || doc.path === '') {
     // A document not open yet (or the welcome / error page): a new tab, from the top.
@@ -81,7 +104,7 @@ function show(doc: LoadDocument): void {
   const anchor = isActive ? topAnchor(tab.root) : undefined;
   const prev: Rendered = { markdown: tab.markdown, blocks: tab.blocks };
   const { changed } = patchBlocks(tab.root, prev, view, doc.markdown);
-  markChanged(changed); // in a background tab the fade plays when the tab is shown again
+  if (!quiet) markChanged(changed); // in a background tab the fade plays when the tab is shown again
   const next: Rendered = { markdown: doc.markdown, blocks: view.blocks };
   tab.markdown = next.markdown;
   tab.blocks = next.blocks;
