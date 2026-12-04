@@ -34,6 +34,7 @@ export function bindOutline(root: () => Element | null, doc: Document = document
   let headings: HTMLElement[] = [];
   let items: HTMLAnchorElement[] = [];
   let active = -1;
+  let announce = 0; // timer: aria-current follows the highlight once scrolling settles
   let open = (localStorage.getItem(KEY) ?? '1') === '1';
   // Narrow windows (< 1000 px): the outline opens over the text instead of docking (styles.css).
   const peek = peekable(nav, '(max-width: 999px)', () => apply(), doc);
@@ -105,10 +106,17 @@ export function bindOutline(root: () => Element | null, doc: Document = document
     }
     const i = Math.max(lo - 1, 0);
     if (i === active) return;
-    items[active]?.removeAttribute('aria-current');
+    items[active]?.classList.remove('current');
     active = i;
     const a = items[i];
-    a.setAttribute('aria-current', 'location');
+    a.classList.add('current');
+    // aria-current only once scrolling settles: each change rebuilds part of Chromium's accessibility tree, ~50 ms
+    // with a big outline (Task 28, measured) — per section while scrolling, that was most of the jank.
+    clearTimeout(announce);
+    announce = window.setTimeout(() => {
+      nav.querySelector('[aria-current]')?.removeAttribute('aria-current');
+      items[active]?.setAttribute('aria-current', 'location');
+    }, 250);
     // Reveal it inside a collapsed branch? No: collapsing is the reader's choice. Just keep it in view.
     if (a.offsetParent) {
       const r = a.getBoundingClientRect();
@@ -117,14 +125,12 @@ export function bindOutline(root: () => Element | null, doc: Document = document
     }
   };
 
-  let pending = false;
+  // Every 100 ms while scrolling, not every frame: per-frame tracking cost ~1 s of main thread per 60 frames on a
+  // 1 MB doc (Task 28, measured); the highlight needn't move faster than the eye reads it. The last call always lands
+  // after the last scroll event, so the final position is exact.
+  let timer = 0;
   addEventListener('scroll', () => {
-    if (pending) return;
-    pending = true;
-    requestAnimationFrame(() => {
-      pending = false;
-      track();
-    });
+    if (!timer) timer = window.setTimeout(() => { timer = 0; track(); }, 100);
   }, { passive: true });
 
   nav.addEventListener('click', (e) => {

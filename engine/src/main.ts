@@ -15,10 +15,12 @@ import { bindOutline } from './outline';
 import { bindRelated } from './related';
 import { bindDropOverlay, errorScreen, welcomeScreen, type ScreenMessage } from './screens';
 import { bindShortcuts } from './shortcuts';
+import { wake } from './wake';
 import { restore, Tabs } from './tabs';
 
 const tabs = new Tabs(document.getElementById('doc')!, (fresh) => {
   find.refresh();
+  if (!fresh && tabs.active) wake(tabs.active.root, ':scope > .md-block'); // a tab detached mid-wake finishes now
   if (!fresh) outline.refresh(); // a new document builds its outline after its first paint (show)
 });
 const active = () => tabs.active;
@@ -117,6 +119,7 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
   requestAnimationFrame(() => setTimeout(() => {
     performance.measure(quiet ? 'mdv:complete' : 'mdv:show', { start });
     outline.refresh();
+    if (tabs.active) wake(tabs.active.root, ':scope > .md-block'); // smooth scrolling once painted (wake.ts)
   }));
   const tab = tabs.get(doc.path);
 

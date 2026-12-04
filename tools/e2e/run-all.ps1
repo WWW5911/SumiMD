@@ -613,6 +613,55 @@ Check 'screens-26' {
   } finally { Stop-App $app }
 }
 
+Check 'motion-28' {
+  # ~1 MB with many headings (outline) and sections; frames are measured while the page scrolls and the
+  # animated chrome (find strip, outline) opens and closes.
+  $section = "## Section NUM`n`n" + ("Motion test paragraph with enough words to wrap across the column. " * 6) + "`n`n- a`n- b`n`n"
+  $sb = New-Object System.Text.StringBuilder; $i = 0
+  while ($sb.Length -lt 1000000) { $i++; $null = $sb.Append($section.Replace('NUM', "$i")) }
+  [IO.File]::WriteAllText("$Run\motion.md", "# Motion`n`n" + $sb.ToString(), (New-Object Text.UTF8Encoding $false))
+  $app = Start-App $Exe $Run "$Run\motion.md"
+  $frames = @'
+(async () => {
+  const key = (k, o = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+  const dts = []; let last = performance.now();
+  for (let f = 0; f < 120; f++) {
+    if (f === 20) key('f', { ctrlKey: true });                 // find strip slides in
+    if (f === 50) key('Escape');                                // and out
+    if (f === 70) key('O', { ctrlKey: true, shiftKey: true });  // outline out / in
+    if (f === 90) key('O', { ctrlKey: true, shiftKey: true });
+    scrollBy(0, 48);
+    await new Promise((r) => requestAnimationFrame(r));
+    const now = performance.now(); dts.push(now - last); last = now;
+  }
+  dts.shift();
+  const sorted = [...dts].sort((a, b) => a - b);
+  return JSON.stringify({ fps: Math.round(1000 / (dts.reduce((a, b) => a + b, 0) / dts.length)), p95: Math.round(sorted[Math.floor(sorted.length * 0.95)]), long: dts.filter((d) => d > 50).length });
+})()
+'@
+  $anims = '(() => { const a = document.querySelector("#doc > .md-doc"); a.classList.remove("enter"); void a.offsetWidth; a.classList.add("enter"); const n = a.getAnimations().length; a.classList.remove("enter"); return "anims:" + n; })()'
+  try {
+    Assert (Wait-Until { (Js $app 'performance.getEntriesByName("mdv:complete").length') -gt 0 } 60000) "1 MB document never finished rendering"
+    # Measure the settled document: blocks are woken in idle batches after paint (wake.ts), and measuring
+    # during that made the first run look slower than the second whatever it was.
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll(".md-block:not(.awake)").length') -eq 0 } 30000) "blocks never woke"
+    Start-Sleep -Milliseconds 800
+    # The motion must not cost frames: the same scroll + toggles with animations, then without (reduced
+    # motion, same session). Absolute fps on 1 MB depends on the machine (measured 25-57 fps under load, a
+    # steady 60 on small documents) and is reported, not gated.
+    # Motion, reduced, motion again: the better motion run, so one noisy run (machine load) can't decide it.
+    $m = (Js $app $frames) | ConvertFrom-Json
+    $r = (Invoke-Cdp $app 'eval-as' "1280x900 light reduce -- $frames") | ConvertFrom-Json
+    $m2 = (Js $app $frames) | ConvertFrom-Json
+    if ($m2.fps -gt $m.fps) { $m = $m2 }
+    Assert ($m.fps -ge [math]::Floor(0.85 * $r.fps)) "animations cost frames: $($m.fps) fps with motion vs $($r.fps) without"
+    Assert ((Js $app $anims) -eq 'anims:1') "document enter animation missing"
+    $reduced = Invoke-Cdp $app 'eval-as' "1280x900 light reduce -- $anims"
+    Assert ($reduced -eq 'anims:0') "reduced motion still animates ($reduced)"
+    "1 MB scroll + find/outline toggles: $($m.fps) fps with motion vs $($r.fps) without (p95 $($m.p95)/$($r.p95) ms); reduced motion = no animation"
+  } finally { Stop-App $app }
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {

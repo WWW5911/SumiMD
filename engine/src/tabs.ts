@@ -75,6 +75,10 @@ export class Tabs {
       if (this.active?.root.isConnected) this.active.saved = topOf(this.active.root);
       this.active = tab;
       this.host.replaceChildren(tab.root);
+      // Task 28: arriving content eases in (opacity + transform only: compositor work, 60 fps at 1 MB).
+      tab.root.classList.remove('enter', 'switch');
+      tab.root.classList.add(fresh ? 'enter' : 'switch');
+      tab.root.addEventListener('animationend', () => tab.root.classList.remove('enter', 'switch'), { once: true });
       if (fresh || !tab.saved) scrollTo(0, 0);
       else void restore(tab.root, tab.saved);
       postEvent('tab-activated', path);

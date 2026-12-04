@@ -92,13 +92,26 @@ if (cmd === 'eval') {
   // "WxH dark|light|-- expression": evaluate under an emulated viewport / colour scheme (same session).
   const text = decode(arg);
   const cut = text.indexOf('--');
-  const [size, scheme = 'none'] = text.slice(0, cut).trim().split(' ');
+  const [size, scheme = 'none', motion = ''] = text.slice(0, cut).trim().split(' ');
   const [width, height] = size.split('x').map(Number);
   await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-  await call('Emulation.setEmulatedMedia', { features: scheme === 'none' ? [] : [{ name: 'prefers-color-scheme', value: scheme }] });
+  const features = scheme === 'none' ? [] : [{ name: 'prefers-color-scheme', value: scheme }];
+  if (motion === 'reduce') features.push({ name: 'prefers-reduced-motion', value: 'reduce' });
+  await call('Emulation.setEmulatedMedia', { features });
   await new Promise((r) => setTimeout(r, 400));
   const r = await evaluate(text.slice(cut + 2));
   ws.close(); out(r);
+} else if (cmd === 'eval-metrics') {
+  // Evaluate an expression and return Chromium's main-thread time spent meanwhile (ms): task, script, layout,
+  // style. One session: the counters are per DevTools session.
+  await call('Performance.enable', {});
+  const read = async () => Object.fromEntries(((await call('Performance.getMetrics', {})).result?.metrics ?? []).map((m) => [m.name, m.value]));
+  const a = await read();
+  const r = await evaluate(decode(arg));
+  const b = await read();
+  const d = (k) => Math.round((b[k] - a[k]) * 1000);
+  ws.close(); out({ ok: true, value: { result: r.value, taskMs: d('TaskDuration'), scriptMs: d('ScriptDuration'), layoutMs: d('LayoutDuration'),
+    styleMs: d('RecalcStyleDuration'), layouts: b.LayoutCount - a.LayoutCount, styles: b.RecalcStyleCount - a.RecalcStyleCount } });
 } else if (cmd === 'shot') {
   // PNG of the viewport → path. "path|1280x900 dark [reduce]" first emulates that viewport and
   // prefers-color-scheme / prefers-reduced-motion (emulation lives only as long as this session).

@@ -42,6 +42,9 @@ body.find-open { --find-h: 44px; }
   contain-intrinsic-size: auto 3em;
   margin-block: 0.9em;
 }
+/* Once painted, blocks are "woken" in idle batches (wake.ts): content-visibility's per-element bookkeeping cost
+   ~25 ms on every scrolled frame at 1 MB. The same containment stays, so spacing doesn't move. */
+.md-block.awake { content-visibility: visible; contain: layout style paint; }
 /* content-visibility contains each block, so child margins stop collapsing across
    blocks (spacing would double). Spacing lives on the wrapper instead. */
 .md-block > :first-child { margin-top: 0; }
@@ -173,7 +176,7 @@ dl dd { margin: 0 0 0 1.5em; }
    A leaf entry is one line, so the estimate is exact; a branch is under-estimated until first seen, then remembered. */
 .outline li { content-visibility: auto; contain-intrinsic-size: auto 1.45em; }
 .outline a:hover, .outline a:focus-visible { color: var(--fg); background: var(--code-bg); }
-.outline a[aria-current] { color: var(--accent); font-weight: 600; background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.outline a.current { color: var(--accent); font-weight: 600; background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
 .outline ul ul { margin-left: 0.4em; padding-left: 0.6em; border-left: 1px solid var(--rule); }
 .outline .fold { position: absolute; left: -1.1em; top: 0.2em; width: 1.1em; padding: 0; border: 0; background: none;
   color: var(--muted); cursor: pointer; font-size: 0.8em; }
@@ -337,3 +340,25 @@ hr.footnotes-sep { display: none; }
 .find-ticks[hidden] { display: none; }
 @media print { .code-copy, .find-ticks { display: none !important; } }
 input[type="checkbox"] { accent-color: var(--accent); }
+
+/* --- Motion (Task 28): purposeful, short, opacity/transform only; nothing under reduced motion. ---------- */
+
+@keyframes mdv-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes mdv-switch { from { opacity: 0.35; } to { opacity: 1; } }
+@keyframes mdv-slide-down { from { transform: translateY(-100%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes mdv-slide-left { from { transform: translateX(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes mdv-slide-right { from { transform: translateX(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.md-doc.enter, .screen.enter { animation: mdv-enter 220ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.md-doc.switch, .screen.switch { animation: mdv-switch 140ms ease-out; }
+.find-bar:not([hidden]) { animation: mdv-slide-down 150ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.outline:not([hidden]) { animation: mdv-slide-left 180ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.related:not([hidden]) { animation: mdv-slide-right 180ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+
+.outline a, .related .rel, .tab, .tab button, .find-bar button, .code-copy, .recent-item, .md-block a {
+  transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease, opacity 120ms ease, text-decoration-color 120ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
