@@ -1,5 +1,6 @@
 // Real-browser perf for spec criterion 7. jsdom is far slower than Chromium at DOM
 // work, so the vitest perf test only guards scaling; this page gives the real number.
+import '../src/tokens.css';
 import '../src/styles.css'; // same stylesheet as the app (content-visibility matters for layout)
 import { renderDocument } from '../src/core';
 import { toBlocks } from '../src/core/blocks';

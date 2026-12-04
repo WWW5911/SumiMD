@@ -72,7 +72,9 @@ Check 'syntax-tour' {
   return { fm: q('dl.front-matter dt'), alerts: q('.markdown-alert'), sub: q('sub'), sup: q('sup:not(.footnote-ref)'),
     mark: q('mark'), fnRefs: q('sup.footnote-ref'), fnSection: q('section.footnotes li'), dl: q('dl:not(.front-matter) dt'),
     raw: /\[!|==|\[\^1\]|^---/m.test(document.getElementById('doc').innerText),
-    alertColor: alert ? getComputedStyle(alert).borderLeftColor : '' };
+    alertColor: alert ? getComputedStyle(alert).borderLeftColor : '',
+    // the warning token, resolved by the browser (design tokens own the colour, Task 24)
+    alertToken: (() => { const p = document.createElement('i'); p.style.color = 'var(--alert-warning)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; })() };
 })()
 '@
     Assert ($r.fm -eq 2) "front matter rows=$($r.fm) (expected 2)"
@@ -81,7 +83,7 @@ Check 'syntax-tour' {
     Assert ($r.fnRefs -eq 1 -and $r.fnSection -eq 1) "footnotes ref/section = $($r.fnRefs)/$($r.fnSection)"
     Assert ($r.dl -eq 1) "definition list terms=$($r.dl)"
     Assert (-not $r.raw) "raw markers visible in the rendered text"
-    Assert ($r.alertColor -eq 'rgb(154, 103, 0)') "alert CSS not applied: $($r.alertColor)"
+    Assert ($r.alertColor -eq $r.alertToken -and $r.alertColor -ne '') "alert CSS not applied: $($r.alertColor) (token $($r.alertToken))"
     "front matter, 2 alerts, sub/sup/mark, footnote, dl; alert CSS applied"
   } finally { Stop-App $app }
 }

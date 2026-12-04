@@ -1,31 +1,21 @@
-/* Default reading stylesheet (V1 ships one; theming is Deferred). Light only, on purpose:
-   CodeMirror's default highlight colours are tuned for a light background. */
-
-:root {
-  color-scheme: light;
-  --fg: #1f2328;
-  --muted: #59636e;
-  --border: #d1d9e0;
-  --bg: #ffffff;
-  --code-bg: #f6f8fa;
-  --link: #0969da;
-}
+/* Reading stylesheet. Colours, fonts and the type scale come from tokens.css only (tests/tokens.test.ts). */
 
 html { background: var(--bg); }
 body {
   margin: 0;
   color: var(--fg);
-  /* Segoe UI for Latin, Microsoft JhengHei so Traditional Chinese renders properly. */
-  font: 16px/1.65 "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
+  font: var(--text)/var(--leading) var(--font-read);
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
   overflow-wrap: break-word;
 }
 /* The reading column is per block, not the page: text stays 800 px wide and centred, while a wide table may
    grow past it to the full available width (Task 19a). Plain block layout: no grid over 30k+ blocks. */
 #doc { padding: 24px 40px 96px; }
-.md-doc > .md-block { max-width: 800px; margin-inline: auto; }
+.md-doc > .md-block { max-width: var(--measure); margin-inline: auto; }
 /* fit-content = the table's natural width; min = the column (a narrow table lines up with the text);
    max = everything available (wider still → the table scrolls inside itself). */
-.md-doc > .md-block.md-table { max-width: 100%; width: fit-content; min-width: min(800px, 100%); }
+.md-doc > .md-block.md-table { max-width: 100%; width: fit-content; min-width: min(var(--measure), 100%); }
 
 /* --- Blocks ---------------------------------------------------------------------- */
 
@@ -44,24 +34,26 @@ body {
 
 /* --- Text ------------------------------------------------------------------------ */
 
-h1, h2, h3, h4, h5, h6 { line-height: 1.25; font-weight: 600; }
-h1, h2 { padding-bottom: 0.3em; border-bottom: 1px solid var(--border); }
-h1 { font-size: 2em; }
-h2 { font-size: 1.5em; }
-h3 { font-size: 1.25em; }
-h4 { font-size: 1em; }
-h5 { font-size: 0.875em; }
-h6 { font-size: 0.85em; color: var(--muted); }
+/* Headings: Segoe UI Variable Display against the serif text. No rules under them: size and weight do the work. */
+h1, h2, h3, h4, h5, h6 { font-family: var(--font-display); line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+h1 { font-size: var(--step-4); font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+h2 { font-size: var(--step-3); letter-spacing: -0.02em; }
+h3 { font-size: var(--step-2); }
+h4 { font-size: var(--step-1); }
+h5 { font-size: 1rem; }
+h6 { font-size: var(--small); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+p, li { text-wrap: pretty; }
 
-a { color: var(--link); text-decoration: none; }
-a:hover { text-decoration: underline; }
+a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:hover { text-decoration-color: currentColor; }
 
-blockquote { margin: 0; padding: 0 1em; color: var(--muted); border-left: 0.25em solid var(--border); }
-hr { height: 0.25em; padding: 0; border: 0; background: var(--border); }
+blockquote { margin: 0; padding: 0 0 0 1.1em; color: var(--muted); font-style: italic; border-left: 2px solid var(--rule); }
+hr { height: 1px; margin: 2.5em 0; padding: 0; border: 0; background: var(--rule); }
 img { max-width: 100%; }
 kbd {
-  padding: 0.15em 0.4em; font: 0.8em "Cascadia Code", Consolas, monospace;
-  border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; background: var(--code-bg);
+  padding: 0.15em 0.4em; font: 0.8em var(--font-mono);
+  border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: var(--radius); background: var(--code-bg);
 }
 
 /* --- Lists ----------------------------------------------------------------------- */
@@ -73,10 +65,23 @@ li + li { margin-top: 0.25em; }
 
 /* --- Code ------------------------------------------------------------------------ */
 
-code, pre { font-family: "Cascadia Code", Consolas, "Microsoft JhengHei", monospace; font-size: 0.875em; }
-:not(pre) > code { padding: 0.15em 0.4em; border-radius: 6px; background: var(--code-bg); }
-pre { padding: 14px 16px; overflow: auto; line-height: 1.5; border-radius: 8px; background: var(--code-bg); }
+code, pre { font-family: var(--font-mono); font-size: 0.84em; font-variant-ligatures: none; }
+:not(pre) > code { padding: 0.12em 0.35em; border-radius: 4px; background: var(--code-bg); }
+pre { padding: 1rem 1.2rem; overflow: auto; line-height: 1.55; border-radius: var(--radius); background: var(--code-bg); }
 pre > code { font-size: 1em; }
+
+/* Code colours (CodeMirror's classHighlighter classes) — from the tokens, so light and dark both work. */
+.tok-keyword, .tok-operatorKeyword, .tok-controlKeyword, .tok-modifier { color: var(--syn-keyword); }
+.tok-string, .tok-string2, .tok-inserted, .tok-character, .tok-regexp { color: var(--syn-string); }
+.tok-number, .tok-bool, .tok-atom, .tok-literal { color: var(--syn-number); }
+.tok-comment { color: var(--syn-comment); font-style: italic; }
+.tok-typeName, .tok-className, .tok-namespace, .tok-propertyName { color: var(--syn-type); }
+.tok-definition, .tok-function, .tok-macroName, .tok-labelName { color: var(--syn-def); }
+.tok-meta, .tok-punctuation, .tok-operator { color: var(--syn-meta); }
+.tok-invalid, .tok-deleted { color: var(--syn-invalid); }
+.tok-heading, .tok-strong { font-weight: 600; }
+.tok-emphasis { font-style: italic; }
+.tok-link, .tok-url { color: var(--accent); text-decoration: underline; }
 
 /* --- Math (KaTeX) ------------------------------------------------------------------ */
 
@@ -88,44 +93,47 @@ pre > code { font-size: 1em; }
 /* --- Tables ---------------------------------------------------------------------- */
 
 table { display: block; max-width: 100%; overflow: auto; border-collapse: collapse; }
-th, td { padding: 6px 13px; border: 1px solid var(--border); }
-th { font-weight: 600; background: var(--code-bg); }
-tr:nth-child(2n) td { background: #f6f8fa99; }
+/* Tables: hairlines between rows only, the UI face for figures, tabular numbers. */
+table { font-family: var(--font-ui); font-size: 0.92em; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.5em 1em; border-bottom: 1px solid var(--rule); }
+th { font-weight: 600; text-align: left; border-bottom: 1.5px solid var(--fg); }
+tr:nth-child(2n) td { background: var(--row-alt); }
 
 /* Task 12 syntax. ponytail: plain light theme; Phase 5 (Task 24) owns dark mode and polish. */
-.front-matter { display: grid; grid-template-columns: max-content 1fr; gap: 0.25em 1em; margin: 0 0 1.5em; padding: 0.75em 1em; font-size: 0.875em; color: var(--muted); background: var(--code-bg); border-radius: 6px; }
+.front-matter { display: grid; grid-template-columns: max-content 1fr; gap: 0.25em 1em; margin: 0 0 1.5em; padding: 0.75em 1em; font: var(--small)/1.5 var(--font-ui); color: var(--muted); background: var(--code-bg); border-radius: var(--radius); }
 .front-matter > div { display: contents; }
 .front-matter dt { font-weight: 600; }
 .front-matter dd { margin: 0; }
 pre.front-matter { display: block; }
-.markdown-alert { padding: 0.5em 1em; margin-bottom: 16px; border-left: 0.25em solid var(--alert); }
+.markdown-alert { padding: 0.75em 1.1em; border-left: 3px solid var(--alert); border-radius: 0 var(--radius) var(--radius) 0;
+  background: color-mix(in srgb, var(--alert) 7%, transparent); }
 .markdown-alert > :last-child { margin-bottom: 0; }
-.markdown-alert-title { font-weight: 600; color: var(--alert); margin-bottom: 0.25em; }
-.markdown-alert-note { --alert: #0969da; }
-.markdown-alert-tip { --alert: #1a7f37; }
-.markdown-alert-important { --alert: #8250df; }
-.markdown-alert-warning { --alert: #9a6700; }
-.markdown-alert-caution { --alert: #d1242f; }
-mark { background: #fff8c5; color: inherit; padding: 0 0.1em; }
+.markdown-alert-title { font: 600 var(--small) var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--alert); margin-bottom: 0.25em; }
+.markdown-alert-note { --alert: var(--alert-note); }
+.markdown-alert-tip { --alert: var(--alert-tip); }
+.markdown-alert-important { --alert: var(--alert-important); }
+.markdown-alert-warning { --alert: var(--alert-warning); }
+.markdown-alert-caution { --alert: var(--alert-caution); }
+mark { background: var(--mark); color: inherit; padding: 0 0.1em; border-radius: 2px; }
 dl dt { font-weight: 600; margin-top: 1em; }
 dl dd { margin: 0 0 0 1.5em; }
 .footnotes { font-size: 0.875em; color: var(--muted); }
 .footnote-ref a, .footnote-backref { text-decoration: none; }
 
 /* Find (Task 14). ponytail: functional look; Phase 5 owns the visual design. */
-::highlight(find) { background: #fff8c5; }
-::highlight(find-current) { background: #ffb02e; }
+::highlight(find) { background: var(--find); }
+::highlight(find-current) { background: var(--find-current); color: var(--find-current-fg); }
 .find-bar { position: fixed; top: 8px; right: 16px; display: flex; gap: 4px; align-items: center; padding: 6px 8px;
-  background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); z-index: 10; }
+  background: var(--bg); border: 1px solid var(--rule); border-radius: 8px; box-shadow: var(--shadow-pop); z-index: 10; font-family: var(--font-ui); }
 .find-bar[hidden] { display: none; }
-.find-bar input { width: 220px; font: inherit; padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; }
+.find-bar input { width: 220px; font: inherit; padding: 2px 6px; border: 1px solid var(--rule); border-radius: 4px; }
 .find-bar output { min-width: 4em; text-align: center; color: var(--muted); font-size: 0.85em; font-variant-numeric: tabular-nums; }
 .find-bar button { font: inherit; border: 0; background: none; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
 .find-bar button:hover, .find-bar button:focus-visible { background: var(--code-bg); }
 
 /* Outline (Task 15). ponytail: functional look; Phase 5 owns the visual design. */
-.outline { position: fixed; inset: 0 auto 0 0; width: 260px; overflow: auto; padding: 24px 12px 48px 16px;
-  font-size: 0.85em; line-height: 1.45; border-right: 1px solid var(--border); background: var(--bg); box-sizing: border-box; }
+.outline { font-family: var(--font-ui); position: fixed; inset: 0 auto 0 0; width: 260px; overflow: auto; padding: 24px 12px 48px 16px;
+  font-size: 0.85em; line-height: 1.45; border-right: 1px solid var(--rule); background: var(--bg); box-sizing: border-box; }
 .outline[hidden] { display: none; }
 .outline ul { list-style: none; margin: 0; padding-left: 0.9em; }
 .outline > ul { padding-left: 0; }
@@ -136,7 +144,7 @@ dl dd { margin: 0 0 0 1.5em; }
    A leaf entry is one line, so the estimate is exact; a branch is under-estimated until first seen, then remembered. */
 .outline li { content-visibility: auto; contain-intrinsic-size: auto 1.45em; }
 .outline a:hover, .outline a:focus-visible { color: var(--fg); background: var(--code-bg); }
-.outline a[aria-current] { color: var(--link); font-weight: 600; }
+.outline a[aria-current] { color: var(--accent); font-weight: 600; }
 .outline .fold { position: absolute; left: -1.1em; top: 0.2em; width: 1.1em; padding: 0; border: 0; background: none;
   color: var(--muted); cursor: pointer; font-size: 0.8em; }
 .outline .fold::before { content: "▾"; }
@@ -156,21 +164,21 @@ body.with-outline #doc { margin-left: 260px; } /* the column centres in what's l
 }
 
 /* Live-reload change mark (Task 19): background only, so nothing moves. */
-@keyframes mdv-changed { from { background-color: rgb(255 214 10 / 0.38); } to { background-color: transparent; } }
+@keyframes mdv-changed { from { background-color: var(--changed); } to { background-color: transparent; } }
 .md-block.md-changed { animation: mdv-changed 2.4s ease-out; border-radius: 4px; }
 
 /* Tabs (Task 18a). Shown only with 2+ documents. ponytail: functional look; Phase 5 owns the design. */
-.tabbar { position: fixed; inset: 0 0 auto 0; height: 34px; display: flex; gap: 2px; padding: 4px 8px 0; z-index: 11;
-  overflow-x: auto; background: var(--code-bg); border-bottom: 1px solid var(--border); box-sizing: border-box; }
+.tabbar { font-family: var(--font-ui); position: fixed; inset: 0 0 auto 0; height: 34px; display: flex; gap: 2px; padding: 4px 8px 0; z-index: 11;
+  overflow-x: auto; background: var(--surface); border-bottom: 1px solid var(--rule); box-sizing: border-box; }
 .tabbar[hidden] { display: none; }
 .tab { display: flex; align-items: center; max-width: 220px; border: 1px solid transparent; border-bottom: 0;
   border-radius: 6px 6px 0 0; font-size: 0.85em; }
-.tab[aria-selected="true"] { background: var(--bg); border-color: var(--border); }
+.tab[aria-selected="true"] { background: var(--bg); border-color: var(--rule); }
 .tab button { font: inherit; border: 0; background: none; cursor: pointer; color: var(--muted); padding: 4px 6px; }
 .tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab[aria-selected="true"] .tab-label { color: var(--fg); }
 .tab-close { border-radius: 4px; }
-.tab-close:hover, .tab button:focus-visible { background: var(--border); }
+.tab-close:hover, .tab button:focus-visible { background: var(--rule); }
 body.with-tabs #doc { padding-top: 58px; }
 body.with-tabs .outline { top: 34px; }
 body.with-tabs .find-bar { top: 42px; }
@@ -178,11 +186,11 @@ body.with-tabs .find-bar { top: 42px; }
 
 /* Related files (Task 18c, Ctrl+Shift+F): right side; links + backlinks on top, the folder below.
    ponytail: functional look; Phase 5 owns the design. */
-.related { position: fixed; inset: 0 0 0 auto; width: 280px; display: flex; flex-direction: column; overflow: hidden;
-  font-size: 0.85em; line-height: 1.45; border-left: 1px solid var(--border); background: var(--bg); box-sizing: border-box; z-index: 9; }
+.related { font-family: var(--font-ui); position: fixed; inset: 0 0 0 auto; width: 280px; display: flex; flex-direction: column; overflow: hidden;
+  font-size: 0.85em; line-height: 1.45; border-left: 1px solid var(--rule); background: var(--bg); box-sizing: border-box; z-index: 9; }
 .related[hidden] { display: none; }
 .related section { overflow: auto; padding: 16px 12px; }
-.related .rel-top { flex: 1 1 60%; border-bottom: 1px solid var(--border); }
+.related .rel-top { flex: 1 1 60%; border-bottom: 1px solid var(--rule); }
 .related .rel-bottom { flex: 1 1 40%; }
 .related h2 { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 6px; border: 0; padding: 0; }
 .related h2:not(:first-child) { margin-top: 16px; }
@@ -195,7 +203,7 @@ body.with-tabs .find-bar { top: 42px; }
 .related .rel-dir { color: var(--muted); }
 .related .rel-image, .related .rel-seen { color: var(--muted); }
 .related .rel-missing { color: var(--muted); text-decoration: line-through; }
-.related .rel-current { font-weight: 600; color: var(--link); }
+.related .rel-current { font-weight: 600; color: var(--accent); }
 .related .rel-empty { color: var(--muted); margin: 0; }
 body.with-related #doc { margin-right: 280px; }
 body.with-tabs .related { top: 34px; }
@@ -204,5 +212,5 @@ body.with-related .find-bar { right: 296px; }
 
 /* Strict math channel (Task 22): MathJax SVG. */
 .mdv-math-block { text-align: center; overflow-x: auto; overflow-y: hidden; margin: 1em 0; }
-.mdv-math:not([data-done])::before { content: attr(data-tex); color: var(--muted); font-family: "Cascadia Code", Consolas, monospace; font-size: 0.85em; }
+.mdv-math:not([data-done])::before { content: attr(data-tex); color: var(--muted); font-family: var(--font-mono); font-size: 0.85em; }
 mjx-container[display="true"] { display: block; margin: 0 !important; }

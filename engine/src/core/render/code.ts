@@ -1,14 +1,13 @@
-import { defaultHighlightStyle, LanguageDescription } from '@codemirror/language';
+import { LanguageDescription } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
-import { highlightCode } from '@lezer/highlight';
-import { StyleModule } from 'style-mod';
+import { classHighlighter, highlightCode } from '@lezer/highlight';
 import type { BlockRenderer } from './registry';
 
 // ponytail: CodeMirror 6's grammars + highlighter WITHOUT an EditorView — static spans,
 // ~free per block. V2 upgrades a fence to an EditorView on edit, reusing the same
-// LanguageSupport and HighlightStyle, so nothing here is throwaway.
-
-let styleMounted = false;
+// LanguageSupport, so nothing here is throwaway.
+// Colours: classHighlighter emits stable classes (tok-keyword, tok-string…) that styles.css colours from the
+// design tokens — so code is themed in light AND dark (defaultHighlightStyle was light-only, inline styles).
 
 /**
  * Highlight `code` into `target` with CodeMirror's grammar for `lang` (loaded on demand).
@@ -21,16 +20,12 @@ export async function highlightInto(target: HTMLElement, code: string, lang: str
   const support = await desc.load();
   const tree = support.language.parser.parse(code);
 
-  if (!styleMounted && defaultHighlightStyle.module) {
-    StyleModule.mount(target.ownerDocument, defaultHighlightStyle.module);
-    styleMounted = true;
-  }
   const doc = target.ownerDocument;
   const out = doc.createDocumentFragment();
   highlightCode(
     code,
     tree,
-    defaultHighlightStyle,
+    classHighlighter,
     (text, classes) => {
       if (!classes) return void out.append(text);
       const span = doc.createElement('span');

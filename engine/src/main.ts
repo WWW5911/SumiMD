@@ -1,4 +1,5 @@
 import 'katex/dist/katex.min.css'; // KaTeX fonts ship as local assets (CSP: 'self')
+import './tokens.css';
 import './styles.css';
 import { connect, postEvent, type HostMessage, type LoadDocument } from './bridge';
 import { bindCopy, copyText, type CopyFormat } from './copy';

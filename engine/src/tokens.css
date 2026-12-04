@@ -1,0 +1,98 @@
+/* Design tokens (Phase 5, Task 24) — the ONLY place colours, fonts and the type scale are defined.
+   styles.css uses these variables only; tests/tokens.test.ts fails on a hard-coded colour anywhere else.
+   Light is warm paper, dark is its own palette (not an inversion). Contrast is gated by tools/design/shots.ps1. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Type: Windows' own reading serif for text, Segoe UI Variable for headings and chrome, Cascadia for code.
+     Chinese falls through to Microsoft JhengHei in every stack. All system fonts: nothing to download. */
+  --font-read: "Sitka Text", "Iowan Old Style", Charter, Georgia, "Microsoft JhengHei", serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, "Microsoft JhengHei", sans-serif;
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft JhengHei", sans-serif;
+  --font-mono: "Cascadia Code", "Cascadia Mono", Consolas, "Microsoft JhengHei", monospace;
+
+  --text: 17px;          /* body size; everything else is relative to it */
+  --leading: 1.72;       /* generous: CJK needs room */
+  --measure: 44rem;      /* reading column, ~70 characters of Sitka */
+  --step-1: 1.2rem;      /* type scale, ratio 1.2 */
+  --step-2: 1.44rem;
+  --step-3: 1.728rem;
+  --step-4: 2.25rem;
+  --small: 0.875rem;
+  --radius: 6px;
+  --space: 1rem;
+
+  /* Colour: light */
+  --bg: #fbfaf7;          /* paper */
+  --surface: #f4f1ea;     /* panels, tab strip */
+  --fg: #1f1d1a;          /* ink */
+  --muted: #625d55;
+  --rule: #e2ddd2;        /* hairlines */
+  --code-bg: #f1ede5;
+  --accent: #0b6b61;      /* deep teal: links, current state */
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --row-alt: color-mix(in srgb, var(--surface) 55%, transparent);
+  --mark: #fbe9a6;
+  --find: rgb(250 204 21 / 0.42);
+  --find-current: #f59e0b;
+  --find-current-fg: #1f1d1a;
+  --changed: rgb(250 204 21 / 0.36);
+  --shadow-pop: 0 10px 30px rgb(40 30 10 / 0.14), 0 1px 2px rgb(40 30 10 / 0.08);
+
+  --alert-note: #0b6b61;
+  --alert-tip: #2d6b31;
+  --alert-important: #6d3fc0;
+  --alert-warning: #8a5a00;
+  --alert-caution: #b3361b;
+
+  /* Code (CodeMirror token classes, see core/render/code.ts) */
+  --syn-keyword: #8b3a6d;
+  --syn-string: #2d6b3a;
+  --syn-number: #8f5409;
+  --syn-comment: #6b665d;
+  --syn-type: #1d5c86;
+  --syn-def: #5b3fa0;
+  --syn-property: #1d5c86;
+  --syn-meta: #6b665d;
+  --syn-invalid: #b3361b;
+}
+
+@media screen and (prefers-color-scheme: dark) { /* screen only: print / PDF stays paper-light */
+  :root {
+    --bg: #141517;
+    --surface: #1b1c1f;
+    --fg: #e8e4dc;
+    --muted: #a39d92;
+    --rule: #2c2e33;
+    --code-bg: #1d1f23;
+    --accent: #5cc8b8;
+    --row-alt: color-mix(in srgb, var(--surface) 70%, transparent);
+    --mark: #5c4a10;
+    --find: rgb(250 204 21 / 0.26);
+    --find-current: #fbbf24;
+    --find-current-fg: #141517;
+    --changed: rgb(250 204 21 / 0.18);
+    --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.55), 0 1px 2px rgb(0 0 0 / 0.4);
+
+    --alert-note: #5cc8b8;
+    --alert-tip: #7fc77f;
+    --alert-important: #b9a2f5;
+    --alert-warning: #e3b341;
+    --alert-caution: #f08a6c;
+
+    --syn-keyword: #e59cc9;
+    --syn-string: #a3d69c;
+    --syn-number: #f0b672;
+    --syn-comment: #8f897e;
+    --syn-type: #82bce9;
+    --syn-def: #c5aaf6;
+    --syn-property: #82bce9;
+    --syn-meta: #8f897e;
+    --syn-invalid: #f08a6c;
+  }
+}
+
+@media print {
+  :root { color-scheme: light; } /* paper is light whatever the screen */
+}
