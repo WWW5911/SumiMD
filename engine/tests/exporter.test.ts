@@ -67,6 +67,14 @@ describe('preparing the page', () => {
     expect(document.title).toBe('md_viewerr');
   });
 
+  it('shot mode: the app chrome hidden (one class), the scroll position put back after', () => {
+    prepareExport({ type: 'export-prepare', toc: false, theme: 'follow', shot: true }, root(), 'C:\\d\\doc.md');
+    expect(document.documentElement.classList.contains('export-shot')).toBe(true);
+    expect(sent).toEqual([{ kind: 'export-ready', data: 'shot' }]);
+    finishExport();
+    expect(document.documentElement.classList.contains('export-shot')).toBe(false);
+  });
+
   it('no TOC unless asked; the file name when there is no H1', () => {
     root().querySelector('h1')!.parentElement!.remove();
     vi.stubGlobal('matchMedia', () => ({ matches: false }));

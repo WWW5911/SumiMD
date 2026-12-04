@@ -298,6 +298,34 @@ public partial class MainPage : ContentPage
 
 	TaskCompletionSource<string>? _exportHtml;
 
+	/// <summary>Export ▸ PNG (Task 30c): the page in shot mode, captured in strips and stitched by the host.</summary>
+	async Task ExportPngAsync()
+	{
+#if WINDOWS
+		if (!_engineReady || _picking || Active is not { } doc) return;
+		_picking = true;
+		try
+		{
+			var hwnd = WinRT.Interop.WindowNative.GetWindowHandle((Microsoft.UI.Xaml.Window)Window!.Handler!.PlatformView!);
+			var path = await Platforms.Windows.NativeFilePicker.SaveFileAsync(hwnd, "Export PNG", "PNG image", ".png", Path.ChangeExtension(Path.GetFileName(doc.Doc.Path), ".png"));
+			if (path is null) return;
+			_exportReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+			Web.SendRawMessage(BridgeJson.Serialize(new ExportPrepare(false, "follow", Shot: true)));
+			await Task.WhenAny(_exportReady.Task, Task.Delay(10_000));
+			string? error;
+			try { error = await Platforms.Windows.WebViewGuard.ExportPngAsync(path); }
+			finally { Web.SendRawMessage(BridgeJson.Serialize(new ExportDone())); }
+			if (error is not null) await DisplayAlertAsync("Export PNG", error, "OK");
+		}
+		finally
+		{
+			_picking = false;
+		}
+#else
+		await Task.CompletedTask;
+#endif
+	}
+
 	/// <summary>Export ▸ HTML (Task 30b): the engine's standalone page, images + fonts inlined by the host.</summary>
 	async Task ExportHtmlAsync()
 	{

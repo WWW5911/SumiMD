@@ -22,7 +22,8 @@ export interface PdfSettings {
   theme: 'light' | 'follow';
 }
 export interface ExportDialog { type: 'export-dialog'; format: 'pdf'; settings: PdfSettings }
-export interface ExportPrepare { type: 'export-prepare'; toc: boolean; theme: 'light' | 'follow' }
+/** shot: Export ▸ PNG — the page as it looks (current theme), without the app's chrome, every block rendered. */
+export interface ExportPrepare { type: 'export-prepare'; toc: boolean; theme: 'light' | 'follow'; shot?: boolean }
 export interface ExportDone { type: 'export-done' }
 export interface ExportHtml { type: 'export-html' }
 export type ExportMessage = ExportDialog | ExportPrepare | ExportDone | ExportHtml;
@@ -34,7 +35,7 @@ const MARGINS = ['default', 'narrow', 'none', 'custom'] as const;
 export function parseExportMessage(m: Record<string, unknown>): ExportMessage | null {
   if (m.type === 'export-done') return { type: 'export-done' };
   if (m.type === 'export-html') return { type: 'export-html' };
-  if (m.type === 'export-prepare') return { type: 'export-prepare', toc: m.toc === true, theme: m.theme === 'follow' ? 'follow' : 'light' };
+  if (m.type === 'export-prepare') return { type: 'export-prepare', toc: m.toc === true, theme: m.theme === 'follow' ? 'follow' : 'light', ...(m.shot === true ? { shot: true } : {}) };
   if (m.type !== 'export-dialog' || m.format !== 'pdf') return null;
   const s = (m.settings ?? {}) as Partial<PdfSettings>;
   return {
@@ -132,6 +133,15 @@ let undo: (() => void)[] = [];
 /** Get the active document ready for Page.printToPDF; 'export-ready' when it is. */
 export function prepareExport(m: ExportPrepare, root: Element | null, path: string, doc: Document = document): void {
   finishExport(doc);
+  if (m.shot) {
+    // The screen, as is, minus the app: no tabs / find / panels / spine; nothing skipped by content-visibility.
+    const html = doc.documentElement;
+    html.classList.add('export-shot');
+    const y = scrollY;
+    undo.push(() => { html.classList.remove('export-shot'); scrollTo(0, y); });
+    postEvent('export-ready', 'shot');
+    return;
+  }
   if (root && m.toc) {
     const heads = [...root.querySelectorAll<HTMLElement>(':scope > .md-heading > :is(h1, h2, h3)[id]')];
     if (heads.length) {

@@ -342,6 +342,72 @@ Check 'html-30b' {
   } finally { cmd.exe /c "taskkill /PID $($p.Id) /T /F >nul 2>&1" | Out-Null }   # the headless Edge this check started
 }
 
+function Export-Png($app, [string]$Png) {
+  $exp = Open-AppMenu $app 'Export'
+  $exp.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+  Assert (Wait-Until { [bool](Find-InApp $app (ByName ('PNG' + [char]0x2026))) } 4000) "Export > PNG... missing"
+  (Find-InApp $app (ByName ('PNG' + [char]0x2026))).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+  $dlg = Wait-Dialog $app
+  Assert ($dlg -ne [IntPtr]::Zero) "Export PNG showed no Save dialog"
+  Assert ([MdvWin]::TypeAndOpen($dlg, $Png)) "could not type into the Save dialog"
+}
+
+Check 'png-30c' {
+  # Task 30c: the whole document as one PNG -- captured in strips, stitched without seams, chrome-free; over the
+  # ceiling, a message instead of a file.
+  Add-Type -AssemblyName System.Drawing
+  $block = '```ts' + "`n" + ((1..12 | ForEach-Object { "const line$_ = $_; // a code line to make the block tall" }) -join "`n") + "`n" + '```'
+  $md = "# Long image`n`n" + ((1..60 | ForEach-Object { "## Part $_`n`nSome text for part $_.`n`n$block`n" }) -join "`n")
+  [IO.File]::WriteAllText("$Run\png30.md", $md, (New-Object Text.UTF8Encoding $false))
+  $app = Start-App $Exe $Run "$Run\png30.md"
+  try {
+    Assert (Wait-Until { (Js $app 'performance.getEntriesByName("mdv:show").length + performance.getEntriesByName("mdv:complete").length') -gt 0 } 20000) "document not rendered"
+    Start-Sleep -Milliseconds 800
+    # Where things are in shot mode (the same layout the host captures): code block tops, page size, colours.
+    $geo = (Js $app '(() => { const h = document.documentElement; h.classList.add("export-shot"); const r = JSON.stringify({ tops: [...document.querySelectorAll("#doc .code-block")].map((b) => Math.round(b.getBoundingClientRect().top + scrollY)), x: Math.round(document.querySelector("#doc .code-block").getBoundingClientRect().left + 8), w: h.clientWidth, h: h.scrollHeight, code: getComputedStyle(document.querySelector("#doc .code-block")).backgroundColor }); h.classList.remove("export-shot"); return r; })()') | ConvertFrom-Json
+    Export-Png $app "$Run\png30.png"
+    Assert (Wait-Until { (Test-Path "$Run\png30.png") -and (Get-Item "$Run\png30.png").Length -gt 10000 } 60000) "no PNG written"
+    Start-Sleep -Milliseconds 800
+    Assert (Js $app '!document.documentElement.classList.contains("export-shot")') "shot mode left on after the export"
+  } finally { Stop-App $app }
+
+  $img = [System.Drawing.Bitmap]::FromFile("$Run\png30.png")
+  try {
+    $scale = $img.Width / $geo.w
+    Assert ([math]::Abs($img.Height - [math]::Ceiling($geo.h * $scale)) -le 2) "image height $($img.Height) vs document $($geo.h) x $scale"
+    Assert ($img.Height -gt 2 * 8192) "test document too short to cross strip boundaries: $($img.Height) px"
+    $rgb = [regex]::Matches($geo.code, '\d+') | ForEach-Object { [int]$_.Value }
+    $isCode = { param($y) $p = $img.GetPixel([int]($geo.x * $scale), [int]$y); ([math]::Abs($p.R - $rgb[0]) + [math]::Abs($p.G - $rgb[1]) + [math]::Abs($p.B - $rgb[2])) -le 12 }
+    # Every code block starts exactly where the page said (the background flips within 2 px), including the ones past
+    # each strip boundary: a missing / doubled / shifted strip would move them.
+    $off = @()
+    foreach ($t in $geo.tops) {
+      $y = [math]::Round($t * $scale)
+      if ($y + 3 -ge $img.Height) { continue }
+      if (-not ((& $isCode ($y + 3)) -and -not (& $isCode ($y - 3)))) { $off += $t }
+    }
+    Assert ($off.Count -eq 0) "code blocks not where the page had them (seam?): $($off -join ', ') of $($geo.tops.Count)"
+    # Chrome-free: no tab strip / find bar / spine in the top-left corner (page colour there).
+    $corner = $img.GetPixel(5, 5); $page = $img.GetPixel($img.Width - 5, 5)
+    Assert ($corner.ToArgb() -eq $page.ToArgb()) "app chrome in the image (corner $corner vs page $page)"
+    $summary = "$($img.Width) x $($img.Height) px (scale $([math]::Round($scale, 2))), $($geo.tops.Count) blocks in place across $([math]::Ceiling($img.Height / (8192 * $scale))) strips"
+  } finally { $img.Dispose() }
+
+  # Over the ceiling: a message, no file.
+  $section = "## Section`n`nThe quick brown fox jumps over the lazy dog, again and again.`n`n"
+  [IO.File]::WriteAllText("$Run\png-huge.md", "# Huge`n`n" + ($section * 3000), (New-Object Text.UTF8Encoding $false))
+  $app = Start-App $Exe $Run "$Run\png-huge.md"
+  try {
+    Assert (Wait-Until { (Js $app 'performance.getEntriesByName("mdv:show").length + performance.getEntriesByName("mdv:complete").length') -gt 0 } 30000) "huge document not rendered"
+    Export-Png $app "$Run\png-huge.png"
+    Assert (Wait-Until { [bool](Find-InApp $app (ByName 'Export PNG')) } 30000) "no message for a document over the ceiling"
+    $ok = Find-InApp $app (ByName 'OK')
+    if ($ok) { $ok.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+    Assert (-not (Test-Path "$Run\png-huge.png")) "a file was written over the ceiling"
+  } finally { Stop-App $app }
+  "$summary; over the ceiling -> message, no file"
+}
+
 Check 'copy-17' {
   # Uses the real clipboard: the user's text is saved first and put back afterwards.
   $saved = Get-Clipboard -Raw -ErrorAction SilentlyContinue

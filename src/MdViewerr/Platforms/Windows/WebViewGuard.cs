@@ -1,4 +1,4 @@
-using MdViewerr.Services;
+﻿using MdViewerr.Services;
 using Microsoft.Web.WebView2.Core;
 using global::Windows.ApplicationModel.DataTransfer;
 
@@ -175,6 +175,61 @@ static class WebViewGuard
 			var mime = m.Groups[2].Value switch { "woff2" => "font/woff2", "woff" => "font/woff", _ => "font/ttf" };
 			return $"url(\"data:{mime};base64,{Convert.ToBase64String(File.ReadAllBytes(file))}\")";
 		});
+	}
+
+	/// <summary>Export ▸ PNG ceiling (output pixels): taller → "export PDF" (a PNG that tall is hard to open anyway).</summary>
+	public const int MaxPngHeight = 32_000;
+	const int Strip = 8_192; // one capture; Chromium caps a single screenshot at ~16 384 px
+
+	/// <summary>
+	/// The whole document as one PNG (Task 30c): DevTools <c>Page.captureScreenshot</c> beyond the viewport, in strips,
+	/// stitched with WinRT's BitmapDecoder / BitmapEncoder (no new dependency). The page has been put in shot mode
+	/// (no app chrome). Null when written; otherwise why not.
+	/// </summary>
+	public static async Task<string?> ExportPngAsync(string path)
+	{
+		if (_core is null) return "The page isn't ready.";
+		var metrics = System.Text.Json.JsonDocument.Parse(await _core.CallDevToolsProtocolMethodAsync("Page.getLayoutMetrics", "{}")).RootElement.GetProperty("cssContentSize");
+		var (w, h) = ((int)Math.Ceiling(metrics.GetProperty("width").GetDouble()), (int)Math.Ceiling(metrics.GetProperty("height").GetDouble()));
+		byte[]? pixels = null;
+		uint outW = 0, outH = 0, filled = 0;
+		double scale = 1;
+		for (var y = 0; y < h; y += Strip)
+		{
+			var clip = $"{{\"format\":\"png\",\"captureBeyondViewport\":true,\"fromSurface\":true,\"clip\":{{\"x\":0,\"y\":{y},\"width\":{w},\"height\":{Math.Min(Strip, h - y)},\"scale\":1}}}}";
+			var data = System.Text.Json.JsonDocument.Parse(await _core.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", clip)).RootElement.GetProperty("data").GetString()!;
+			var decoder = await global::Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(new MemoryStream(Convert.FromBase64String(data)).AsRandomAccessStream());
+			if (pixels is null)
+			{
+				// Output pixels per CSS pixel (the display's scale): sizes the canvas and the ceiling in real pixels.
+				scale = (double)decoder.PixelWidth / w;
+				(outW, outH) = (decoder.PixelWidth, (uint)Math.Ceiling(h * scale));
+				if (outH > MaxPngHeight) return $"Too long for one image ({outH:N0} px; the limit is {MaxPngHeight:N0}). Export a PDF instead.";
+				pixels = new byte[(long)outW * outH * 4];
+			}
+			var strip = (await decoder.GetPixelDataAsync(global::Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, global::Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
+				new global::Windows.Graphics.Imaging.BitmapTransform(), global::Windows.Graphics.Imaging.ExifOrientationMode.IgnoreExifOrientation,
+				global::Windows.Graphics.Imaging.ColorManagementMode.DoNotColorManage)).DetachPixelData();
+			// Each strip lands exactly where the previous one ended: rows are copied, never scaled → no seams.
+			var rows = Math.Min(decoder.PixelHeight, outH - filled);
+			var rowBytes = (int)Math.Min(decoder.PixelWidth, outW) * 4;
+			for (var r = 0; r < rows; r++)
+				Buffer.BlockCopy(strip, (int)(r * decoder.PixelWidth * 4), pixels, (int)((filled + r) * outW * 4), rowBytes);
+			filled += rows;
+		}
+		if (pixels is null) return "The document is empty.";
+		try
+		{
+			using var file = File.Create(path);
+			var encoder = await global::Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(global::Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, file.AsRandomAccessStream());
+			encoder.SetPixelData(global::Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, global::Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied, outW, filled, 96 * scale, 96 * scale, pixels.AsSpan(0, (int)(filled * outW * 4)).ToArray());
+			await encoder.FlushAsync();
+			return null;
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+		{
+			return $"Couldn't write {path}.";
+		}
 	}
 
 	/// <summary>Chromium's print dialog (preview, printer, Save as PDF) for the rendered document.</summary>

@@ -39,6 +39,7 @@ public partial class MainPage
 		var export = new MenuFlyoutSubItem { Text = "Export" }; // HTML / PNG / Word join it (Tasks 30b–30d)
 		export.Add(Command("PDF…", OnExportPdfClicked, ctrlShift, "E"));
 		export.Add(Command("HTML…", (_, _) => _ = ExportHtmlAsync()));
+		export.Add(Command("PNG…", (_, _) => _ = ExportPngAsync()));
 		_menu.Add(export);
 		_menu.Add(new MenuFlyoutSeparator());
 		StrictMathItem.Clicked += OnStrictMathClicked;

@@ -82,7 +82,7 @@ public sealed record ExportDialog(string Format, MdViewerr.Services.PdfSettings 
 }
 
 /// <summary>C# → JS: get the page ready for Page.printToPDF (TOC, title, theme); the engine answers 'export-ready'.</summary>
-public sealed record ExportPrepare(bool Toc, string Theme)
+public sealed record ExportPrepare(bool Toc, string Theme, bool Shot = false)
 {
 	public string Type => "export-prepare";
 }

@@ -488,3 +488,9 @@ dialog.export button:focus-visible { outline: 2px solid var(--accent); outline-o
 @media screen { .export-toc { display: none; } }
 /* "Current theme" in dark: the page itself is dark too (exporter.ts freezes the dark tokens inline). */
 @media print { html.export-dark, html.export-dark body { background: var(--bg); color: var(--fg); } }
+
+/* Export ▸ PNG (Task 30c): the page alone — no chrome, every block painted (the host captures it in strips). */
+html.export-shot body { --tabs-h: 0px; --find-h: 0px; }
+html.export-shot :is(.tabbar, .find-bar, .outline, .related, .spine, .panel-toggle, .find-ticks, .img-blocked, .drop-overlay, .code-copy) { display: none !important; }
+html.export-shot .md-block { content-visibility: visible; }
+html.export-shot body.with-outline, html.export-shot body.with-related { --side: 64px; }
