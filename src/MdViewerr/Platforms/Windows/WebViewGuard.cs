@@ -1,4 +1,4 @@
-﻿using MdViewerr.Services;
+using MdViewerr.Services;
 using Microsoft.Web.WebView2.Core;
 using global::Windows.ApplicationModel.DataTransfer;
 
@@ -230,6 +230,53 @@ static class WebViewGuard
 		{
 			return $"Couldn't write {path}.";
 		}
+	}
+
+	/// <summary>The page's colour scheme for an export (Word pages are white); null = back to normal (or the test
+	/// override MDV_COLOR_SCHEME).</summary>
+	public static Task EmulateSchemeAsync(string? scheme)
+	{
+		scheme ??= Environment.GetEnvironmentVariable("MDV_COLOR_SCHEME") is "dark" or "light" ? Environment.GetEnvironmentVariable("MDV_COLOR_SCHEME") : null;
+		return _core is null ? Task.CompletedTask : _core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia",
+			scheme is null ? "{\"features\":[]}" : "{\"features\":[{\"name\":\"prefers-color-scheme\",\"value\":\"" + scheme + "\"}]}").AsTask();
+	}
+
+	/// <summary>A picture of part of the page (document coordinates, CSS px), at 2× for crisp formulas.</summary>
+	static async Task<byte[]?> CaptureAsync(DocxRect r)
+	{
+		if (_core is null || r.W < 1 || r.H < 1) return null;
+		var args = System.FormattableString.Invariant($"{{\"format\":\"png\",\"captureBeyondViewport\":true,\"clip\":{{\"x\":{r.X},\"y\":{r.Y},\"width\":{r.W},\"height\":{r.H},\"scale\":2}}}}");
+		var json = await _core.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", args);
+		return Convert.FromBase64String(System.Text.Json.JsonDocument.Parse(json).RootElement.GetProperty("data").GetString()!);
+	}
+
+	/// <summary>
+	/// Word export's pictures (Task 30d): local images in a format Word embeds (PNG / JPEG / GIF) as their own bytes,
+	/// through the preview's decision; everything else the page shows — other formats, web images, formulas with no
+	/// Office Math form (and strict-mode MathJax) — as a picture of how it's rendered.
+	/// </summary>
+	public static async Task<Dictionary<DocxRun, DocxPicture>> DocxPicturesAsync(DocxDoc doc)
+	{
+		var pictures = new Dictionary<DocxRun, DocxPicture>();
+		var runs = doc.Blocks.SelectMany(b => (b.Runs ?? []).Concat((b.Rows ?? []).SelectMany(r => r.SelectMany(c => c))));
+		foreach (var run in runs)
+		{
+			if (pictures.ContainsKey(run)) continue;
+			if (run.Math is { } m && Omml.Convert(m.Mathml, m.Display == 1) is null && await CaptureAsync(m.Rect) is { } shot)
+				pictures[run] = new DocxPicture(shot, "png", m.Rect.W, m.Rect.H);
+			if (run.Img is not { } img) continue;
+			if (Uri.TryCreate(img.Src, UriKind.Absolute, out var u) && u.Host.Equals(ImageHost, StringComparison.OrdinalIgnoreCase))
+			{
+				var (_, _, bytes, type) = await LoadLocalImage(u);
+				if (bytes is not null && type is "image/png" or "image/jpeg" or "image/gif")
+				{
+					pictures[run] = new DocxPicture(bytes, type == "image/jpeg" ? "jpeg" : type[6..], img.Rect.W, img.Rect.H);
+					continue;
+				}
+			}
+			if (await CaptureAsync(img.Rect) is { } pic) pictures[run] = new DocxPicture(pic, "png", img.Rect.W, img.Rect.H);
+		}
+		return pictures;
 	}
 
 	/// <summary>Chromium's print dialog (preview, printer, Save as PDF) for the rendered document.</summary>

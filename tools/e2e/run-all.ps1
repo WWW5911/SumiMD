@@ -408,6 +408,64 @@ Check 'png-30c' {
   "$summary; over the ceiling -> message, no file"
 }
 
+Check 'docx-30d' {
+  # Task 30d: Export > Word -> a .docx written by hand: Word structures for what the page shows (headings for the
+  # navigation pane, lists, table, code colours, links, equations, the shown image -- not the blocked one).
+  Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+  New-Item -ItemType Directory "$Run\d30\img" -Force | Out-Null
+  Copy-Item (Join-Path $Repo 'tools\design\fixtures\rich.md') "$Run\d30\rich.md"
+  [IO.File]::WriteAllBytes("$Run\d30\img\dot.png", [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='))
+  [IO.File]::Copy("$Run\d30\img\dot.png", "$Run\out30d.png", $true)
+  [IO.File]::AppendAllText("$Run\d30\rich.md", "`n`n![dot](img/dot.png) and ![blocked](../out30d.png)`n`n1. first`n2. second`n", (New-Object Text.UTF8Encoding $false))
+  $out = "$Run\d30\rich.docx"
+  $app = Start-App $Exe $Run "$Run\d30\rich.md"
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .katex") && !!document.querySelector("#doc .img-blocked")' } 15000) "document not rendered"
+    $want = (Js $app 'JSON.stringify({ h: document.querySelectorAll("#doc h1, #doc h2, #doc h3").length, math: document.querySelectorAll("#doc .katex").length, li: document.querySelectorAll("#doc li").length })') | ConvertFrom-Json
+    $exp = Open-AppMenu $app 'Export'
+    $exp.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    Assert (Wait-Until { [bool](Find-InApp $app (ByName ('Word' + [char]0x2026))) } 4000) "Export > Word... missing"
+    (Find-InApp $app (ByName ('Word' + [char]0x2026))).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $dlg = Wait-Dialog $app
+    Assert ($dlg -ne [IntPtr]::Zero) "Export Word showed no Save dialog"
+    Assert ([MdvWin]::TypeAndOpen($dlg, $out)) "could not type into the Save dialog"
+    Assert (Wait-Until { (Test-Path $out) -and (Get-Item $out).Length -gt 2000 } 30000) "no .docx written"
+    Start-Sleep -Milliseconds 800
+    Assert (Js $app '!document.documentElement.classList.contains("export-shot")') "shot mode left on"
+  } finally { Stop-App $app }
+
+  $zip = [IO.Compression.ZipFile]::OpenRead($out)
+  try {
+    $read = { param($n) $e = $zip.GetEntry($n); if (-not $e) { return $null }; $r = New-Object IO.StreamReader($e.Open()); try { $r.ReadToEnd() } finally { $r.Dispose() } }
+    foreach ($part in '[Content_Types].xml', '_rels/.rels', 'word/document.xml', 'word/styles.xml', 'word/numbering.xml', 'word/_rels/document.xml.rels') {
+      $x = & $read $part
+      Assert ($null -ne $x) "missing part $part"
+      $null = [xml]$x   # throws if not well-formed
+    }
+    $d = & $read 'word/document.xml'
+    $count = { param($re) ([regex]::Matches($d, $re)).Count }
+    $r = [ordered]@{
+      headings = & $count '<w:pStyle w:val="Heading[1-3]"\s*/>'
+      bookmarks = & $count '<w:bookmarkStart '
+      math = & $count '<m:oMath>'
+      drawings = & $count '<w:drawing>'
+      tables = & $count '<w:tbl>'
+      listItems = & $count '<w:numPr>'
+      links = & $count '<w:hyperlink '
+      colours = & $count '<w:color w:val="[0-9A-F]{6}"\s*/>'
+      cjk = $d.Contains([string][char]0x68AF)   # a character from the CJK paragraph
+    }
+    Assert ($r.headings -eq $want.h) "headings: $($r.headings) in Word vs $($want.h) on the page"
+    Assert ($r.bookmarks -ge $want.h) "heading bookmarks: $($r.bookmarks)"
+    Assert ($r.math -ge $want.math) "equations: $($r.math) vs $($want.math) formulas on the page"
+    Assert ($r.drawings -eq 1) "pictures: $($r.drawings) (expected the shown image only, not the blocked one)"
+    Assert ($r.tables -ge 1 -and $r.listItems -ge $want.li - 2 -and $r.links -ge 1 -and $r.colours -ge 3 -and $r.cjk) "structures: $($r | ConvertTo-Json -Compress)"
+    $media = @($zip.Entries | Where-Object { $_.FullName -like 'word/media/*' })
+    Assert ($media.Count -eq 1 -and $media[0].Name -like '*.png') "media: $($media.FullName -join ', ')"
+    "$([math]::Round((Get-Item $out).Length / 1KB)) KB: $($r.headings) headings (+bookmarks), $($r.math) equations, $($r.listItems) list items, $($r.tables) table, $($r.links) links, code colours, 1 image (blocked left out), CJK"
+  } finally { $zip.Dispose() }
+}
+
 Check 'copy-17' {
   # Uses the real clipboard: the user's text is saved first and put back afterwards.
   $saved = Get-Clipboard -Raw -ErrorAction SilentlyContinue

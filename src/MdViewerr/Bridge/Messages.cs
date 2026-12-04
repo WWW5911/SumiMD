@@ -93,6 +93,12 @@ public sealed record ExportHtml
 	public string Type => "export-html";
 }
 
+/// <summary>C# → JS: Export ▸ Word — answer 'export-docx-data' with the block model (Task 30d).</summary>
+public sealed record ExportDocx
+{
+	public string Type => "export-docx";
+}
+
 /// <summary>C# → JS: the PDF is written (or failed): undo the preparation.</summary>
 public sealed record ExportDone
 {
@@ -137,6 +143,8 @@ public static class BridgeJson
 	public static string Serialize(ExportDone done) => JsonSerializer.Serialize(done, Options);
 
 	public static string Serialize(ExportHtml html) => JsonSerializer.Serialize(html, Options);
+
+	public static string Serialize(ExportDocx docx) => JsonSerializer.Serialize(docx, Options);
 
 	/// <summary>Malformed or kind-less messages → null (the web view is a trust boundary).</summary>
 	public static WebEvent? ParseEvent(string raw)

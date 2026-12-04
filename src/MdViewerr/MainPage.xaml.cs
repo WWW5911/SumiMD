@@ -297,6 +297,50 @@ public partial class MainPage : ContentPage
 	void OnExportPdfClicked(object? sender, EventArgs e) => ShowExportDialog();
 
 	TaskCompletionSource<string>? _exportHtml;
+	TaskCompletionSource<string>? _exportDocx;
+
+	/// <summary>Export ▸ Word (Task 30d): the page's block model, written as OOXML by the host (no library).</summary>
+	async Task ExportDocxAsync()
+	{
+#if WINDOWS
+		if (!_engineReady || _picking || Active is not { } doc) return;
+		_picking = true;
+		try
+		{
+			var hwnd = WinRT.Interop.WindowNative.GetWindowHandle((Microsoft.UI.Xaml.Window)Window!.Handler!.PlatformView!);
+			var path = await Platforms.Windows.NativeFilePicker.SaveFileAsync(hwnd, "Export Word", "Word document", ".docx", Path.ChangeExtension(Path.GetFileName(doc.Doc.Path), ".docx"));
+			if (path is null) return;
+			await Platforms.Windows.WebViewGuard.EmulateSchemeAsync("light"); // pictures of formulas / images for a white page
+			try
+			{
+				_exportReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+				Web.SendRawMessage(BridgeJson.Serialize(new ExportPrepare(false, "follow", Shot: true)));
+				await Task.WhenAny(_exportReady.Task, Task.Delay(10_000));
+				_exportDocx = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+				Web.SendRawMessage(BridgeJson.Serialize(new ExportDocx()));
+				if (await Task.WhenAny(_exportDocx.Task, Task.Delay(60_000)) != _exportDocx.Task || DocxDoc.Parse(_exportDocx.Task.Result) is not { } model)
+				{
+					await DisplayAlertAsync("Export Word", "The document couldn't be read for export.", "OK");
+					return;
+				}
+				var pictures = await Platforms.Windows.WebViewGuard.DocxPicturesAsync(model);
+				try { await File.WriteAllBytesAsync(path, DocxWriter.Write(model, pictures)); }
+				catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await DisplayAlertAsync("Export Word", $"Couldn't write {path}.", "OK"); }
+			}
+			finally
+			{
+				Web.SendRawMessage(BridgeJson.Serialize(new ExportDone()));
+				await Platforms.Windows.WebViewGuard.EmulateSchemeAsync(null);
+			}
+		}
+		finally
+		{
+			_picking = false;
+		}
+#else
+		await Task.CompletedTask;
+#endif
+	}
 
 	/// <summary>Export ▸ PNG (Task 30c): the page in shot mode, captured in strips and stitched by the host.</summary>
 	async Task ExportPngAsync()
@@ -471,6 +515,9 @@ public partial class MainPage : ContentPage
 				break;
 			case "export-pdf": // the dialog's Export: settings JSON (validated by PdfSettings.Parse)
 				MainThread.BeginInvokeOnMainThread(() => _ = ExportPdfAsync(ev.Data));
+				break;
+			case "export-docx-data": // the block model the engine built (Export ▸ Word); parsed + validated by DocxDoc
+				if (ev.Data is { } model) _exportDocx?.TrySetResult(model);
 				break;
 			case "export-html-data": // the standalone page the engine built (Export ▸ HTML)
 				if (ev.Data is { } page) _exportHtml?.TrySetResult(page);

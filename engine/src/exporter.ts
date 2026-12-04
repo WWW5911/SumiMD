@@ -26,7 +26,8 @@ export interface ExportDialog { type: 'export-dialog'; format: 'pdf'; settings: 
 export interface ExportPrepare { type: 'export-prepare'; toc: boolean; theme: 'light' | 'follow'; shot?: boolean }
 export interface ExportDone { type: 'export-done' }
 export interface ExportHtml { type: 'export-html' }
-export type ExportMessage = ExportDialog | ExportPrepare | ExportDone | ExportHtml;
+export interface ExportDocx { type: 'export-docx' }
+export type ExportMessage = ExportDialog | ExportPrepare | ExportDone | ExportHtml | ExportDocx;
 
 const DEFAULTS: PdfSettings = { paper: 'A4', margins: 'default', customMm: 15, header: false, headerText: '{title}', footer: true, footerText: '{page} / {total}', toc: false, theme: 'light' };
 const PAPERS = ['A4', 'Letter', 'Legal', 'B5'] as const;
@@ -35,6 +36,7 @@ const MARGINS = ['default', 'narrow', 'none', 'custom'] as const;
 export function parseExportMessage(m: Record<string, unknown>): ExportMessage | null {
   if (m.type === 'export-done') return { type: 'export-done' };
   if (m.type === 'export-html') return { type: 'export-html' };
+  if (m.type === 'export-docx') return { type: 'export-docx' };
   if (m.type === 'export-prepare') return { type: 'export-prepare', toc: m.toc === true, theme: m.theme === 'follow' ? 'follow' : 'light', ...(m.shot === true ? { shot: true } : {}) };
   if (m.type !== 'export-dialog' || m.format !== 'pdf') return null;
   const s = (m.settings ?? {}) as Partial<PdfSettings>;

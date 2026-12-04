@@ -40,6 +40,7 @@ public partial class MainPage
 		export.Add(Command("PDF…", OnExportPdfClicked, ctrlShift, "E"));
 		export.Add(Command("HTML…", (_, _) => _ = ExportHtmlAsync()));
 		export.Add(Command("PNG…", (_, _) => _ = ExportPngAsync()));
+		export.Add(Command("Word…", (_, _) => _ = ExportDocxAsync()));
 		_menu.Add(export);
 		_menu.Add(new MenuFlyoutSeparator());
 		StrictMathItem.Clicked += OnStrictMathClicked;
