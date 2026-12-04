@@ -2,7 +2,8 @@ namespace MdViewerr;
 
 /// <summary>
 /// Window chrome (Task 25b): a themed title bar instead of the File/View menu row. The system caption buttons and
-/// snap stay native (MAUI TitleBar). It shows the app and the front document, an Open button and a "⋯" menu with
+/// snap stay native (MAUI TitleBar). Left to right: a "⋯" menu and an Open button (where a File menu lives), the app
+/// and the front document; the menu holds
 /// every command that used to live in the menu bar (same shortcuts; inside the web view the engine handles them).
 /// </summary>
 public partial class MainPage
@@ -66,7 +67,8 @@ public partial class MainPage
 		{
 			Title = "MdViewerr",
 			HeightRequest = 44,
-			TrailingContent = new HorizontalStackLayout { Spacing = 2, Padding = new Thickness(0, 0, 8, 0), Children = { open, more } },
+			// Left, where every desktop app keeps its File menu (the user's call): menu first, then Open, then the title.
+			LeadingContent = new HorizontalStackLayout { Spacing = 2, Padding = new Thickness(4, 0, 8, 0), Children = { more, open } },
 		};
 		_titleBar.SetAppThemeColor(TitleBar.BackgroundColorProperty, SurfaceLight, SurfaceDark);
 		_titleBar.SetAppThemeColor(TitleBar.ForegroundColorProperty, InkLight, InkDark);
