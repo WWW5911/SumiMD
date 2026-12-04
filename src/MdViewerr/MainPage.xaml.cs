@@ -26,6 +26,8 @@ public partial class MainPage : ContentPage
 	bool _engineReady;
 	bool _picking;
 	readonly RecentFiles _recent = new(RecentFiles.DefaultFile());
+	CancellationTokenSource? _relatedScan;
+	HashSet<string> _relatedAllowed = new(StringComparer.OrdinalIgnoreCase); // the only paths the panel may open
 
 	public MainPage()
 	{
@@ -80,6 +82,7 @@ public partial class MainPage : ContentPage
 			if (!_docs.TryGetValue(full, out var still) || still != od) return; // closed meanwhile
 			od.Doc = changed;
 			Send(od, focus: false); // background tabs update too; the engine keeps the front tab
+			if (od == Active) UpdateRelated(); // links may have changed
 		}));
 		_active = full;
 		Send(od, focus: true);
@@ -90,7 +93,43 @@ public partial class MainPage : ContentPage
 	{
 		_recent.Add(path);
 		RebuildRecentMenu();
+		UpdateRelated();
 	}
+
+	/// <summary>
+	/// Recompute the related-files panel for the front tab: links and folder at once (small), backlinks
+	/// in the background (a bounded scan of the root); a newer request cancels an older scan.
+	/// </summary>
+	void UpdateRelated()
+	{
+		_relatedScan?.Cancel();
+		if (Active is not { } od) return;
+		var cts = _relatedScan = new CancellationTokenSource();
+		var (root, path, text) = (od.Root, od.Doc.Path, od.Doc.Markdown);
+		_ = Task.Run(() =>
+		{
+			var links = RelatedFiles.Links(root, path, text, RelatedFiles.TryRead);
+			var folder = RelatedFiles.Folder(root, path);
+			if (cts.IsCancellationRequested) return;
+			SendRelated(new RelatedMessage(path, links, null, folder), cts);
+			var back = RelatedFiles.Backlinks(root, path, RelatedFiles.TryRead, cts.Token);
+			SendRelated(new RelatedMessage(path, links, back, folder), cts);
+		}, cts.Token).ContinueWith(t => System.Diagnostics.Debug.WriteLine($"[related] {t.Exception?.GetBaseException().Message}"),
+			TaskContinuationOptions.OnlyOnFaulted);
+	}
+
+	void SendRelated(RelatedMessage m, CancellationTokenSource cts) => MainThread.BeginInvokeOnMainThread(() =>
+	{
+		if (cts.IsCancellationRequested || !_engineReady) return;
+		var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		void Collect(IEnumerable<RelatedEntry>? list)
+		{
+			foreach (var e in list ?? []) { if (e.Kind == "md" && !e.Missing) allowed.Add(e.Path); Collect(e.Children); }
+		}
+		Collect(m.Links); Collect(m.Backlinks); Collect(m.Folder);
+		_relatedAllowed = allowed;
+		Web.SendRawMessage(BridgeJson.Serialize(m));
+	});
 
 	/// <summary>File > Open Recent: files that still exist, newest first; then "Clear Recent".</summary>
 	void RebuildRecentMenu() => MainThread.BeginInvokeOnMainThread(() =>
@@ -247,7 +286,13 @@ public partial class MainPage : ContentPage
 			case "tab-activated": // the engine switched tabs (click, Ctrl+Tab, a close)
 				MainThread.BeginInvokeOnMainThread(() =>
 				{
-					if (ev.Data is { } p && (_docs.ContainsKey(p) || p.Length == 0)) { _active = p; UpdateTitle(); }
+					if (ev.Data is { } p && (_docs.ContainsKey(p) || p.Length == 0)) { _active = p; UpdateTitle(); UpdateRelated(); }
+				});
+				break;
+			case "open-related": // a click in the related-files panel: only a path the host itself listed
+				MainThread.BeginInvokeOnMainThread(() =>
+				{
+					if (ev.Data is { } p && _relatedAllowed.Contains(p) && Active is { } from) _ = OpenInTabAsync(p, from.Root);
 				});
 				break;
 			case "tab-closed":
@@ -258,6 +303,7 @@ public partial class MainPage : ContentPage
 				{
 					_engineReady = true;
 					SendAll();
+					UpdateRelated();
 				});
 				break;
 			case "open-requested": // Ctrl+O while the web view has focus (WebView2 swallows it from MAUI)

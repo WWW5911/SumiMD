@@ -8,6 +8,7 @@ import { patchBlocks } from './core/patch';
 import { bindFind } from './find';
 import { bindLinks } from './links';
 import { bindOutline } from './outline';
+import { bindRelated } from './related';
 import { bindShortcuts } from './shortcuts';
 import { Tabs } from './tabs';
 
@@ -19,6 +20,7 @@ const active = () => tabs.active;
 const find = bindFind(() => active()?.root ?? null);
 const outline = bindOutline(() => active()?.root ?? null);
 const copy = bindCopy();
+const related = bindRelated();
 
 /** Copy via the host's clipboard (the page may not write it without a permission prompt). */
 function copyAs(format: CopyFormat): void {
@@ -104,7 +106,7 @@ function show(doc: LoadDocument): void {
 
 bindShortcuts();
 bindLinks();
-const hosted = connect((m: HostMessage) => (m.type === 'load' ? show(m) : copyAs(m.format)));
+const hosted = connect((m: HostMessage) => (m.type === 'load' ? show(m) : m.type === 'copy' ? copyAs(m.format) : related.show(m)));
 if (!hosted) {
   // Plain-browser dev loop (`npm run dev`): no MAUI host, so render a sample.
   show({

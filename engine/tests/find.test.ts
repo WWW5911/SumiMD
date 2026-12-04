@@ -65,3 +65,12 @@ describe('find bar (keyboard only)', () => {
     expect(bar.hidden).toBe(true);
   });
 });
+
+describe('find bar shortcut', () => {
+  it('Ctrl+Shift+F is not Find (it toggles related files)', () => {
+    document.body.innerHTML = '';
+    bindFind(() => null);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F', ctrlKey: true, shiftKey: true, bubbles: true }));
+    expect((document.querySelector('.find-bar') as HTMLElement).hidden).toBe(true);
+  });
+});

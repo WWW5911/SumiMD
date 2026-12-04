@@ -47,6 +47,10 @@ public static class LinkPolicy
 		Resolve(root, root, "/" + urlPath.TrimStart('/')) is { } full && ImageTypes.ContainsKey(Path.GetExtension(full)) ? full : null;
 
 	/// <summary>A relative reference → full path inside <paramref name="root"/>, or null. "/x" is root-relative.</summary>
+	/// <summary>A relative link in <paramref name="current"/> → the image it shows, inside the root, or null.</summary>
+	public static string? DocumentImage(string root, string current, string? href) =>
+		Resolve(root, Path.GetDirectoryName(current) ?? root, href) is { } full && ImageTypes.ContainsKey(Path.GetExtension(full)) ? full : null;
+
 	static string? Resolve(string root, string fromDir, string? href)
 	{
 		if (string.IsNullOrWhiteSpace(href) || Scheme.IsMatch(href.Trim())) return null;

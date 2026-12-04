@@ -2,6 +2,8 @@
 // C# → JS: {"type":"load","path":...,"markdown":...} | {"type":"copy","format":"markdown"|"html"|"tex"}
 // JS → C#: {"kind":"ready"} | {"kind":"open-requested"} | {"kind":"link-clicked","data":url} | {"kind":"doc-link","data":relativeHref}
 
+import { parseRelated, type RelatedMessage } from './related';
+
 export interface LoadDocument {
   type: 'load';
   path: string;
@@ -17,9 +19,9 @@ export interface CopyRequest {
   format: 'markdown' | 'html' | 'tex';
 }
 
-export type HostMessage = LoadDocument | CopyRequest;
+export type HostMessage = LoadDocument | CopyRequest | RelatedMessage;
 
-export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed';
+export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related';
 
 declare global {
   interface Window {
@@ -35,6 +37,7 @@ export function parseHostMessage(raw: string): HostMessage | null {
   try {
     const m = JSON.parse(raw);
     if (m?.type === 'copy') return FORMATS.includes(m.format) ? { type: 'copy', format: m.format } : null;
+    if (m?.type === 'related') return parseRelated(m);
     return m?.type === 'load' && typeof m.path === 'string' && typeof m.markdown === 'string'
       ? { type: 'load', path: m.path, markdown: m.markdown, ...(typeof m.base === 'string' && m.base ? { base: m.base } : {}), ...(m.focus === true ? { focus: true } : {}) }
       : null;

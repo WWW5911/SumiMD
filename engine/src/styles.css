@@ -175,3 +175,29 @@ body.with-tabs #doc { padding-top: 58px; }
 body.with-tabs .outline { top: 34px; }
 body.with-tabs .find-bar { top: 42px; }
 @media print { .tabbar { display: none !important; } body.with-tabs #doc { padding-top: 0; } }
+
+/* Related files (Task 18c, Ctrl+Shift+F): right side; links + backlinks on top, the folder below.
+   ponytail: functional look; Phase 5 owns the design. */
+.related { position: fixed; inset: 0 0 0 auto; width: 280px; display: flex; flex-direction: column; overflow: hidden;
+  font-size: 0.85em; line-height: 1.45; border-left: 1px solid var(--border); background: var(--bg); box-sizing: border-box; z-index: 9; }
+.related[hidden] { display: none; }
+.related section { overflow: auto; padding: 16px 12px; }
+.related .rel-top { flex: 1 1 60%; border-bottom: 1px solid var(--border); }
+.related .rel-bottom { flex: 1 1 40%; }
+.related h2 { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 6px; border: 0; padding: 0; }
+.related h2:not(:first-child) { margin-top: 16px; }
+.related ul { list-style: none; margin: 0; padding-left: 0.9em; }
+.related section > ul { padding-left: 0; }
+.related .rel { display: block; width: 100%; text-align: left; font: inherit; border: 0; background: none; padding: 2px 6px;
+  border-radius: 4px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.related button.rel { cursor: pointer; }
+.related button.rel:hover, .related button.rel:focus-visible { background: var(--code-bg); }
+.related .rel-dir { color: var(--muted); }
+.related .rel-image, .related .rel-seen { color: var(--muted); }
+.related .rel-missing { color: var(--muted); text-decoration: line-through; }
+.related .rel-current { font-weight: 600; color: var(--link); }
+.related .rel-empty { color: var(--muted); margin: 0; }
+body.with-related #doc { margin-right: 280px; }
+body.with-tabs .related { top: 34px; }
+@media print { .related { display: none !important; } body.with-related #doc { margin-right: 0; } }
+body.with-related .find-bar { right: 296px; }

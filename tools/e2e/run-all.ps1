@@ -410,6 +410,42 @@ Check 'recent-18b' {
   } finally { Stop-App $app }
 }
 
+Check 'related-18c' {
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $r = "$Run\r18"
+  New-Item -ItemType Directory "$r\sub", "$r\img" -Force | Out-Null
+  [IO.File]::WriteAllText("$r\index.md", "# Index`n`n[a](a.md) [b](sub/b.md) [gone](gone.md) ![p](img/p.png)`n", $utf8)
+  [IO.File]::WriteAllText("$r\a.md", "# A`n`n[home](index.md) [b](sub/b.md)`n", $utf8)
+  [IO.File]::WriteAllText("$r\sub\b.md", "# B`n", $utf8)
+  [IO.File]::WriteAllText("$r\other.md", "# Other`n`nsee [index](index.md)`n", $utf8)
+  Copy-Item "$Run\rel\img\dot.png" "$r\img\p.png"
+  $app = Start-App $Exe $Run "$r\index.md"
+  $read = '(() => { const t = (s) => [...document.querySelectorAll(s)].map((e) => e.textContent).join(","); return JSON.stringify({ hidden: document.querySelector("nav.related").hidden, top: t(".rel-top .rel"), back: t(".rel-top h2 + p, .rel-top h2:nth-of-type(2) + ul .rel"), folder: t(".rel-bottom .rel") }); })()'
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000) "document not rendered"
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+f'
+    Assert (Wait-Until { (Js $app '!document.querySelector("nav.related").hidden && !document.querySelector("nav.related").textContent.includes("Scanning")') } 8000) "panel not shown / backlinks scan did not finish"
+    Assert (Js $app 'document.querySelector(".find-bar").hidden') "Ctrl+Shift+F also opened Find"
+    $p = (Js $app $read) | ConvertFrom-Json
+    Assert ($p.top -eq 'a.md,index.md,sub/b.md,sub/b.md,gone.md,img/p.png,a.md,other.md') "top section: $($p.top)"
+    Assert ($p.folder -eq 'a.md,index.md,other.md') "folder section: $($p.folder)"
+    # Trust boundary: a forged request for a path the host never listed opens nothing.
+    $null = Js $app ('window.HybridWebView.SendRawMessage(JSON.stringify({ kind: "open-related", data: "' + ("$Run\secret.md" -replace '\\', '\\\\') + '" })); true')
+    Start-Sleep -Milliseconds 800
+    Assert ((Get-Title $app) -like 'index.md*') "a forged open-related opened '$(Get-Title $app)'"
+    # A listed backlink opens in a tab.
+    $null = Js $app '[...document.querySelectorAll(".rel-top button.rel")].find((b) => b.textContent === "other.md").click(); true'
+    Assert (Wait-Until { (Get-Title $app) -like 'other.md*' } 5000) "clicking a backlink did not open it: '$(Get-Title $app)'"
+    # Back on index (Ctrl+Tab), a save that adds a link updates the panel.
+    $null = Invoke-Cdp $app 'key' 'ctrl+tab'
+    Assert (Wait-Until { (Get-Title $app) -like 'index.md*' } 3000) "Ctrl+Tab back failed"
+    [IO.File]::WriteAllText("$r\new.md", "# New`n", $utf8)
+    [IO.File]::WriteAllText("$r\index.md", "# Index`n`n[a](a.md) [b](sub/b.md) [gone](gone.md) ![p](img/p.png) [n](new.md)`n", $utf8)
+    Assert (Wait-Until { ((Js $app $read) | ConvertFrom-Json).top -like '*new.md*' } 5000) "panel did not update on save"
+    "links tree (cycle + missing + image), backlinks, folder; forged path refused; opens in a tab; updates on save"
+  } finally { Stop-App $app }
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {

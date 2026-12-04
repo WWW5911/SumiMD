@@ -22,6 +22,16 @@ public sealed record CopyRequest(string Format)
 	public string Type => "copy";
 }
 
+/// <summary>
+/// C# → JS: the related-files panel for the front document (Task 18c). Backlinks is null while the
+/// background scan runs; a second message fills it in.
+/// </summary>
+public sealed record RelatedMessage(string Path, IReadOnlyList<MdViewerr.Services.RelatedEntry> Links,
+	IReadOnlyList<MdViewerr.Services.RelatedEntry>? Backlinks, IReadOnlyList<MdViewerr.Services.RelatedEntry> Folder)
+{
+	public string Type => "related";
+}
+
 /// <summary>JS → C#: {"kind":"ready"} | {"kind":"open-requested"} | {"kind":"link-clicked","data":url} | {"kind":"doc-link","data":relativeHref}</summary>
 public sealed record WebEvent(string Kind, string? Data = null);
 
@@ -32,6 +42,8 @@ public static class BridgeJson
 	public static string Serialize(LoadDocument doc) => JsonSerializer.Serialize(doc, Options);
 
 	public static string Serialize(CopyRequest request) => JsonSerializer.Serialize(request, Options);
+
+	public static string Serialize(RelatedMessage related) => JsonSerializer.Serialize(related, Options);
 
 	/// <summary>Malformed or kind-less messages → null (the web view is a trust boundary).</summary>
 	public static WebEvent? ParseEvent(string raw)

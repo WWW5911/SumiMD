@@ -154,7 +154,7 @@ export function bindFind(root: () => Element | null, doc: Document = document): 
     }
   });
   doc.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'f') {
+    if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'f') { // (Ctrl+Shift+F: related files)
       e.preventDefault();
       api.open();
     } else if (e.key === 'F3' && !bar.hidden && !bar.contains(e.target as Node)) {

@@ -1,0 +1,135 @@
+import { postEvent } from './bridge';
+
+/**
+ * Related-files panel (Task 18c, Ctrl+Shift+F). Two sections, as decided by the user:
+ *  top    — "Links": what the document links to (expanded through linked Markdown) + "Backlinks";
+ *  bottom — "This folder": every Markdown file beside it.
+ * The host computes everything (files are its business) and only opens paths it listed itself.
+ * Built with DOM APIs only: labels are file names, never markup.
+ */
+
+export interface RelatedEntry {
+  path: string;
+  label: string;
+  kind: 'md' | 'image';
+  missing?: boolean;
+  seen?: boolean;
+  children?: RelatedEntry[];
+}
+
+export interface RelatedMessage {
+  type: 'related';
+  path: string;
+  links: RelatedEntry[];
+  backlinks: RelatedEntry[] | null;
+  folder: RelatedEntry[];
+}
+
+const KEY = 'mdv.related';
+
+export function bindRelated(doc: Document = document): { show(m: RelatedMessage): void; toggle(): void } {
+  const nav = doc.createElement('nav');
+  nav.className = 'related';
+  nav.setAttribute('aria-label', 'Related files');
+  doc.body.append(nav);
+  let open = localStorage.getItem(KEY) === '1';
+  let last: RelatedMessage | undefined;
+
+  const apply = () => {
+    nav.hidden = !open;
+    doc.body.classList.toggle('with-related', open);
+  };
+
+  const entry = (e: RelatedEntry, current: string): HTMLLIElement => {
+    const li = doc.createElement('li');
+    const name = e.label.split('/').pop()!;
+    const dir = e.label.slice(0, -name.length);
+    let el: HTMLElement;
+    if (e.kind === 'md' && !e.missing && e.path !== current) {
+      el = doc.createElement('button');
+      (el as HTMLButtonElement).type = 'button';
+      el.dataset.path = e.path;
+    } else {
+      el = doc.createElement('span');
+    }
+    el.className = `rel rel-${e.kind}${e.missing ? ' rel-missing' : ''}${e.seen ? ' rel-seen' : ''}${e.path === current ? ' rel-current' : ''}`;
+    el.title = e.missing ? `${e.label} (not found)` : e.seen ? `${e.label} (listed above)` : e.label;
+    if (dir) {
+      const d = doc.createElement('span');
+      d.className = 'rel-dir';
+      d.textContent = dir;
+      el.append(d);
+    }
+    el.append(name);
+    li.append(el);
+    if (e.children?.length) {
+      const ul = doc.createElement('ul');
+      ul.append(...e.children.map((c) => entry(c, current)));
+      li.append(ul);
+    }
+    return li;
+  };
+
+  const section = (title: string, list: RelatedEntry[] | null, current: string, empty: string) => {
+    const h = doc.createElement('h2');
+    h.textContent = title;
+    const body: HTMLElement = list && list.length ? doc.createElement('ul') : doc.createElement('p');
+    if (list === null) body.textContent = 'Scanning…';
+    else if (!list.length) body.textContent = empty;
+    else body.append(...list.map((e) => entry(e, current)));
+    if (!(list && list.length)) body.className = 'rel-empty';
+    return [h, body];
+  };
+
+  const paint = () => {
+    if (!last) return nav.replaceChildren();
+    const top = doc.createElement('section');
+    top.className = 'rel-top';
+    top.append(...section('Links', last.links, last.path, 'No links to other files'),
+      ...section('Backlinks', last.backlinks, last.path, 'Nothing links here'));
+    const bottom = doc.createElement('section');
+    bottom.className = 'rel-bottom';
+    bottom.append(...section('This folder', last.folder, last.path, 'No Markdown files'));
+    nav.replaceChildren(top, bottom);
+  };
+
+  nav.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('button[data-path]');
+    if (b) postEvent('open-related', b.dataset.path!);
+  });
+
+  const api = {
+    show(m: RelatedMessage) {
+      last = m;
+      paint();
+    },
+    toggle() {
+      open = !open;
+      localStorage.setItem(KEY, open ? '1' : '0');
+      apply();
+      if (open) nav.querySelector<HTMLElement>('button')?.focus();
+    },
+  };
+  doc.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      api.toggle();
+    }
+  });
+  apply();
+  return api;
+}
+
+/** Validate a host message (the web view trusts nothing): an entry tree of strings. */
+export function parseRelated(m: unknown): RelatedMessage | null {
+  const r = m as Partial<RelatedMessage> | null;
+  const ok = (e: unknown): e is RelatedEntry => {
+    const x = e as RelatedEntry;
+    return !!x && typeof x.path === 'string' && typeof x.label === 'string' && (x.kind === 'md' || x.kind === 'image')
+      && (x.children === undefined || (Array.isArray(x.children) && x.children.every(ok)));
+  };
+  const list = (l: unknown) => Array.isArray(l) && l.every(ok);
+  if (r?.type !== 'related' || typeof r.path !== 'string' || !list(r.links) || !list(r.folder)) return null;
+  if (r.backlinks !== null && !list(r.backlinks)) return null;
+  return { type: 'related', path: r.path, links: r.links!, backlinks: r.backlinks ?? null, folder: r.folder! };
+}
