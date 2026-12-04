@@ -280,6 +280,33 @@ Check 'copy-17' {
   }
 }
 
+Check 'reload-mark-19' {
+  $doc = "$Run\mark.md"
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $orig = "# Mark`n`nFirst paragraph.`n`nSecond paragraph.`n`nThird paragraph.`n"
+  [IO.File]::WriteAllText($doc, $orig, $utf8)
+  $app = Start-App $Exe $Run $doc
+  $rects = '(() => JSON.stringify([...document.querySelectorAll("#doc .md-block")].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; })))()'
+  try {
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll("#doc .md-block").length') -eq 4 } 15000) "document not rendered"
+    $before = Js $app $rects
+    [IO.File]::WriteAllText($doc, $orig.Replace('Second paragraph.', 'Second paragraph!'), $utf8)   # same length: same layout
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll(".md-changed").length') -gt 0 } 5000) "no block marked after the save"
+    $marked = Js $app 'JSON.stringify([...document.querySelectorAll(".md-changed")].map((b) => b.textContent.trim()))'
+    Assert ($marked -eq '["Second paragraph!"]') "marked: $marked (expected only the edited block)"
+    $during = Js $app $rects
+    Assert ($during -eq $before) "layout moved while marked: $before -> $during"
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll(".md-changed").length') -eq 0 } 5000) "mark did not clear"
+    # prefers-reduced-motion: no mark at all.
+    $null = Js $app 'window.matchMedia = (q) => ({ matches: q.includes("reduce") }); true'
+    [IO.File]::WriteAllText($doc, $orig.Replace('Third paragraph.', 'Third paragraph!'), $utf8)
+    Assert (Wait-Until { (Js $app 'document.body.textContent.includes("Third paragraph!")') } 5000) "second save not shown"
+    Start-Sleep -Milliseconds 200
+    Assert ((Js $app 'document.querySelectorAll(".md-changed").length') -eq 0) "marked despite reduced motion"
+    "only the edited block marked, layout unchanged ($during), clears, off under reduced motion"
+  } finally { Stop-App $app }
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {

@@ -10,14 +10,25 @@ function reload(prevMd: string, nextMd: string) {
   const first = renderDocument(prevMd);
   const oldNodes = Array.from(first.root.children);
   const next = renderDocument(nextMd);
-  const stats = patchBlocks(first.root, { markdown: prevMd, blocks: first.blocks }, next, nextMd);
-  return { live: first.root, oldNodes, next, stats };
+  const { changed, ...stats } = patchBlocks(first.root, { markdown: prevMd, blocks: first.blocks }, next, nextMd);
+  return { live: first.root, oldNodes, next, stats, changed };
 }
 
 /** Patching must never diverge from rendering: the live DOM equals a fresh full render. */
 function expectSameAsFreshRender(live: HTMLElement, nextMd: string) {
   expect(live.innerHTML).toBe(renderDocument(nextMd).root.innerHTML);
 }
+
+describe('patchBlocks — changed blocks (Task 19 highlight)', () => {
+  it('exactly the edited and inserted blocks, in document order; nothing for a deletion', () => {
+    const nextMd = base.replace('para b', 'para b EDITED') + '\n\nnew tail';
+    const { live, changed } = reload(base, nextMd);
+    expect(changed.map((c) => c.textContent!.trim())).toEqual(['para b EDITED', 'new tail']);
+    expect(changed.every((c) => c.parentElement === live)).toBe(true);
+    expect(reload(base, base).changed).toEqual([]);
+    expect(reload(base, base.replace('\n\n# C\n\npara c', '')).changed).toEqual([]);
+  });
+});
 
 describe('patchBlocks — reload keeps unchanged blocks as the same DOM nodes', () => {
   it('identical document → every node kept, nothing replaced', () => {

@@ -37,6 +37,18 @@ function topAnchor(root: HTMLElement): { index: number; el: Element; top: number
   return undefined;
 }
 
+/**
+ * After a live reload, briefly tint exactly the blocks the diff inserted (changed or new). A background
+ * fade only — no size change, so no layout shift. Off under prefers-reduced-motion.
+ */
+function markChanged(blocks: Element[]): void {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const b of blocks) {
+    b.classList.add('md-changed');
+    b.addEventListener('animationend', () => b.classList.remove('md-changed'), { once: true });
+  }
+}
+
 function show(doc: LoadDocument): void {
   const host = document.getElementById('doc');
   if (!host) return;
@@ -61,7 +73,8 @@ function show(doc: LoadDocument): void {
   // Live reload of the same file: patch only the changed blocks, then keep the reader's place.
   const anchor = topAnchor(current.root);
   const prev: Rendered = { markdown: current.markdown, blocks: current.blocks };
-  patchBlocks(current.root, prev, view, doc.markdown);
+  const { changed } = patchBlocks(current.root, prev, view, doc.markdown);
+  markChanged(changed);
   const next: Rendered = { markdown: doc.markdown, blocks: view.blocks };
 
   if (anchor && anchor.el.isConnected) {

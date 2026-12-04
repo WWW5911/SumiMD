@@ -147,3 +147,7 @@ body.with-outline #doc { margin-left: max(280px, calc((100vw - 880px) / 2)); }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; } /* code highlighting + alert colors */
   a { color: inherit; }
 }
+
+/* Live-reload change mark (Task 19): background only, so nothing moves. */
+@keyframes mdv-changed { from { background-color: rgb(255 214 10 / 0.38); } to { background-color: transparent; } }
+.md-block.md-changed { animation: mdv-changed 2.4s ease-out; border-radius: 4px; }

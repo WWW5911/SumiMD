@@ -80,7 +80,7 @@ export function patchBlocks(
   prev: { markdown: string; blocks: Block[] },
   next: DocumentView,
   nextMarkdown: string,
-): { kept: number; replaced: number; inserted: number } {
+): { kept: number; replaced: number; inserted: number; changed: Element[] } {
   // Block identity = Block.key (its source; content for derived blocks like footnotes).
   const pairs = commonBlocks(prev.blocks.map((b) => b.key), next.blocks.map((b) => b.key));
 
@@ -96,6 +96,7 @@ export function patchBlocks(
 
   // Kept nodes are already in order; slot each new block in before its next kept neighbour.
   let ref: Element | null = null;
+  const changed: Element[] = [];
   for (let j = fresh.length - 1; j >= 0; j--) {
     const kept = keptFor[j];
     if (kept) {
@@ -103,10 +104,12 @@ export function patchBlocks(
     } else {
       live.insertBefore(fresh[j], ref);
       ref = fresh[j];
+      changed.push(fresh[j]);
     }
   }
+  changed.reverse();
 
   // Positional ids must match `next.blocks` again (the invariant V2 relies on).
   Array.from(live.children).forEach((el, i) => ((el as HTMLElement).dataset.blockId = next.blocks[i].id));
-  return { kept: pairs.length, replaced: old.length - pairs.length, inserted: fresh.length - pairs.length };
+  return { kept: pairs.length, replaced: old.length - pairs.length, inserted: fresh.length - pairs.length, changed };
 }
