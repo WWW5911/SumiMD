@@ -166,10 +166,17 @@ export function topOf(root: HTMLElement): { index: number; top: number } | undef
 export async function restore(root: HTMLElement, saved: { index: number; top: number }): Promise<void> {
   const el = root.children[saved.index];
   if (!el) return;
-  for (let i = 0; i < 10; i++) {
-    el.scrollIntoView({ block: 'start' });
-    scrollBy(0, -saved.top);
+  // Done only once it HOLDS: a re-attached article lost its remembered block heights, so the blocks just above
+  // the target get their real size a frame after it was placed and push it down (measured: 336 px).
+  let stable = 0;
+  for (let i = 0; i < 30 && stable < 3; i++) {
+    if (Math.abs(el.getBoundingClientRect().top - saved.top) >= 1) {
+      stable = 0;
+      el.scrollIntoView({ block: 'start' });
+      scrollBy(0, -saved.top);
+    } else {
+      stable++;
+    }
     await frame();
-    if (Math.abs(el.getBoundingClientRect().top - saved.top) < 1) return;
   }
 }

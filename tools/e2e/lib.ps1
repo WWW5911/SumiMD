@@ -136,6 +136,11 @@ function Get-RecentMenu($app) {
   $UIA = [System.Windows.Automation.AutomationElement]; $Tree = [System.Windows.Automation.TreeScope]
   $win = $UIA::FromHandle($app.Process.MainWindowHandle)
   $byName = { param($n) New-Object System.Windows.Automation.PropertyCondition($UIA::NameProperty, $n) }
+  # Search only this app's top-level windows (main window + its menu pop-ups). A desktop-wide search is slow when
+  # other apps are open (Visual Studio menus...), and the flyout can close before it finishes.
+  $mine = New-Object System.Windows.Automation.PropertyCondition($UIA::ProcessIdProperty, $app.Process.Id)
+  $inApp = { param($cond) foreach ($w in $UIA::RootElement.FindAll($Tree::Children, $mine)) { $hit = $w.FindFirst($Tree::Descendants, $cond); if ($hit) { return $hit } } }
+  $allInApp = { param($cond) foreach ($w in $UIA::RootElement.FindAll($Tree::Children, $mine)) { $w.FindAll($Tree::Descendants, $cond) } }
   $file = $null
   $deadline = (Get-Date).AddSeconds(6)
   do { $file = $win.FindFirst($Tree::Descendants, (& $byName 'File')); if (-not $file) { Start-Sleep -Milliseconds 300 } } until ($file -or (Get-Date) -gt $deadline)
@@ -144,7 +149,7 @@ function Get-RecentMenu($app) {
   for ($try = 0; $try -lt 3 -and -not $sub; $try++) {   # the first Expand can land before the menu bar is ready
     $file.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     $deadline = (Get-Date).AddSeconds(3)
-    do { $sub = $UIA::RootElement.FindFirst($Tree::Descendants, (& $byName 'Open Recent')); if (-not $sub) { Start-Sleep -Milliseconds 200 } } until ($sub -or (Get-Date) -gt $deadline)
+    do { $sub = & $inApp (& $byName 'Open Recent'); if (-not $sub) { Start-Sleep -Milliseconds 200 } } until ($sub -or (Get-Date) -gt $deadline)
   }
   if (-not $sub) { throw "File > Open Recent not found" }
   $sub.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
@@ -152,7 +157,7 @@ function Get-RecentMenu($app) {
   $deadline = (Get-Date).AddSeconds(4)
   do {   # the submenu's items show up a moment after it expands
     Start-Sleep -Milliseconds 300
-    $found = @($UIA::RootElement.FindAll($Tree::Descendants, $isItem) | Where-Object { $_.Current.Name -like '*.md *' -or $_.Current.Name -eq 'No recent files' })
+    $found = @(& $allInApp $isItem | Where-Object { $_.Current.Name -like '*.md *' -or $_.Current.Name -eq 'No recent files' })
   } until ($found.Count -gt 0 -or (Get-Date) -gt $deadline)
   $found
 }

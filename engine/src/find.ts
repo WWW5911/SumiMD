@@ -135,8 +135,17 @@ export function bindFind(root: () => Element | null, doc: Document = document): 
     void reveal(matches[current]);
   };
 
+  // The bar docks under the tabs and pushes the page down (styles.css: body.find-open); scrolling by the same
+  // amount keeps the text where the reader was looking.
+  const dock = (on: boolean) => {
+    if (doc.body.classList.contains('find-open') === on) return;
+    doc.body.classList.toggle('find-open', on);
+    scrollBy(0, on ? 44 : -44);
+  };
+
   const close = () => {
     bar.hidden = true;
+    dock(false);
     matches = [];
     current = -1;
     highlights?.delete('find');
@@ -167,6 +176,7 @@ export function bindFind(root: () => Element | null, doc: Document = document): 
     open() {
       const wasHidden = bar.hidden;
       bar.hidden = false;
+      dock(true);
       input.focus();
       input.select();
       if (wasHidden && input.value) search();

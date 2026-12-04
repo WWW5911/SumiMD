@@ -9,10 +9,27 @@ body {
   text-rendering: optimizeLegibility;
   overflow-wrap: break-word;
 }
-/* The reading column is per block, not the page: text stays 800 px wide and centred, while a wide table may
-   grow past it to the full available width (Task 19a). Plain block layout: no grid over 30k+ blocks. */
-#doc { padding: 24px 40px 96px; }
-.md-doc > .md-block { max-width: var(--measure); margin-inline: auto; }
+/* Layout (Task 25). The reading column is per block, not the page, so a wide table can grow past it (Task 19a).
+   [outline][column] form one group, centred in the space left of the related panel; text and tables start at the
+   same edge, and tables may grow right to the panel. Narrow windows turn the panels into pop-overs instead of
+   squeezing the column. Plain block layout: no grid over 30k+ blocks. */
+body {
+  --o: 0px;            /* docked outline + its gap */
+  --rp: 40px;          /* right side: margin, or the docked related panel + gap */
+  --lpmin: 40px;       /* closest the group may come to the left edge */
+  --tabs-h: 0px;
+  --find-h: 0px;
+  --top: calc(var(--tabs-h) + var(--find-h));
+  --group-l: max(var(--lpmin), calc((100vw - var(--rp) - var(--o) - var(--measure)) / 2));
+}
+body.with-outline { --o: 300px; --lpmin: 16px; --pl: calc(var(--group-l) + var(--o)); --ml: 0px; }
+body.with-related { --rp: 320px; }
+body.with-tabs { --tabs-h: 38px; }
+body.find-open { --find-h: 44px; }
+/* Without a docked outline the column centres on the window (a wide table can then use both sides); with one,
+   [outline][column] is the centred group and text + tables start at the column's left edge. */
+#doc { padding: calc(24px + var(--top)) var(--rp) 96px var(--pl, var(--lpmin)); }
+.md-doc > .md-block { max-width: var(--measure); margin-left: var(--ml, auto); margin-right: auto; }
 /* fit-content = the table's natural width; min = the column (a narrow table lines up with the text);
    max = everything available (wider still → the table scrolls inside itself). */
 .md-doc > .md-block.md-table { max-width: 100%; width: fit-content; min-width: min(var(--measure), 100%); }
@@ -123,17 +140,22 @@ dl dd { margin: 0 0 0 1.5em; }
 /* Find (Task 14). ponytail: functional look; Phase 5 owns the visual design. */
 ::highlight(find) { background: var(--find); }
 ::highlight(find-current) { background: var(--find-current); color: var(--find-current-fg); }
-.find-bar { position: fixed; top: 8px; right: 16px; display: flex; gap: 4px; align-items: center; padding: 6px 8px;
-  background: var(--bg); border: 1px solid var(--rule); border-radius: 8px; box-shadow: var(--shadow-pop); z-index: 10; font-family: var(--font-ui); }
+.find-bar { position: fixed; top: var(--tabs-h); inset-inline: 0; height: 44px; box-sizing: border-box; z-index: 10;
+  display: flex; gap: 4px; align-items: center; justify-content: center; padding: 0 16px;
+  font-family: var(--font-ui); background: var(--surface); border-bottom: 1px solid var(--rule); }
 .find-bar[hidden] { display: none; }
-.find-bar input { width: 220px; font: inherit; padding: 2px 6px; border: 1px solid var(--rule); border-radius: 4px; }
-.find-bar output { min-width: 4em; text-align: center; color: var(--muted); font-size: 0.85em; font-variant-numeric: tabular-nums; }
-.find-bar button { font: inherit; border: 0; background: none; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
-.find-bar button:hover, .find-bar button:focus-visible { background: var(--code-bg); }
+.find-bar input { width: min(360px, 50vw); font: inherit; font-size: 0.95em; padding: 5px 10px; color: var(--fg);
+  background: var(--bg); border: 1px solid var(--rule); border-radius: var(--radius); outline: none; }
+.find-bar input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.find-bar input::-webkit-search-cancel-button { display: none; }
+.find-bar output { min-width: 4.5em; text-align: center; color: var(--muted); font-size: 0.85em; font-variant-numeric: tabular-nums; }
+.find-bar button { font: inherit; color: var(--muted); border: 0; background: none; padding: 4px 8px; border-radius: var(--radius); cursor: pointer; }
+.find-bar button:hover, .find-bar button:focus-visible { color: var(--fg); background: var(--code-bg); }
 
 /* Outline (Task 15). ponytail: functional look; Phase 5 owns the visual design. */
-.outline { font-family: var(--font-ui); position: fixed; inset: 0 auto 0 0; width: 260px; overflow: auto; padding: 24px 12px 48px 16px;
-  font-size: 0.85em; line-height: 1.45; border-right: 1px solid var(--rule); background: var(--bg); box-sizing: border-box; }
+.outline { font-family: var(--font-ui); position: fixed; top: var(--top); bottom: 0; left: var(--group-l); width: 260px; overflow: auto;
+  padding: 24px 12px 48px 16px; font-size: 0.85em; line-height: 1.45; background: var(--bg); box-sizing: border-box; z-index: 8;
+  scrollbar-width: none; }
 .outline[hidden] { display: none; }
 .outline ul { list-style: none; margin: 0; padding-left: 0.9em; }
 .outline > ul { padding-left: 0; }
@@ -149,12 +171,11 @@ dl dd { margin: 0 0 0 1.5em; }
   color: var(--muted); cursor: pointer; font-size: 0.8em; }
 .outline .fold::before { content: "▾"; }
 .outline .fold[aria-expanded="false"]::before { content: "▸"; }
-body.with-outline #doc { margin-left: 260px; } /* the column centres in what's left of the window */
 
 /* Print / PDF (Task 16): the document only, no app chrome; keep atomic things on one page. */
 @media print {
   .outline, .find-bar { display: none !important; }
-  body.with-outline #doc, #doc { max-width: none; margin: 0; padding: 0; }
+  #doc { max-width: none; margin: 0; padding: 0 !important; }
   .md-doc > .md-block, .md-doc > .md-block.md-table { max-width: none; width: auto; min-width: 0; }
   .md-block { content-visibility: visible; } /* never print a skipped (blank) block */
   pre, table, img, .katex-display, .markdown-alert, .front-matter, blockquote { break-inside: avoid; }
@@ -168,25 +189,25 @@ body.with-outline #doc { margin-left: 260px; } /* the column centres in what's l
 .md-block.md-changed { animation: mdv-changed 2.4s ease-out; border-radius: 4px; }
 
 /* Tabs (Task 18a). Shown only with 2+ documents. ponytail: functional look; Phase 5 owns the design. */
-.tabbar { font-family: var(--font-ui); position: fixed; inset: 0 0 auto 0; height: 34px; display: flex; gap: 2px; padding: 4px 8px 0; z-index: 11;
-  overflow-x: auto; background: var(--surface); border-bottom: 1px solid var(--rule); box-sizing: border-box; }
+.tabbar { font-family: var(--font-ui); position: fixed; inset: 0 0 auto 0; height: 38px; display: flex; align-items: flex-end;
+  gap: 2px; padding: 0 12px; z-index: 11; overflow-x: auto; scrollbar-width: none; background: var(--surface);
+  border-bottom: 1px solid var(--rule); box-sizing: border-box; }
 .tabbar[hidden] { display: none; }
-.tab { display: flex; align-items: center; max-width: 220px; border: 1px solid transparent; border-bottom: 0;
-  border-radius: 6px 6px 0 0; font-size: 0.85em; }
-.tab[aria-selected="true"] { background: var(--bg); border-color: var(--rule); }
-.tab button { font: inherit; border: 0; background: none; cursor: pointer; color: var(--muted); padding: 4px 6px; }
+.tab { position: relative; display: flex; align-items: center; height: 32px; max-width: 240px; padding-inline: 4px 2px;
+  border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; font-size: 0.86rem; }
+.tab[aria-selected="true"] { background: var(--bg); border-color: var(--rule); margin-bottom: -1px; height: 33px; }
+.tab[aria-selected="true"]::before { content: ""; position: absolute; inset: -1px -1px auto; height: 2px; border-radius: 8px 8px 0 0; background: var(--accent); }
+.tab button { font: inherit; border: 0; background: none; cursor: pointer; color: var(--muted); padding: 4px 8px; border-radius: var(--radius); }
 .tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tab[aria-selected="true"] .tab-label { color: var(--fg); }
-.tab-close { border-radius: 4px; }
-.tab-close:hover, .tab button:focus-visible { background: var(--rule); }
-body.with-tabs #doc { padding-top: 58px; }
-body.with-tabs .outline { top: 34px; }
-body.with-tabs .find-bar { top: 42px; }
-@media print { .tabbar { display: none !important; } body.with-tabs #doc { padding-top: 0; } }
+.tab[aria-selected="true"] .tab-label { color: var(--fg); font-weight: 600; }
+.tab-close { width: 22px; height: 22px; padding: 0 !important; line-height: 1; opacity: 0; }
+.tab:hover .tab-close, .tab[aria-selected="true"] .tab-close, .tab-close:focus-visible { opacity: 1; }
+.tab-close:hover, .tab button:focus-visible { color: var(--fg); background: var(--code-bg); }
+@media print { .tabbar { display: none !important; } }
 
 /* Related files (Task 18c, Ctrl+Shift+F): right side; links + backlinks on top, the folder below.
    ponytail: functional look; Phase 5 owns the design. */
-.related { font-family: var(--font-ui); position: fixed; inset: 0 0 0 auto; width: 280px; display: flex; flex-direction: column; overflow: hidden;
+.related { font-family: var(--font-ui); position: fixed; top: var(--top); bottom: 0; right: 0; width: 280px; display: flex; flex-direction: column; overflow: hidden;
   font-size: 0.85em; line-height: 1.45; border-left: 1px solid var(--rule); background: var(--bg); box-sizing: border-box; z-index: 9; }
 .related[hidden] { display: none; }
 .related section { overflow: auto; padding: 16px 12px; }
@@ -205,12 +226,24 @@ body.with-tabs .find-bar { top: 42px; }
 .related .rel-missing { color: var(--muted); text-decoration: line-through; }
 .related .rel-current { font-weight: 600; color: var(--accent); }
 .related .rel-empty { color: var(--muted); margin: 0; }
-body.with-related #doc { margin-right: 280px; }
-body.with-tabs .related { top: 34px; }
-@media print { .related { display: none !important; } body.with-related #doc { margin-right: 0; } }
-body.with-related .find-bar { right: 296px; }
+@media print { .related { display: none !important; } }
 
 /* Strict math channel (Task 22): MathJax SVG. */
 .mdv-math-block { text-align: center; overflow-x: auto; overflow-y: hidden; margin: 1em 0; }
 .mdv-math:not([data-done])::before { content: attr(data-tex); color: var(--muted); font-family: var(--font-mono); font-size: 0.85em; }
 mjx-container[display="true"] { display: block; margin: 0 !important; }
+
+/* Narrow windows (Task 25): never squeeze the column; the panels open over it instead. */
+@media (max-width: 999px) {
+  body.with-outline { --o: 0px; --lpmin: 40px; --pl: 40px; --ml: auto; }
+  .outline:not(.peek) { display: none; }
+  .outline.peek { left: 0; box-shadow: var(--shadow-pop); border-right: 1px solid var(--rule); }
+}
+@media (max-width: 1199px) {
+  body.with-related { --rp: 40px; }
+  .related:not(.peek) { display: none; }
+  .related.peek { box-shadow: var(--shadow-pop); }
+}
+
+/* Thin scrollbars that match the theme (no arrow steppers poking out beside the tab strip). */
+html { scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }

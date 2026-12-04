@@ -5,6 +5,8 @@
  * (not ones inside quotes/alerts/lists), matching GitHub's outline.
  */
 
+import { peekable } from './peek';
+
 const HEADINGS = ':scope > .md-block > :is(h1, h2, h3, h4, h5, h6)';
 const KEY = 'mdv.outline';
 
@@ -32,16 +34,18 @@ export function bindOutline(root: () => Element | null, doc: Document = document
   let items: HTMLAnchorElement[] = [];
   let active = -1;
   let open = (localStorage.getItem(KEY) ?? '1') === '1';
+  // Narrow windows (< 1000 px): the outline opens over the text instead of docking (styles.css).
+  const peek = peekable(nav, '(max-width: 999px)', () => apply(), doc);
 
   const apply = () => {
-    const show = open && items.length > 1;
-    nav.hidden = !show;
-    doc.body.classList.toggle('with-outline', show);
+    const enough = items.length > 1;
+    nav.hidden = !((open || peek.isOpen()) && enough);
+    doc.body.classList.toggle('with-outline', open && enough); // docks only where there's room (CSS)
   };
 
   let stale = true; // built lazily: a closed outline costs nothing per load
   const build = () => {
-    if (!open) {
+    if (!open && !peek.isOpen()) {
       stale = true;
       headings = [];
       items = [];
@@ -150,10 +154,15 @@ export function bindOutline(root: () => Element | null, doc: Document = document
   const api: Outline = {
     refresh: build,
     toggle() {
-      open = !open;
-      localStorage.setItem(KEY, open ? '1' : '0');
-      if (open && stale) build();
-      else apply();
+      if (peek.narrow()) {
+        // Over the text, for this look only; the docked preference is untouched.
+        if (peek.toggle() && stale) build();
+      } else {
+        open = !open;
+        localStorage.setItem(KEY, open ? '1' : '0');
+        if (open && stale) build();
+        else apply();
+      }
       if (!nav.hidden) {
         active = -1;
         track();

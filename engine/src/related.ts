@@ -1,4 +1,5 @@
 import { postEvent } from './bridge';
+import { peekable } from './peek';
 
 /**
  * Related-files panel (Task 18c, Ctrl+Shift+F). Two sections, as decided by the user:
@@ -34,9 +35,11 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
   doc.body.append(nav);
   let open = localStorage.getItem(KEY) === '1';
   let last: RelatedMessage | undefined;
+  // Narrow windows (< 1200 px): opens over the text instead of docking (styles.css).
+  const peek = peekable(nav, '(max-width: 1199px)', () => apply(), doc);
 
   const apply = () => {
-    nav.hidden = !open;
+    nav.hidden = !(open || peek.isOpen());
     doc.body.classList.toggle('with-related', open);
   };
 
@@ -104,10 +107,14 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
       paint();
     },
     toggle() {
-      open = !open;
-      localStorage.setItem(KEY, open ? '1' : '0');
-      apply();
-      if (open) nav.querySelector<HTMLElement>('button')?.focus();
+      if (peek.narrow()) {
+        peek.toggle();
+      } else {
+        open = !open;
+        localStorage.setItem(KEY, open ? '1' : '0');
+        apply();
+      }
+      if (!nav.hidden) nav.querySelector<HTMLElement>('button')?.focus();
     },
   };
   doc.addEventListener('keydown', (e) => {
