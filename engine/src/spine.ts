@@ -8,6 +8,9 @@
  * Cost: segments are measured once per layout change (ResizeObserver on #doc, debounced) and drawn into a mask;
  * scrolling only updates one CSS variable (--p), no layout.
  */
+/** Where "the section you are reading" is decided: this fraction of the window from the top (outline + spine). */
+export const READING_LINE = 0.25;
+
 export function bindSpine(
   root: () => Element | null,
   panels: { outline(): void; related(): void },
@@ -30,7 +33,7 @@ export function bindSpine(
   };
   const icon = (d: string) => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
   const outlineBtn = button('toggle-outline', 'Outline (Ctrl+Shift+O)', icon('M3 4h10M5.5 8h7.5M5.5 12h7.5'), () => panels.outline());
-  const relatedBtn = button('toggle-related', 'Related files', icon('M6.5 9.5l3-3M5 7.5L3.8 8.7a2.3 2.3 0 003.5 3.5L8.5 11M11 8.5l1.2-1.2a2.3 2.3 0 00-3.5-3.5L7.5 5'), () => panels.related());
+  const relatedBtn = button('toggle-related', 'Related files (Ctrl+Shift+F)', icon('M2.5 3.5h5v6h-5zM8.5 6.5h5v6h-5zM7.5 6.5h1'), () => panels.related());
   const here = doc.createElement('div');
   here.className = 'spine-here';
   const label = doc.createElement('div');
@@ -51,37 +54,65 @@ export function bindSpine(
     // Worth a map: a document longer than ~1.5 screens with at least two sections.
     const show = blocks.length >= 2 && height > innerHeight * 1.5;
     spine.hidden = !show;
+    // The spine is the scrollbar while it's shown (styles.css: html.has-spine) — one position indicator, not two.
+    doc.documentElement.classList.toggle('has-spine', show);
     relatedBtn.hidden = !r || r.matches('.screen'); // welcome / error (the screen is the tab's root): no panels
     if (!show) return;
     const h = Math.max(1, map.clientHeight);
-    canvas.width = 4;
+    canvas.width = 12;
     canvas.height = h;
     const ctx = canvas.getContext?.('2d');
     if (!ctx) return;
     ctx.fillStyle = '#000';
     sections = blocks.map((b) => ({ at: (b as HTMLElement).offsetTop / height, title: b.textContent?.trim() ?? '' }));
-    const ys = sections.map((x) => Math.round(x.at * h));
-    ys.push(h);
-    ctx.fillRect(0, 0, 4, Math.max(0, ys[0] - 2)); // text before the first section
-    for (let i = 0; i < ys.length - 1; i++) {
-      const y0 = ys[i] + 1;
-      const y1 = ys[i + 1] - 1; // 2 px gap between sections
-      if (y1 > y0) ctx.fillRect(0, y0, 4, y1 - y0);
-    }
+    // One rail; each section starts with a notch across it — wide for H1, narrower for H2.
+    ctx.fillRect(4, 0, 4, h);
+    blocks.forEach((b, k) => {
+      const y = Math.min(h - 2, Math.round(sections[k].at * h));
+      if (b.firstElementChild!.tagName === 'H1') ctx.fillRect(0, y, 12, 2);
+      else ctx.fillRect(1.5, y, 9, 2);
+    });
     map.style.setProperty('--segments', `url(${canvas.toDataURL()})`);
+    current = -1;
     position();
   };
   const later = () => { if (!timer) timer = window.setTimeout(measure, 150); };
 
+  // The section under the reading line — the same rule the outline uses (READING_LINE).
+  const sectionAt = (f: number) => {
+    let i = -1;
+    while (i + 1 < sections.length && sections[i + 1].at <= f) i++;
+    return i;
+  };
+  let current = -1;
+  let hovering = false;
+  let fade = 0;
+  const showLabel = (i: number, y: number) => {
+    label.hidden = i < 0;
+    if (i < 0) return;
+    if (label.textContent !== sections[i].title) label.textContent = sections[i].title;
+    map.style.setProperty('--label-y', `${y.toFixed(0)}px`);
+  };
+
   let pending = false;
   const position = () => {
     pending = false;
+    if (spine.hidden) return;
     const height = doc.documentElement.scrollHeight || 1;
     const h = map.clientHeight;
-    map.style.setProperty('--p', `${(((scrollY + innerHeight * 0.3) / height) * 100).toFixed(2)}%`);
-    // The thumb = the part of the document on screen.
-    map.style.setProperty('--here-y', `${((scrollY / height) * h).toFixed(1)}px`);
+    const reading = (scrollY + innerHeight * READING_LINE) / height;
+    map.style.setProperty('--p', `${(reading * 100).toFixed(2)}%`);
+    // The capsule = the part of the document on screen.
+    const y = (scrollY / height) * h;
+    map.style.setProperty('--here-y', `${y.toFixed(1)}px`);
     map.style.setProperty('--here-h', `${((innerHeight / height) * h).toFixed(1)}px`);
+    // While scrolling, the current section's name rides beside the capsule, then fades.
+    const i = sectionAt(reading);
+    if (hovering || i === current) return;
+    current = i;
+    showLabel(i, reading * h);
+    clearTimeout(fade);
+    fade = window.setTimeout(() => { if (!hovering) label.hidden = true; }, 1000);
   };
   addEventListener('scroll', () => { if (!pending) { pending = true; requestAnimationFrame(position); } }, { passive: true });
   addEventListener('resize', later);
@@ -90,21 +121,31 @@ export function bindSpine(
 
   // Hover: which section is there.
   map.addEventListener('mousemove', (e) => {
+    hovering = true;
     const y = e.clientY - map.getBoundingClientRect().top;
-    const f = y / map.clientHeight;
-    let i = -1;
-    while (i + 1 < sections.length && sections[i + 1].at <= f) i++;
-    label.hidden = i < 0;
-    if (i >= 0) {
-      label.textContent = sections[i].title;
-      map.style.setProperty('--label-y', `${y.toFixed(0)}px`);
-    }
+    showLabel(sectionAt(y / map.clientHeight), y);
   });
-  map.addEventListener('mouseleave', () => { label.hidden = true; });
+  map.addEventListener('mouseleave', () => { hovering = false; label.hidden = true; });
 
-  map.addEventListener('click', (e) => {
+  // Click = jump there (smooth); press and drag = scroll with it, like a scrollbar.
+  const jump = (e: PointerEvent, behavior: ScrollBehavior) => {
     const f = (e.clientY - map.getBoundingClientRect().top) / map.clientHeight;
-    scrollTo({ top: f * doc.documentElement.scrollHeight - innerHeight * 0.3, behavior: 'smooth' });
+    scrollTo({ top: f * doc.documentElement.scrollHeight - innerHeight * READING_LINE, behavior });
+  };
+  let press: { y: number; moved: boolean } | null = null;
+  map.addEventListener('pointerdown', (e) => {
+    press = { y: e.clientY, moved: false };
+    map.setPointerCapture?.(e.pointerId);
+    e.preventDefault(); // no text selection while dragging
+  });
+  map.addEventListener('pointermove', (e) => {
+    if (!press) return;
+    if (Math.abs(e.clientY - press.y) > 3) press.moved = true;
+    if (press.moved) jump(e, 'auto');
+  });
+  map.addEventListener('pointerup', (e) => {
+    if (press && !press.moved) jump(e, 'smooth');
+    press = null;
   });
 
   return { refresh: later };

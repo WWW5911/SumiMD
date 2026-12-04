@@ -59,12 +59,14 @@ export function welcomeScreen(recent: RecentEntry[]): HTMLElement {
     root.append(el('h2', 'recent-label', 'Recent'));
     const list = el('ul', 'recent');
     list.setAttribute('aria-label', 'Recent files');
+    const oneFolder = new Set(recent.map((r) => r.folder)).size === 1; // then the folder says nothing
     for (const r of recent) {
       const b = el('button', 'recent-item');
       b.type = 'button';
       b.title = r.path;
       // The folder's own name is enough to tell files apart; the full path is the tooltip.
-      b.append(el('span', 'recent-name', r.name), el('span', 'recent-folder', r.folder.split(/[\\/]/).filter(Boolean).pop() ?? r.folder));
+      b.append(el('span', 'recent-name', r.name));
+      if (!oneFolder || recent.length === 1) b.append(el('span', 'recent-folder', r.folder.split(/[\\/]/).filter(Boolean).pop() ?? r.folder));
       b.addEventListener('click', () => postEvent('open-recent', r.path));
       const li = el('li');
       li.append(b);

@@ -6,6 +6,7 @@
  */
 
 import { peekable, PANEL_QUERY } from './peek';
+import { READING_LINE } from './spine';
 
 const HEADINGS = ':scope > .md-block > :is(h1, h2, h3, h4, h5, h6)';
 const KEY = 'mdv.outline';
@@ -102,7 +103,8 @@ export function bindOutline(root: () => Element | null, doc: Document = document
     let hi = headings.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (headings[mid].getBoundingClientRect().top <= 8) lo = mid + 1; // heading at (or past) the top edge
+      // At or above the reading line (a quarter down the window): the same section the spine marks.
+      if (headings[mid].getBoundingClientRect().top <= innerHeight * READING_LINE) lo = mid + 1;
       else hi = mid;
     }
     const i = Math.max(lo - 1, 0);

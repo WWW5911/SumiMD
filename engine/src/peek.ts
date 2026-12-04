@@ -11,7 +11,7 @@ export interface Peek {
 }
 
 /** Narrower than the centred column + a docked panel each side: panels become pop-overs (styles.css). */
-export const PANEL_QUERY = '(max-width: 1263px)';
+export const PANEL_QUERY = '(max-width: 1351px)';
 
 export function peekable(nav: HTMLElement, query: string, onChange: () => void, doc: Document = document): Peek {
   // (no matchMedia in some environments, e.g. jsdom: treat as wide)
@@ -33,7 +33,7 @@ export function peekable(nav: HTMLElement, query: string, onChange: () => void, 
     if ((e.target as Element).closest('a[href], button[data-path]')) close();
   });
   // Widening the window past the breakpoint turns a pop-over back into the docked panel (or nothing).
-  mq?.addEventListener?.('change', () => close());
+  mq?.addEventListener?.('change', () => { close(); onChange(); }); // docked ↔ pop-over: re-derive what's on screen
   return {
     narrow,
     isOpen,

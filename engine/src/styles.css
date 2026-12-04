@@ -24,6 +24,11 @@ body {
   --top: calc(var(--tabs-h) + var(--find-h));
 }
 body.with-outline, body.with-related { --side: var(--dock); }
+/* The spine is bound at the content area's left edge, like a book's (window edge, or right of a docked outline);
+   the related toggle mirrors it on the right. Wide tables / code stay inside --side, so nothing runs under them. */
+body { --spine-l: 16px; --toggle-r: 16px; }
+body.with-outline { --spine-l: calc(16px + var(--panel-w) + 8px); }
+body.with-related { --toggle-r: calc(16px + var(--panel-w) + 8px); }
 body.with-tabs { --tabs-h: 38px; }
 body.find-open { --find-h: 44px; }
 #doc { padding: calc(24px + var(--top)) var(--side) 96px; }
@@ -69,6 +74,8 @@ a:hover { text-decoration-color: currentColor; }
 /* A pull quote: larger italic serif on an accent rule (one of the page's two vertical lines, with alerts). */
 blockquote { margin: 0; padding: 0.1em 0 0.1em 1.1em; font-size: 1.08em; font-style: italic; color: color-mix(in srgb, var(--fg) 80%, var(--muted));
   border-left: 2px solid var(--accent); }
+blockquote > p { margin: 0; }
+blockquote > p + p { margin-top: 0.5em; }
 hr { height: 1px; margin: 2.5em 0; padding: 0; border: 0; background: var(--rule); }
 img { max-width: 100%; }
 kbd {
@@ -133,7 +140,7 @@ tr:nth-child(2n) td { background: var(--row-alt); }
 .fm-sep { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 pre.front-matter { display: block; }
 .markdown-alert { padding: 0.75em 1.1em; border-left: 3px solid var(--alert); border-radius: 0 var(--radius) var(--radius) 0;
-  background: color-mix(in srgb, var(--alert) 7%, transparent); }
+  background: color-mix(in srgb, var(--alert) 10%, transparent); }
 .markdown-alert > :last-child { margin-bottom: 0; }
 .markdown-alert-title { float: left; margin: 0.18em 0.75em 0 0; font: 600 0.72rem/1.5 var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--alert); }
 .markdown-alert::after { content: ""; display: block; clear: both; }
@@ -170,7 +177,8 @@ dl dd { margin: 0.15em 0 0; }
 .find-bar input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .find-bar input::-webkit-search-cancel-button { display: none; }
 .find-bar output { min-width: 4.5em; text-align: center; color: var(--muted); font-size: 0.85em; font-variant-numeric: tabular-nums; }
-.find-bar button { font: inherit; color: var(--muted); border: 0; background: none; padding: 4px 8px; border-radius: var(--radius); cursor: pointer; }
+.find-bar button { font: inherit; color: var(--muted); border: 0; background: none; min-width: 28px; height: 28px; padding: 0 6px;
+  border-radius: 6px; cursor: pointer; }
 .find-bar button:hover, .find-bar button:focus-visible { color: var(--fg); background: var(--code-bg); }
 
 /* Outline (Task 15). ponytail: functional look; Phase 5 owns the visual design. */
@@ -261,10 +269,10 @@ dl dd { margin: 0.15em 0 0; }
 .mdv-math:not([data-done])::before { content: attr(data-tex); color: var(--muted); font-family: var(--font-mono); font-size: 0.85em; }
 mjx-container[display="true"] { display: block; margin: 0 !important; }
 
-/* Where a docked panel won't fit beside the centred column (< measure + 2 × dock = 1264 px), panels open over the
+/* Where a docked panel won't fit beside the centred column AND its spine gutter (< 1352 px), panels open over the
    text instead (pop-overs); the column never squeezes or moves. Keep in step with PANEL_QUERY (peek.ts). */
-@media (max-width: 1263px) {
-  body.with-outline, body.with-related { --side: 64px; }
+@media (max-width: 1351px) {
+  body.with-outline, body.with-related { --side: 64px; --spine-l: 16px; --toggle-r: 16px; }
   .outline:not(.peek), .related:not(.peek) { display: none; }
   .outline.peek { left: 0; box-shadow: var(--shadow-pop); border-right: 1px solid var(--rule); }
   .related.peek { box-shadow: var(--shadow-pop); }
@@ -356,7 +364,7 @@ p img { display: inline; }
 hr.footnotes-sep { display: none; }
 
 /* Find: match ticks along the right edge. */
-.find-ticks { position: fixed; top: calc(var(--top) + 58px); left: calc(50% - var(--measure) / 2 - 44px); width: 16px; height: calc(100vh - var(--top) - 82px); z-index: 10; pointer-events: none;
+.find-ticks { position: fixed; top: calc(var(--top) + 58px); left: var(--spine-l); width: 16px; height: calc(100vh - var(--top) - 82px); z-index: 10; pointer-events: none;
   --tick: var(--find-line); --tick-current: var(--find-current); --tick-ring: var(--bg); }
 .find-ticks[hidden] { display: none; }
 @media print { .code-copy, .find-ticks { display: none !important; } }
@@ -385,15 +393,15 @@ input[type="checkbox"] { accent-color: var(--accent); }
 }
 
 /* --- Document spine (round 6–7, spine.ts) ------------------------------------------------
-   A 3 px rail 36 px left of the column: H1/H2 sections as proportional segments (a canvas mask), accent up to the
+   A rail at the content area's left edge (--spine-l): H1/H2 sections as proportional segments (a canvas mask), accent up to the
    reading position (--p), a "you are here" thumb, find hits on the same lane (.find-ticks), a section label on
    hover. The head holds the outline toggle; the related toggle sits on the column's top-right. */
-.spine { position: fixed; top: calc(var(--top) + 24px); bottom: 24px; left: calc(50% - var(--measure) / 2 - 44px); width: 16px;
+.spine { position: fixed; top: calc(var(--top) + 24px); bottom: 24px; left: var(--spine-l); width: 16px;
   display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 7; }
 .spine[hidden] { display: none; }
 .spine-map { position: relative; flex: 1; width: 16px; cursor: pointer; }
 .spine-map::before { content: ""; position: absolute; inset: 0;
-  -webkit-mask: var(--segments) center / 3px 100% no-repeat; mask: var(--segments) center / 3px 100% no-repeat;
+  -webkit-mask: var(--segments) center / 12px 100% no-repeat; mask: var(--segments) center / 12px 100% no-repeat;
   background: linear-gradient(color-mix(in srgb, var(--accent) 70%, transparent) var(--p, 0%), var(--rule) var(--p, 0%)); }
 .spine-map:hover::before { background: linear-gradient(var(--accent) var(--p, 0%), var(--muted) var(--p, 0%)); }
 .spine-here { position: absolute; left: 3px; width: 10px; top: 0; height: var(--here-h, 12px); min-height: 10px; box-sizing: border-box;
@@ -406,14 +414,14 @@ input[type="checkbox"] { accent-color: var(--accent); }
   cursor: pointer; flex: none; }
 .panel-toggle:hover, .panel-toggle:focus-visible { color: var(--fg); background: var(--code-bg); }
 .panel-toggle svg { display: block; }
-.toggle-related { position: fixed; top: calc(var(--top) + 20px); left: calc(50% + var(--measure) / 2 + 8px); z-index: 7; }
+.toggle-related { position: fixed; top: calc(var(--top) + 20px); right: calc(var(--toggle-r) - 6px); z-index: 7; }
 .toggle-related[hidden] { display: none; }
 /* Lit only while the panel is actually on screen (docked or open over the text). */
 body.outline-shown .toggle-outline, body.related-shown .toggle-related { color: var(--accent); background: var(--accent-soft); }
 @media print { .spine, .panel-toggle { display: none !important; } }
+html.has-spine { scrollbar-width: none; } /* the spine is the scrollbar (drag it); wheel and keys scroll as ever */
 
-/* Code may use spare width to the right (left edge stays on the column): up to 200 px more, where there is room. */
-.md-doc > .md-block.md-fence { width: fit-content; min-width: min(var(--measure), 100%);
-  max-width: min(100%, calc(var(--measure) + 200px), calc(50% + var(--measure) / 2));
-  margin-left: max(0px, calc(50% - var(--measure) / 2)); margin-right: 0; }
-@media print { .md-doc > .md-block.md-fence { width: auto; max-width: none; margin-left: 0; } }
+/* Code, like tables, may grow past the column symmetrically (up to 120 px a side) when its lines need it. */
+.md-doc > .md-block.md-fence { width: fit-content; min-width: min(var(--measure), 100%); max-width: min(100%, calc(var(--measure) + 240px));
+  margin-inline: auto; }
+@media print { .md-doc > .md-block.md-fence { width: auto; max-width: none; } }

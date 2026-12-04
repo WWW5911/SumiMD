@@ -184,8 +184,8 @@ Check 'outline-15' {
     $top = Js $app '"top:" + Math.round(document.getElementById("user-content-section-60").getBoundingClientRect().top)'
     Assert ($top -in 'top:0', 'top:1', 'top:-1') "outline click landed at $top"
     Assert ((Js $app $current) -eq 'Section 60') "current section after click: '$(Js $app $current)'"
-    for ($i = 0; $i -lt 6; $i++) { $null = Js $app 'document.getElementById("user-content-detail-12").scrollIntoView(); true'; Start-Sleep -Milliseconds 250 }
-    Assert ((Js $app $current) -eq 'Detail 12') "tracker after scrolling: '$(Js $app $current)'"
+    for ($i = 0; $i -lt 6; $i++) { $null = Js $app 'document.getElementById("user-content-section-30").scrollIntoView(); true'; Start-Sleep -Milliseconds 250 }
+    Assert ((Js $app $current) -eq 'Section 30') "tracker after scrolling: '$(Js $app $current)'"
     # Live reload rebuilds the tree.
     [IO.File]::WriteAllText($doc, $md + "`n## Added Later`n", $utf8)
     Assert (Wait-Until { (Js $app '[...document.querySelectorAll("nav.outline a")].some((a) => a.textContent === "Added Later")') } 5000) "outline did not follow the live reload"
