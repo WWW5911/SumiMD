@@ -247,3 +247,54 @@ mjx-container[display="true"] { display: block; margin: 0 !important; }
 
 /* Thin scrollbars that match the theme (no arrow steppers poking out beside the tab strip). */
 html { scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
+
+/* --- Screens: welcome, error, drop overlay (Task 26) -------------------------------- */
+
+.screen { min-height: calc(100vh - 160px - var(--top)); display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 2rem; font-family: var(--font-ui); }
+.wordmark { margin: 0; font: 700 clamp(2.6rem, 6vw, 4rem)/1 var(--font-display); letter-spacing: -0.04em; }
+.wordmark-md { color: var(--accent); }
+.wordmark-viewer { color: var(--fg); }
+
+.drop-target { width: min(520px, 100%); padding: 2.4rem 2rem; display: flex; flex-direction: column; align-items: center; gap: 0.9rem;
+  font: inherit; color: var(--fg); cursor: pointer; background: transparent; border: 1.5px dashed var(--rule); border-radius: 16px;
+  transition: border-color 120ms, background-color 120ms; }
+.drop-target:hover, .drop-target:focus-visible { border-color: var(--accent); background: var(--accent-soft); outline: none; }
+.drop-glyph { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; color: var(--accent); background: var(--accent-soft); }
+.drop-glyph::before { content: "↓"; font: 600 1.5rem/1 var(--font-display); }
+.drop-label { font-size: 1.05rem; font-weight: 600; }
+.keys { display: inline-flex; gap: 4px; color: var(--muted); }
+.keys kbd { font-size: 0.78rem; }
+
+.recent { width: min(520px, 100%); margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
+.recent li + li { margin: 0; }
+.recent-item { width: 100%; display: flex; align-items: baseline; gap: 1rem; padding: 0.6rem 0.25rem; font: inherit; text-align: left;
+  color: var(--fg); background: none; border: 0; border-bottom: 1px solid var(--rule); cursor: pointer; }
+.recent-item:hover, .recent-item:focus-visible { color: var(--accent); outline: none; }
+.recent-name { font-weight: 600; white-space: nowrap; }
+.recent-folder { flex: 1; min-width: 0; text-align: right; color: var(--muted); font-size: var(--small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
+
+.error-screen { gap: 1.1rem; text-align: center; }
+.error-glyph { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%;
+  color: var(--alert-caution); background: color-mix(in srgb, var(--alert-caution) 12%, transparent); }
+.error-glyph::before { content: "!"; font: 700 1.5rem/1 var(--font-display); }
+.error-title { margin: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.error-verb { font: 600 var(--small) var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--alert-caution); }
+.error-file { font: 700 var(--step-3)/1.15 var(--font-display); letter-spacing: -0.02em; word-break: break-all; }
+.error-why { margin: 0; max-width: 34rem; color: var(--muted); }
+.error-path { margin: 0; max-width: 40rem; font: var(--small) var(--font-mono); color: var(--muted); word-break: break-all; }
+.error-again { margin-top: 0.6rem; display: inline-flex; align-items: center; gap: 0.75rem; padding: 0.55rem 1.1rem; font: 600 0.95rem var(--font-ui);
+  color: var(--bg); background: var(--accent); border: 0; border-radius: var(--radius); cursor: pointer; }
+.error-again .keys { color: inherit; opacity: 0.8; }
+.error-again .keys kbd { color: var(--fg); }
+
+.drop-overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(6px); animation: mdv-fade 120ms ease-out; }
+.drop-overlay[hidden] { display: none; }
+.drop-overlay-card { width: min(520px, calc(100vw - 80px)); padding: 3rem 2rem; display: flex; flex-direction: column; align-items: center;
+  gap: 1rem; font-family: var(--font-ui); border: 2px dashed var(--accent); border-radius: 20px; background: var(--accent-soft); }
+@keyframes mdv-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .drop-overlay { animation: none; }
+  .drop-target, .recent-item { transition: none; }
+}

@@ -3,6 +3,7 @@
 // JS → C#: {"kind":"ready"} | {"kind":"open-requested"} | {"kind":"link-clicked","data":url} | {"kind":"doc-link","data":relativeHref}
 
 import { parseRelated, type RelatedMessage } from './related';
+import { parseDrag, parseScreen, type DragMessage, type ScreenMessage } from './screens';
 
 export interface LoadDocument {
   type: 'load';
@@ -29,9 +30,9 @@ export interface MathToggle {
   type: 'math-toggle';
 }
 
-export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | MathToggle;
+export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | MathToggle | ScreenMessage | DragMessage;
 
-export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode';
+export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent';
 
 declare global {
   interface Window {
@@ -50,6 +51,8 @@ export function parseHostMessage(raw: string): HostMessage | null {
     if (m?.type === 'related') return parseRelated(m);
     if (m?.type === 'editor') return { type: 'editor' };
     if (m?.type === 'math-toggle') return { type: 'math-toggle' };
+    if (m?.type === 'screen') return parseScreen(m);
+    if (m?.type === 'drag') return parseDrag(m);
     return m?.type === 'load' && typeof m.path === 'string' && typeof m.markdown === 'string'
       ? { type: 'load', path: m.path, markdown: m.markdown, ...(typeof m.base === 'string' && m.base ? { base: m.base } : {}), ...(m.focus === true ? { focus: true } : {}) }
       : null;

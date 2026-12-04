@@ -27,6 +27,7 @@ function headingText(h: Element): string {
 export function bindOutline(root: () => Element | null, doc: Document = document): Outline {
   const nav = doc.createElement('nav');
   nav.className = 'outline';
+  nav.hidden = true; // until a document with headings builds it (welcome / error screens never do)
   nav.setAttribute('aria-label', 'Outline');
   doc.body.prepend(nav);
 

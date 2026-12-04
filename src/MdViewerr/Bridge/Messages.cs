@@ -44,6 +44,27 @@ public sealed record MathToggle
 	public string Type => "math-toggle";
 }
 
+/// <summary>One entry of the welcome screen's recent files.</summary>
+public sealed record RecentEntry(string Path, string Name, string Folder);
+
+/// <summary>
+/// C# → JS: the screen shown when no document is (Task 26): {"type":"screen","screen":"welcome","recent":[…]} or
+/// {"type":"screen","screen":"error","path":…,"message":…}. The engine designs these; no Markdown involved.
+/// </summary>
+public sealed record ScreenMessage(string Screen,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RecentEntry>? Recent = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Path = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Message = null)
+{
+	public string Type => "screen";
+}
+
+/// <summary>C# → JS: a file is being dragged over the window ("over" / "leave" / "drop"); sentAt = Unix ms (latency).</summary>
+public sealed record DragMessage(string State, long SentAt)
+{
+	public string Type => "drag";
+}
+
 /// <summary>JS → C#: {"kind":"ready"} | {"kind":"open-requested"} | {"kind":"link-clicked","data":url} | {"kind":"doc-link","data":relativeHref}</summary>
 public sealed record WebEvent(string Kind, string? Data = null);
 
@@ -60,6 +81,10 @@ public static class BridgeJson
 	public static string Serialize(EditorRequest request) => JsonSerializer.Serialize(request, Options);
 
 	public static string Serialize(MathToggle toggle) => JsonSerializer.Serialize(toggle, Options);
+
+	public static string Serialize(ScreenMessage screen) => JsonSerializer.Serialize(screen, Options);
+
+	public static string Serialize(DragMessage drag) => JsonSerializer.Serialize(drag, Options);
 
 	/// <summary>Malformed or kind-less messages → null (the web view is a trust boundary).</summary>
 	public static WebEvent? ParseEvent(string raw)

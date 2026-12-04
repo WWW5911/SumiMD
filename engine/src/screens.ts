@@ -1,0 +1,129 @@
+import { postEvent } from './bridge';
+
+/**
+ * The screens shown when no document is (Task 26): welcome and error, plus the full-window drop overlay.
+ * Built with DOM APIs only (file names and error messages are text, never markup). Almost no words: the
+ * drop target and the key glyphs carry the meaning.
+ */
+
+export interface RecentEntry {
+  path: string;
+  name: string;
+  folder: string;
+}
+
+export interface ScreenMessage {
+  type: 'screen';
+  screen: 'welcome' | 'error';
+  recent?: RecentEntry[];
+  path?: string;
+  message?: string;
+}
+
+export interface DragMessage {
+  type: 'drag';
+  state: 'over' | 'leave' | 'drop';
+  sentAt: number;
+}
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+
+const keys = (...k: string[]) => {
+  const span = el('span', 'keys');
+  span.append(...k.map((x) => el('kbd', undefined, x)));
+  return span;
+};
+
+/** Welcome: the wordmark, one drop target (also a button: click = Open), and recent files. */
+export function welcomeScreen(recent: RecentEntry[]): HTMLElement {
+  const root = el('article', 'screen welcome');
+  const mark = el('h1', 'wordmark');
+  mark.append(el('span', 'wordmark-md', 'Md'), el('span', 'wordmark-viewer', 'Viewerr'));
+  const drop = el('button', 'drop-target');
+  drop.type = 'button';
+  drop.setAttribute('aria-label', 'Open a Markdown file');
+  const glyph = el('span', 'drop-glyph');
+  glyph.setAttribute('aria-hidden', 'true');
+  drop.append(glyph, el('span', 'drop-label', 'Drop a Markdown file'), keys('Ctrl', 'O'));
+  drop.addEventListener('click', () => postEvent('open-requested'));
+  root.append(mark, drop);
+  if (recent.length) {
+    const list = el('ul', 'recent');
+    list.setAttribute('aria-label', 'Recent files');
+    for (const r of recent) {
+      const b = el('button', 'recent-item');
+      b.type = 'button';
+      b.title = r.path;
+      b.append(el('span', 'recent-name', r.name), el('span', 'recent-folder', r.folder));
+      b.addEventListener('click', () => postEvent('open-recent', r.path));
+      const li = el('li');
+      li.append(b);
+      list.append(li);
+    }
+    root.append(list);
+  }
+  return root;
+}
+
+/** Error: which file, why (the system's words, small), and the way out. */
+export function errorScreen(path: string, message: string): HTMLElement {
+  const root = el('article', 'screen error-screen');
+  root.setAttribute('role', 'alert');
+  const glyph = el('span', 'error-glyph');
+  glyph.setAttribute('aria-hidden', 'true');
+  const name = path.split(/[\\/]/).pop() || path;
+  const title = el('h1', 'error-title');
+  title.append(el('span', 'error-verb', 'Couldn’t open'), el('span', 'error-file', name));
+  const again = el('button', 'error-again');
+  again.type = 'button';
+  again.append(el('span', undefined, 'Open another'), keys('Ctrl', 'O'));
+  again.addEventListener('click', () => postEvent('open-requested'));
+  root.append(glyph, title, el('p', 'error-why', message), el('p', 'error-path', path), again);
+  return root;
+}
+
+/**
+ * Full-window drop overlay, driven by the host (the web view never sees external drags). The host stamps
+ * each message, so the time from its DragEnter to the overlay showing is measurable (Task 26: < 100 ms).
+ */
+export function bindDropOverlay(doc: Document = document): { drag(m: DragMessage): void; latencies: number[] } {
+  const overlay = el('div', 'drop-overlay');
+  overlay.hidden = true;
+  overlay.setAttribute('aria-hidden', 'true');
+  const card = el('div', 'drop-overlay-card');
+  const glyph = el('span', 'drop-glyph');
+  card.append(glyph, el('span', 'drop-label', 'Drop to open'));
+  overlay.append(card);
+  doc.body.append(overlay);
+  const latencies: number[] = [];
+  return {
+    latencies,
+    drag(m) {
+      const show = m.state === 'over';
+      if (show && overlay.hidden) latencies.push(Date.now() - m.sentAt);
+      overlay.hidden = !show;
+      doc.body.classList.toggle('dragging', show);
+    },
+  };
+}
+
+export function parseScreen(m: unknown): ScreenMessage | null {
+  const s = m as Partial<ScreenMessage> | null;
+  if (s?.type !== 'screen' || (s.screen !== 'welcome' && s.screen !== 'error')) return null;
+  const recent = Array.isArray(s.recent)
+    ? s.recent.filter((r): r is RecentEntry => !!r && typeof r.path === 'string' && typeof r.name === 'string' && typeof r.folder === 'string')
+    : [];
+  return { type: 'screen', screen: s.screen, recent, path: typeof s.path === 'string' ? s.path : '', message: typeof s.message === 'string' ? s.message : '' };
+}
+
+export function parseDrag(m: unknown): DragMessage | null {
+  const d = m as Partial<DragMessage> | null;
+  return d?.type === 'drag' && (d.state === 'over' || d.state === 'leave' || d.state === 'drop') && typeof d.sentAt === 'number'
+    ? { type: 'drag', state: d.state, sentAt: d.sentAt }
+    : null;
+}

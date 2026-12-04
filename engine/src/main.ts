@@ -13,6 +13,7 @@ import { bindFind } from './find';
 import { bindLinks } from './links';
 import { bindOutline } from './outline';
 import { bindRelated } from './related';
+import { bindDropOverlay, errorScreen, welcomeScreen, type ScreenMessage } from './screens';
 import { bindShortcuts } from './shortcuts';
 import { restore, Tabs } from './tabs';
 
@@ -25,6 +26,14 @@ const find = bindFind(() => active()?.root ?? null);
 const outline = bindOutline(() => active()?.root ?? null);
 const copy = bindCopy();
 const related = bindRelated();
+const drop = bindDropOverlay();
+(window as unknown as { __mdvDrop: typeof drop }).__mdvDrop = drop; // tools/e2e reads the overlay latency
+
+/** Welcome / error: the placeholder tab (path ''), replaced by the first real document. */
+function showScreen(m: ScreenMessage): void {
+  const root = m.screen === 'welcome' ? welcomeScreen(m.recent ?? []) : errorScreen(m.path ?? '', m.message ?? '');
+  tabs.add({ path: '', markdown: '', blocks: [], root });
+}
 
 /** Copy via the host's clipboard (the page may not write it without a permission prompt). */
 function copyAs(format: CopyFormat): void {
@@ -172,6 +181,8 @@ bindShortcuts();
 bindLinks();
 const hosted = connect((m: HostMessage) => {
   if (m.type === 'math-toggle') return toggleMath();
+  if (m.type === 'screen') return showScreen(m);
+  if (m.type === 'drag') return drop.drag(m);
   if (m.type === 'load') show(m);
   else if (m.type === 'copy') copyAs(m.format);
   else if (m.type === 'editor') openInEditor();

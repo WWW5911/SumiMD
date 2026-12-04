@@ -5,11 +5,6 @@ namespace MdViewerr;
 
 public partial class MainPage : ContentPage
 {
-	const string WelcomeMarkdown = """
-		# md_viewerr
-
-		Open a Markdown file with **File → Open…** or **Ctrl+O**.
-		""";
 
 	/// <summary>An open tab: its document, the root its links and images stay inside, its watcher.</summary>
 	sealed class OpenDoc(LoadDocument doc, string root)
@@ -22,7 +17,7 @@ public partial class MainPage : ContentPage
 	// Tabs live in the engine (order, rendering, reading position); the host owns files and watchers.
 	readonly Dictionary<string, OpenDoc> _docs = new(StringComparer.OrdinalIgnoreCase);
 	string _active = "";                          // path of the front tab; "" = the welcome / error page
-	LoadDocument _placeholder = new("", WelcomeMarkdown);
+	ScreenMessage? _error; // the "couldn't open" screen, until a document or the welcome screen replaces it
 	bool _engineReady;
 	bool _picking;
 	readonly RecentFiles _recent = new(RecentFiles.DefaultFile());
@@ -38,6 +33,7 @@ public partial class MainPage : ContentPage
 #if WINDOWS
 		Platforms.Windows.WebViewGuard.Attach(Web,
 			path => MainThread.BeginInvokeOnMainThread(() => _ = OpenFileAsync(path)),
+			state => { if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new DragMessage(state, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))); },
 			format => MainThread.BeginInvokeOnMainThread(() => Web.SendRawMessage(BridgeJson.Serialize(new CopyRequest(format)))));
 #endif
 
@@ -73,12 +69,13 @@ public partial class MainPage : ContentPage
 		{
 			// ponytail: the error renders in the view itself (the placeholder tab) — works even before
 			// the window and engine are ready, so there's no second (dialog) error path.
-			_placeholder = new LoadDocument("", $"# Couldn't open the file\n\n`{full}`\n\n{ex.Message}");
+			_error = new ScreenMessage("error", Path: full, Message: ex.Message);
 			_active = "";
 			SendPlaceholder();
 			return;
 		}
 		if (_docs.TryGetValue(full, out open)) { _active = full; Send(open, focus: true); return; } // opened twice at once
+		_error = null;
 		var od = new OpenDoc(doc, root);
 		_docs[full] = od;
 		od.Watcher = new DocumentWatcher(doc, changed => MainThread.BeginInvokeOnMainThread(() =>
@@ -170,7 +167,10 @@ public partial class MainPage : ContentPage
 	void SendPlaceholder() => MainThread.BeginInvokeOnMainThread(() =>
 	{
 		UpdateTitle();
-		if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(_placeholder with { Focus = true }));
+		if (!_engineReady) return;
+		var screen = _error ?? new ScreenMessage("welcome",
+			Recent: [.. _recent.Existing().Take(6).Select(p => new RecentEntry(p, Path.GetFileName(p), Path.GetDirectoryName(p) ?? ""))]);
+		Web.SendRawMessage(BridgeJson.Serialize(screen));
 	});
 
 	/// <summary>Where a document's relative images resolve: its folder under its tab's mapped root, or null.</summary>
@@ -198,7 +198,7 @@ public partial class MainPage : ContentPage
 		if (_docs.Count == 0)
 		{
 			_active = "";
-			_placeholder = new("", WelcomeMarkdown);
+			_error = null;
 			SendPlaceholder();
 		}
 	}
@@ -322,6 +322,12 @@ public partial class MainPage : ContentPage
 					_engineReady = true;
 					SendAll();
 					UpdateRelated();
+				});
+				break;
+			case "open-recent": // the welcome screen's recent list: only a path that list holds
+				MainThread.BeginInvokeOnMainThread(() =>
+				{
+					if (ev.Data is { } p && _recent.Existing().Contains(p, StringComparer.OrdinalIgnoreCase)) _ = OpenFileAsync(p);
 				});
 				break;
 			case "open-requested": // Ctrl+O while the web view has focus (WebView2 swallows it from MAUI)

@@ -15,21 +15,25 @@ namespace MdViewerr.Platforms.Windows;
 static class WebViewGuard
 {
 	/// <param name="copyAs">Ask the engine for the selection in a format ("markdown", "html", "tex").</param>
-	public static void Attach(HybridWebView web, Action<string> openFile, Action<string> copyAs)
+	/// <param name="dragState">"over" / "leave" / "drop" while a file is dragged over the window (drop overlay).</param>
+	public static void Attach(HybridWebView web, Action<string> openFile, Action<string> dragState, Action<string> copyAs)
 	{
 		_copyAs = copyAs;
 		web.HandlerChanged += (_, _) =>
 		{
 			if (web.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.WebView2 view) return;
-			AcceptFileDrops(view, openFile);
+			AcceptFileDrops(view, openFile, dragState);
 			if (view.CoreWebView2 is not null) Hook(view.CoreWebView2);
 			else view.CoreWebView2Initialized += (sender, _) => Hook(sender.CoreWebView2);
 		};
 	}
 
-	static void AcceptFileDrops(Microsoft.UI.Xaml.Controls.WebView2 view, Action<string> openFile)
+	static void AcceptFileDrops(Microsoft.UI.Xaml.Controls.WebView2 view, Action<string> openFile, Action<string> dragState)
 	{
 		view.AllowDrop = true;
+		// The page never sees an external drag (WebView2 rejects it), so the host tells it: the overlay follows.
+		view.DragEnter += (_, e) => { if (e.DataView.Contains(StandardDataFormats.StorageItems)) dragState("over"); };
+		view.DragLeave += (_, _) => dragState("leave");
 		view.DragOver += (_, e) =>
 		{
 			if (e.DataView.Contains(StandardDataFormats.StorageItems))
@@ -40,6 +44,7 @@ static class WebViewGuard
 		// throws. Then there's no file to open — ignore the drop, never crash.
 		view.Drop += async (_, e) =>
 		{
+			dragState("drop");
 			if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
 			var deferral = e.GetDeferral();
 			try

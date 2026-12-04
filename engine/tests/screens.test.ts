@@ -1,0 +1,70 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { parseHostMessage } from '../src/bridge';
+import { bindDropOverlay, errorScreen, welcomeScreen } from '../src/screens';
+
+const send = vi.fn();
+const sent = () => send.mock.calls.map(([m]) => JSON.parse(m));
+beforeEach(() => {
+  document.body.innerHTML = '';
+  window.HybridWebView = { SendRawMessage: send };
+  send.mockClear();
+});
+
+describe('welcome screen', () => {
+  it('wordmark, one drop target that opens the dialog, recent files that ask the host', () => {
+    const root = welcomeScreen([{ path: 'C:\\d\\a.md', name: 'a.md', folder: 'C:\\d' }]);
+    document.body.append(root);
+    expect(root.querySelector('h1')!.textContent).toBe('MdViewerr');
+    (root.querySelector('.drop-target') as HTMLElement).click();
+    (root.querySelector('.recent-item') as HTMLElement).click();
+    expect(sent()).toEqual([{ kind: 'open-requested' }, { kind: 'open-recent', data: 'C:\\d\\a.md' }]);
+  });
+
+  it('no recent files → no list; names are text, never markup', () => {
+    expect(welcomeScreen([]).querySelector('.recent')).toBeNull();
+    const root = welcomeScreen([{ path: 'x', name: '<img src=x onerror=alert(1)>.md', folder: '' }]);
+    expect(root.querySelector('img')).toBeNull();
+    expect(root.querySelector('.recent-name')!.textContent).toBe('<img src=x onerror=alert(1)>.md');
+  });
+
+  it('almost no words: the whole screen is a handful of labels', () => {
+    const words = welcomeScreen([]).textContent!.trim().split(/\s+/).length;
+    expect(words).toBeLessThanOrEqual(8);
+  });
+});
+
+describe('error screen', () => {
+  it('which file, why, and the way out', () => {
+    const root = errorScreen('C:\\docs\\locked.md', 'The process cannot access the file.');
+    expect(root.getAttribute('role')).toBe('alert');
+    expect(root.querySelector('.error-file')!.textContent).toBe('locked.md');
+    expect(root.querySelector('.error-why')!.textContent).toBe('The process cannot access the file.');
+    (root.querySelector('.error-again') as HTMLElement).click();
+    expect(sent()).toEqual([{ kind: 'open-requested' }]);
+  });
+});
+
+describe('drop overlay', () => {
+  it('shows on "over", hides on "leave"/"drop", records the host→page latency once per drag', () => {
+    const overlay = bindDropOverlay();
+    const el = document.querySelector('.drop-overlay') as HTMLElement;
+    overlay.drag({ type: 'drag', state: 'over', sentAt: Date.now() - 12 });
+    expect(el.hidden).toBe(false);
+    overlay.drag({ type: 'drag', state: 'over', sentAt: Date.now() });
+    overlay.drag({ type: 'drag', state: 'drop', sentAt: Date.now() });
+    expect(el.hidden).toBe(true);
+    expect(overlay.latencies).toHaveLength(1);
+    expect(overlay.latencies[0]).toBeGreaterThanOrEqual(12);
+  });
+});
+
+describe('host messages', () => {
+  it('screen and drag are validated', () => {
+    expect(parseHostMessage('{"type":"screen","screen":"welcome","recent":[{"path":"a","name":"a","folder":"f"},{"path":1}]}'))
+      .toEqual({ type: 'screen', screen: 'welcome', recent: [{ path: 'a', name: 'a', folder: 'f' }], path: '', message: '' });
+    expect(parseHostMessage('{"type":"screen","screen":"evil"}')).toBeNull();
+    expect(parseHostMessage('{"type":"drag","state":"over","sentAt":5}')).toEqual({ type: 'drag', state: 'over', sentAt: 5 });
+    expect(parseHostMessage('{"type":"drag","state":"over"}')).toBeNull();
+  });
+});

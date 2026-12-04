@@ -382,7 +382,7 @@ Check 'tabs-18a' {
     Start-Sleep -Milliseconds 700
     Assert ((Js $app $tabs) -eq '["*tb.md"]') "a closed tab came back on save: $(Js $app $tabs)"
     $null = Invoke-Cdp $app 'key' 'ctrl+w'
-    Assert (Wait-Until { (Js $app 'document.querySelector("#doc h1")?.textContent') -eq 'md_viewerr' } 3000) "closing the last tab did not show the welcome page"
+    Assert (Wait-Until { (Js $app '!!document.querySelector("#doc .welcome")') } 3000) "closing the last tab did not show the welcome page"
     Assert ((Get-Title $app) -eq 'MdViewerr') "title after closing all: '$(Get-Title $app)'"
     "link opens a tab, background reload, Ctrl+Tab restores position ($after), Ctrl+W x2 -> welcome, closed watcher gone"
   } finally { Stop-App $app }
@@ -591,10 +591,32 @@ Check 'chrome-25' {
   } finally { Stop-App $app }
 }
 
+Check 'screens-26' {
+  $utf8 = New-Object Text.UTF8Encoding $false
+  [IO.File]::WriteAllText("$Run\wa.md", "# Welcome A`n", $utf8)
+  Remove-Item "$Run\data\recent.txt" -ErrorAction SilentlyContinue
+  $app = Start-App $Exe $Run "$Run\wa.md"; Start-Sleep -Milliseconds 1500; Stop-App $app   # now it's a recent file
+  $app = Start-App $Exe $Run
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .welcome")' } 15000) "welcome screen not shown"
+    $w = (Js $app 'JSON.stringify({ words: document.querySelector("#doc .welcome").textContent.trim().split(/\s+/).length, recent: [...document.querySelectorAll(".recent-name")].map((e) => e.textContent), drop: !!document.querySelector(".drop-target") })') | ConvertFrom-Json
+    Assert ($w.drop -and ($w.recent -join ',') -eq 'wa.md') "welcome: $($w | ConvertTo-Json -Compress)"
+    # The drop overlay, driven the way the host drives it (a real drag is the checkpoint's mouse test).
+    $null = Js $app 'window.dispatchEvent(new CustomEvent("HybridWebViewMessageReceived", { detail: { message: JSON.stringify({ type: "drag", state: "over", sentAt: Date.now() }) } })); true'
+    Assert ((Js $app '!document.querySelector(".drop-overlay").hidden')) "drop overlay did not show"
+    $null = Js $app 'window.dispatchEvent(new CustomEvent("HybridWebViewMessageReceived", { detail: { message: JSON.stringify({ type: "drag", state: "leave", sentAt: Date.now() }) } })); true'
+    Assert ((Js $app 'document.querySelector(".drop-overlay").hidden')) "drop overlay did not hide"
+    # A recent file opens from the welcome screen.
+    $null = Js $app 'document.querySelector(".recent-item").click(); true'
+    Assert (Wait-Until { (Get-Title $app) -like 'wa.md*' } 5000) "recent file did not open: '$(Get-Title $app)'"
+    "welcome: drop target + recent ($($w.words) words), overlay shows/hides, recent opens"
+  } finally { Stop-App $app }
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {
-    Assert ((Js $app 'document.querySelector("h1")?.textContent') -eq 'md_viewerr') "welcome page not shown"
+    Assert (Wait-Until { (Js $app '!!document.querySelector("#doc .welcome")') } 10000) "welcome page not shown"
     Invoke-OpenMenu $app
     $dlg = Wait-Dialog $app
     Assert ($dlg -ne [IntPtr]::Zero) "File > Open did not show the dialog"
@@ -692,8 +714,9 @@ Check 'error-path' {
     try {
       Start-Sleep -Seconds 2
       Assert (-not $app.Process.HasExited) "app crashed on an unreadable file"
-      Assert ((Js $app 'document.querySelector("h1")?.textContent') -eq "Couldn't open the file") "no error page"
-      "locked file -> error page, app alive"
+      $e = (Js $app 'JSON.stringify({ file: document.querySelector("#doc .error-screen .error-file")?.textContent, why: document.querySelector("#doc .error-why")?.textContent ?? "" })') | ConvertFrom-Json
+      Assert ($e.file -eq 'locked.md' -and $e.why.Length -gt 0) "no designed error screen: $($e | ConvertTo-Json -Compress)"
+      "locked file -> error screen (file + reason + Open another), app alive"
     } finally { Stop-App $app }
   } finally { $fs.Dispose() }
 }
@@ -728,6 +751,13 @@ Check 'signoff-2-drag-drop' -SkipReason $mouseSkip -Body {
     $r = powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$E2E\drag-sim.ps1" -File "$Run\picked.md" -TargetHwnd $app.Process.MainWindowHandle.ToInt64()
     Assert ("$r" -notmatch 'CANCELLED') "drag cancelled by the safety guard: $r"
     Assert (Wait-Until { (Get-Title $app) -like 'picked.md*MdViewerr' } 5000) "drop did not open the file ($r)"
+    # Task 26: the full-window overlay appeared during the drag, within 100 ms of the host's DragEnter.
+    $lat = Js $app 'JSON.stringify(window.__mdvDrop ? window.__mdvDrop.latencies : null)'
+    $l = @($lat | ConvertFrom-Json)
+    Assert ($l.Count -ge 1) "drop overlay never showed during the drag ($lat)"
+    Assert ([int]$l[0] -lt 100) "drag-over feedback took $($l[0]) ms (target < 100)"
+    Assert (Js $app 'document.querySelector(".drop-overlay").hidden') "overlay still showing after the drop"
+    $script:dragLatency = $l[0]
   } finally { Stop-App $app }
   $app = Start-App $Exe $Run
   try {
@@ -735,7 +765,7 @@ Check 'signoff-2-drag-drop' -SkipReason $mouseSkip -Body {
     Start-Sleep -Seconds 2
     Assert (-not $app.Process.HasExited) ("app crashed when the drag source vanished, exit 0x{0:X8}" -f $app.Process.ExitCode)
   } finally { Stop-App $app }
-  "real drag opens the file; survives the source vanishing"
+  "real drag opens the file (overlay after $script:dragLatency ms); survives the source vanishing"
 }
 
 $perfSkip = if (-not $IncludePerf) { 'needs -IncludePerf' } elseif (-not $edge) { 'Microsoft Edge not found' } else { '' }
