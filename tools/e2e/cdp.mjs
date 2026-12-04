@@ -75,11 +75,12 @@ if (cmd === 'eval') {
   await call('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
   ws.close(); out({ ok: true, value: 'Ctrl+O' });
 } else if (cmd === 'key') {
-  // Trusted chord, e.g. "ctrl+shift+o", "ctrl+f", "enter", "f3" (letters, Enter, Escape, F1-F12).
+  // Trusted chord, e.g. "ctrl+shift+o", "ctrl+tab", "f3" (letters, Enter, Escape, Tab, PageUp/Down, F1-F12).
   const parts = decode(arg).toLowerCase().split('+');
   const name = parts.pop();
   const modifiers = (parts.includes('alt') ? 1 : 0) | (parts.includes('ctrl') ? 2 : 0) | (parts.includes('shift') ? 8 : 0);
-  const named = { enter: ['Enter', 'Enter', 13], escape: ['Escape', 'Escape', 27] };
+  const named = { enter: ['Enter', 'Enter', 13], escape: ['Escape', 'Escape', 27], tab: ['Tab', 'Tab', 9],
+    pageup: ['PageUp', 'PageUp', 33], pagedown: ['PageDown', 'PageDown', 34] };
   const [key, code, vk] = named[name] ?? (/^f\d+$/.test(name) ? [name.toUpperCase(), name.toUpperCase(), 111 + Number(name.slice(1))]
     : [modifiers & 8 ? name.toUpperCase() : name, `Key${name.toUpperCase()}`, name.toUpperCase().charCodeAt(0)]);
   const ev = { modifiers, key, code, windowsVirtualKeyCode: vk };

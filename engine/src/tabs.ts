@@ -1,0 +1,155 @@
+import { postEvent } from './bridge';
+import type { Rendered } from './core/anchor';
+
+/**
+ * Open documents as tabs (Task 18a). Each tab keeps its rendered article (never re-rendered on switch)
+ * and its reading position. Path '' is the placeholder page (welcome / error): a real document replaces it.
+ * The host owns files and watchers; it is told which tab is active and which was closed.
+ */
+
+export interface Tab extends Rendered {
+  path: string;
+  root: HTMLElement;
+  /** Reading position while inactive: first visible block and its offset from the top. */
+  saved?: { index: number; top: number };
+}
+
+const nameOf = (t: Tab) =>
+  t.path ? t.path.split(/[\\/]/).pop()! : (t.root.querySelector('h1')?.textContent?.trim() || 'Untitled');
+
+const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+export class Tabs {
+  readonly list: Tab[] = [];
+  active: Tab | undefined;
+  private readonly bar: HTMLElement;
+
+  constructor(private readonly host: HTMLElement, private readonly onSwitch: () => void, doc: Document = document) {
+    this.bar = doc.createElement('div');
+    this.bar.className = 'tabbar';
+    this.bar.setAttribute('role', 'tablist');
+    this.bar.setAttribute('aria-label', 'Open documents');
+    doc.body.prepend(this.bar);
+    this.bar.addEventListener('click', (e) => {
+      const el = (e.target as Element).closest<HTMLElement>('[data-path]');
+      if (!el) return;
+      if ((e.target as Element).closest('.tab-close')) this.close(el.dataset.path!);
+      else this.activate(el.dataset.path!);
+    });
+    this.bar.addEventListener('auxclick', (e) => {
+      const el = (e.target as Element).closest<HTMLElement>('[data-path]');
+      if (e.button === 1 && el) this.close(el.dataset.path!);
+    });
+    doc.addEventListener('keydown', (e) => {
+      if (!e.ctrlKey || e.altKey || e.metaKey) return;
+      const k = e.key;
+      if (k === 'Tab' || k === 'PageDown' || k === 'PageUp') {
+        e.preventDefault();
+        this.step(k === 'PageUp' || (k === 'Tab' && e.shiftKey) ? -1 : 1);
+      } else if (!e.shiftKey && k.toLowerCase() === 'w') {
+        e.preventDefault();
+        if (this.active) this.close(this.active.path);
+      }
+    });
+  }
+
+  get(path: string): Tab | undefined {
+    return this.list.find((t) => t.path === path);
+  }
+
+  /** A newly rendered document. A real document takes the placeholder's place. */
+  add(tab: Tab): void {
+    const placeholder = this.get('');
+    if (placeholder) this.list.splice(this.list.indexOf(placeholder), 1, tab);
+    else this.list.splice(this.active ? this.list.indexOf(this.active) + 1 : this.list.length, 0, tab);
+    if (this.active === placeholder) this.active = undefined; // it's gone: nothing to save
+    this.activate(tab.path, true);
+  }
+
+  activate(path: string, fresh = false): void {
+    const tab = this.get(path);
+    if (!tab) return;
+    if (tab !== this.active) {
+      if (this.active?.root.isConnected) this.active.saved = topOf(this.active.root);
+      this.active = tab;
+      this.host.replaceChildren(tab.root);
+      if (fresh || !tab.saved) scrollTo(0, 0);
+      else void restore(tab.root, tab.saved);
+      postEvent('tab-activated', path);
+      this.onSwitch();
+    }
+    this.paint();
+  }
+
+  close(path: string): void {
+    const i = this.list.findIndex((t) => t.path === path);
+    if (i < 0) return;
+    const [gone] = this.list.splice(i, 1);
+    postEvent('tab-closed', path);
+    if (gone === this.active) {
+      this.active = undefined;
+      const next = this.list[Math.min(i, this.list.length - 1)];
+      if (next) this.activate(next.path);
+      else this.host.replaceChildren(); // the host sends the welcome page
+    }
+    this.paint();
+  }
+
+  step(dir: 1 | -1): void {
+    if (this.list.length < 2 || !this.active) return;
+    const i = this.list.indexOf(this.active);
+    this.activate(this.list[(i + dir + this.list.length) % this.list.length].path);
+  }
+
+  /** Redraw the strip. Hidden with fewer than two tabs: one document needs no chrome. */
+  paint(): void {
+    const show = this.list.length > 1;
+    this.bar.hidden = !show;
+    this.bar.ownerDocument.body.classList.toggle('with-tabs', show);
+    this.bar.replaceChildren(...this.list.map((t) => {
+      const el = document.createElement('div');
+      el.className = 'tab';
+      el.dataset.path = t.path;
+      el.setAttribute('role', 'tab');
+      el.setAttribute('aria-selected', String(t === this.active));
+      el.title = t.path;
+      const label = document.createElement('button');
+      label.type = 'button';
+      label.className = 'tab-label';
+      label.textContent = nameOf(t);
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'tab-close';
+      x.textContent = '×';
+      x.setAttribute('aria-label', `Close ${nameOf(t)}`);
+      el.append(label, x);
+      return el;
+    }));
+  }
+}
+
+/** First block visible at the top of the viewport, and where its top sits. */
+export function topOf(root: HTMLElement): { index: number; top: number } | undefined {
+  const blocks = root.children;
+  // Binary search: blocks are in document order, so their bottoms increase.
+  let lo = 0;
+  let hi = blocks.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (blocks[mid].getBoundingClientRect().bottom > 0) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo < blocks.length ? { index: lo, top: blocks[lo].getBoundingClientRect().top } : undefined;
+}
+
+/** Put block `index` back at `top` px. Re-anchored for a few frames: off-screen heights are estimates. */
+async function restore(root: HTMLElement, saved: { index: number; top: number }): Promise<void> {
+  const el = root.children[saved.index];
+  if (!el) return;
+  for (let i = 0; i < 10; i++) {
+    el.scrollIntoView({ block: 'start' });
+    scrollBy(0, -saved.top);
+    await frame();
+    if (Math.abs(el.getBoundingClientRect().top - saved.top) < 1) return;
+  }
+}

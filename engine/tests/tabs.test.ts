@@ -1,0 +1,88 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderDocument } from '../src/core';
+import { Tabs } from '../src/tabs';
+
+const send = vi.fn();
+window.scrollTo = vi.fn() as typeof window.scrollTo;
+window.scrollBy = vi.fn() as typeof window.scrollBy;
+Element.prototype.scrollIntoView = vi.fn();
+
+let host: HTMLElement;
+let tabs: Tabs;
+let switches = 0;
+const tab = (path: string, md = `# ${path || 'Welcome'}`) => {
+  const v = renderDocument(md);
+  return { path, markdown: md, blocks: v.blocks, root: v.root };
+};
+const sent = () => send.mock.calls.map(([m]) => JSON.parse(m));
+const names = () => [...document.querySelectorAll('.tabbar .tab-label')].map((b) => b.textContent);
+const key = (k: string, o: KeyboardEventInit = {}) =>
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: k, ctrlKey: true, bubbles: true, cancelable: true, ...o }));
+
+beforeEach(() => {
+  document.body.innerHTML = '<main id="doc"></main>';
+  host = document.getElementById('doc')!;
+  window.HybridWebView = { SendRawMessage: send };
+  send.mockClear();
+  switches = 0;
+  tabs = new Tabs(host, () => switches++);
+});
+
+describe('tabs', () => {
+  it('a real document replaces the welcome placeholder; one tab shows no strip', () => {
+    tabs.add(tab(''));
+    tabs.add(tab('C:\\d\\a.md'));
+    expect(tabs.list.map((t) => t.path)).toEqual(['C:\\d\\a.md']);
+    expect((document.querySelector('.tabbar') as HTMLElement).hidden).toBe(true);
+    expect(host.firstElementChild).toBe(tabs.active!.root);
+  });
+
+  it('new tabs open after the active one, are activated, and tell the host', () => {
+    tabs.add(tab('C:\\d\\a.md'));
+    tabs.add(tab('C:\\d\\b.md'));
+    tabs.activate('C:\\d\\a.md');
+    tabs.add(tab('C:\\d\\c.md'));
+    expect(names()).toEqual(['a.md', 'c.md', 'b.md']);
+    expect(tabs.active!.path).toBe('C:\\d\\c.md');
+    expect(sent().filter((m) => m.kind === 'tab-activated').map((m) => m.data)).toEqual(['C:\\d\\a.md', 'C:\\d\\b.md', 'C:\\d\\a.md', 'C:\\d\\c.md']);
+    expect((document.querySelector('.tabbar') as HTMLElement).hidden).toBe(false);
+  });
+
+  it('switching swaps the SAME rendered article back in (no re-render)', () => {
+    tabs.add(tab('a.md'));
+    const a = tabs.active!.root;
+    tabs.add(tab('b.md'));
+    tabs.activate('a.md');
+    expect(host.firstElementChild).toBe(a);
+    expect(switches).toBe(3);
+  });
+
+  it('Ctrl+Tab / Ctrl+Shift+Tab cycle; Ctrl+W closes and activates the neighbour', () => {
+    for (const p of ['a.md', 'b.md', 'c.md']) tabs.add(tab(p));
+    tabs.activate('a.md');
+    key('Tab');
+    expect(tabs.active!.path).toBe('b.md');
+    key('Tab', { shiftKey: true });
+    key('Tab', { shiftKey: true });
+    expect(tabs.active!.path).toBe('c.md');
+    key('w');
+    expect(tabs.list.map((t) => t.path)).toEqual(['a.md', 'b.md']);
+    expect(tabs.active!.path).toBe('b.md');
+    expect(sent().some((m) => m.kind === 'tab-closed' && m.data === 'c.md')).toBe(true);
+  });
+
+  it('closing the last tab empties the view (the host then sends the welcome page)', () => {
+    tabs.add(tab('a.md'));
+    key('w');
+    expect(tabs.list).toEqual([]);
+    expect(host.children).toHaveLength(0);
+  });
+
+  it('the close button and middle click close that tab', () => {
+    for (const p of ['a.md', 'b.md', 'c.md']) tabs.add(tab(p));
+    (document.querySelector('[data-path="a.md"] .tab-close') as HTMLElement).click();
+    document.querySelector('[data-path="b.md"]')!.dispatchEvent(new MouseEvent('auxclick', { button: 1, bubbles: true }));
+    expect(tabs.list.map((t) => t.path)).toEqual(['c.md']);
+  });
+});

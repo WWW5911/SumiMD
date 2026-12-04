@@ -11,11 +11,20 @@ public partial class MainPage : ContentPage
 		Open a Markdown file with **File → Open…** or **Ctrl+O**.
 		""";
 
-	LoadDocument _current = new("", WelcomeMarkdown);
-	DocumentWatcher? _watcher;
+	/// <summary>An open tab: its document, the root its links and images stay inside, its watcher.</summary>
+	sealed class OpenDoc(LoadDocument doc, string root)
+	{
+		public LoadDocument Doc = doc;
+		public readonly string Root = root;
+		public DocumentWatcher? Watcher;
+	}
+
+	// Tabs live in the engine (order, rendering, reading position); the host owns files and watchers.
+	readonly Dictionary<string, OpenDoc> _docs = new(StringComparer.OrdinalIgnoreCase);
+	string _active = "";                          // path of the front tab; "" = the welcome / error page
+	LoadDocument _placeholder = new("", WelcomeMarkdown);
 	bool _engineReady;
 	bool _picking;
-	string? _root; // folder of the file the user opened; relative links and images stay inside it
 
 	public MainPage()
 	{
@@ -32,65 +41,96 @@ public partial class MainPage : ContentPage
 		if (args.Length > 1 && File.Exists(args[1])) _ = OpenFileAsync(args[1]);
 	}
 
-	/// <summary>A file the USER chose (dialog, drop, command line): its folder becomes the root.</summary>
-	Task OpenFileAsync(string path)
-	{
-		_root = Path.GetDirectoryName(Path.GetFullPath(path));
-		return LoadAsync(path);
-	}
+	/// <summary>A file the USER chose (dialog, drop, command line, recent): its folder becomes the root.</summary>
+	Task OpenFileAsync(string path) => OpenInTabAsync(path, Path.GetDirectoryName(Path.GetFullPath(path))!);
 
-	/// <summary>Load into the current root (also used by relative links, which keep the root).</summary>
-	async Task LoadAsync(string path)
+	/// <summary>Open (or bring to the front) a document under <paramref name="root"/>; links keep their tab's root.</summary>
+	async Task OpenInTabAsync(string path, string root)
 	{
+		var full = Path.GetFullPath(path);
+		if (_docs.TryGetValue(full, out var open))
+		{
+			_active = full;
+			Send(open, focus: true);
+			return;
+		}
+		LoadDocument doc;
 		try
 		{
-			_current = await DocumentLoader.ReadAsync(path);
+			doc = await DocumentLoader.ReadAsync(full);
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 		{
-			// ponytail: the error renders in the view itself — works even before the window
-			// and engine are ready, so there's no second (dialog) error path.
-			_current = new LoadDocument("", $"# Couldn't open the file\n\n`{path}`\n\n{ex.Message}");
+			// ponytail: the error renders in the view itself (the placeholder tab) — works even before
+			// the window and engine are ready, so there's no second (dialog) error path.
+			_placeholder = new LoadDocument("", $"# Couldn't open the file\n\n`{full}`\n\n{ex.Message}");
+			_active = "";
+			SendPlaceholder();
+			return;
 		}
-		Watch(_current);
-		Show();
-	}
-
-	/// <summary>Live reload: follow the open file; a newer Open replaces the watcher.</summary>
-	void Watch(LoadDocument doc)
-	{
-		_watcher?.Dispose();
-		_watcher = null;
-		if (doc.Path.Length == 0) return; // welcome / error page: nothing on disk to follow
-
-		DocumentWatcher? self = null;
-		self = new DocumentWatcher(doc, changed => MainThread.BeginInvokeOnMainThread(() =>
+		if (_docs.TryGetValue(full, out open)) { _active = full; Send(open, focus: true); return; } // opened twice at once
+		var od = new OpenDoc(doc, root);
+		_docs[full] = od;
+		od.Watcher = new DocumentWatcher(doc, changed => MainThread.BeginInvokeOnMainThread(() =>
 		{
-			if (_watcher != self) return; // a reload from a file that's no longer open
-			_current = changed;
-			Show();
+			if (!_docs.TryGetValue(full, out var still) || still != od) return; // closed meanwhile
+			od.Doc = changed;
+			Send(od, focus: false); // background tabs update too; the engine keeps the front tab
 		}));
-		_watcher = self;
+		_active = full;
+		Send(od, focus: true);
 	}
 
-	/// <summary>Push the current document to the engine (once it's listening) and title the window.</summary>
-	void Show() => MainThread.BeginInvokeOnMainThread(() =>
+	OpenDoc? Active => _docs.GetValueOrDefault(_active);
+
+	/// <summary>Push a document to the engine (once it's listening); a focused one also titles the window.</summary>
+	void Send(OpenDoc od, bool focus) => MainThread.BeginInvokeOnMainThread(() =>
 	{
-		if (Window is not null)
-			Window.Title = _current.Path.Length == 0 ? "MdViewerr" : $"{Path.GetFileName(_current.Path)} — MdViewerr";
+		if (focus) UpdateTitle();
 		if (_engineReady)
-			Web.SendRawMessage(BridgeJson.Serialize(_current with { Base = BaseUrl() }));
+			Web.SendRawMessage(BridgeJson.Serialize(od.Doc with { Base = BaseUrl(od), Focus = focus }));
 	});
 
-	/// <summary>Where relative images resolve: the document's folder under the mapped root, or null.</summary>
-	string? BaseUrl()
+	void SendPlaceholder() => MainThread.BeginInvokeOnMainThread(() =>
 	{
-		if (_root is null || _current.Path.Length == 0) return null;
+		UpdateTitle();
+		if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(_placeholder with { Focus = true }));
+	});
+
+	void UpdateTitle()
+	{
+		if (Window is not null)
+			Window.Title = Active is { } a ? $"{Path.GetFileName(a.Doc.Path)} — MdViewerr" : "MdViewerr";
+	}
+
+	/// <summary>Where a document's relative images resolve: its folder under its tab's mapped root, or null.</summary>
+	static string? BaseUrl(OpenDoc od)
+	{
 #if WINDOWS
-		return Platforms.Windows.WebViewGuard.MapRoot(_root) is null ? null : LinkPolicy.BaseUrl(_root, _current.Path);
+		return Platforms.Windows.WebViewGuard.MapRoot(od.Root) is null ? null : LinkPolicy.BaseUrl(od.Root, od.Doc.Path);
 #else
 		return null; // ponytail: macOS needs a WKURLSchemeHandler for the same mapping
 #endif
+	}
+
+	/// <summary>The engine (re)started: give it every open document, then the front one.</summary>
+	void SendAll()
+	{
+		if (_docs.Count == 0) { SendPlaceholder(); return; }
+		foreach (var od in _docs.Values) if (!od.Doc.Path.Equals(_active, StringComparison.OrdinalIgnoreCase)) Send(od, focus: true);
+		if (Active is { } a) Send(a, focus: true);
+	}
+
+	void CloseTab(string path)
+	{
+		if (!_docs.Remove(path, out var od)) return;
+		od.Watcher?.Dispose();
+		if (_docs.Count == 0)
+		{
+			_active = "";
+			_placeholder = new("", WelcomeMarkdown);
+			SendPlaceholder();
+		}
 	}
 
 	async Task OpenAsync()
@@ -140,7 +180,7 @@ public partial class MainPage : ContentPage
 		try
 		{
 			var hwnd = WinRT.Interop.WindowNative.GetWindowHandle((Microsoft.UI.Xaml.Window)Window!.Handler!.PlatformView!);
-			var name = _current.Path.Length == 0 ? "document.pdf" : Path.ChangeExtension(Path.GetFileName(_current.Path), ".pdf");
+			var name = Active is { } a ? Path.ChangeExtension(Path.GetFileName(a.Doc.Path), ".pdf") : "document.pdf";
 			var path = await Platforms.Windows.NativeFilePicker.SaveFileAsync(hwnd, "Export PDF", "PDF", ".pdf", name);
 			if (path is null) return;
 			if (!await Platforms.Windows.WebViewGuard.ExportPdfAsync(path))
@@ -164,13 +204,28 @@ public partial class MainPage : ContentPage
 				if (LinkPolicy.ExternalLink(ev.Data) is { } uri)
 					MainThread.BeginInvokeOnMainThread(() => _ = Launcher.Default.OpenAsync(uri));
 				break;
-			case "doc-link": // relative link: Markdown under the root opens here; anything else is ignored
-				if (_root is not null && _current.Path.Length > 0 && LinkPolicy.DocumentLink(_root, _current.Path, ev.Data) is { } target)
-					MainThread.BeginInvokeOnMainThread(() => _ = LoadAsync(target));
+			case "doc-link": // relative link: Markdown under the tab's root opens in a tab; anything else is ignored
+				MainThread.BeginInvokeOnMainThread(() =>
+				{
+					if (Active is { } from && LinkPolicy.DocumentLink(from.Root, from.Doc.Path, ev.Data) is { } target)
+						_ = OpenInTabAsync(target, from.Root);
+				});
+				break;
+			case "tab-activated": // the engine switched tabs (click, Ctrl+Tab, a close)
+				MainThread.BeginInvokeOnMainThread(() =>
+				{
+					if (ev.Data is { } p && (_docs.ContainsKey(p) || p.Length == 0)) { _active = p; UpdateTitle(); }
+				});
+				break;
+			case "tab-closed":
+				MainThread.BeginInvokeOnMainThread(() => { if (ev.Data is { } p) CloseTab(p); });
 				break;
 			case "ready":
-				_engineReady = true;
-				Show();
+				MainThread.BeginInvokeOnMainThread(() =>
+				{
+					_engineReady = true;
+					SendAll();
+				});
 				break;
 			case "open-requested": // Ctrl+O while the web view has focus (WebView2 swallows it from MAUI)
 				MainThread.BeginInvokeOnMainThread(() => _ = OpenAsync());

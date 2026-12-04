@@ -9,15 +9,20 @@ import { bindFind } from './find';
 import { bindLinks } from './links';
 import { bindOutline } from './outline';
 import { bindShortcuts } from './shortcuts';
+import { Tabs } from './tabs';
 
-let current: (Rendered & { path: string; root: HTMLElement }) | undefined;
-const find = bindFind(() => current?.root ?? null);
-const outline = bindOutline(() => current?.root ?? null);
+const tabs = new Tabs(document.getElementById('doc')!, () => {
+  find.refresh();
+  outline.refresh();
+});
+const active = () => tabs.active;
+const find = bindFind(() => active()?.root ?? null);
+const outline = bindOutline(() => active()?.root ?? null);
 const copy = bindCopy();
 
 /** Copy via the host's clipboard (the page may not write it without a permission prompt). */
 function copyAs(format: CopyFormat): void {
-  const text = copyText(format, current, copy.target());
+  const text = copyText(format, active(), copy.target());
   if (text) postEvent('copy-text', text);
 }
 document.addEventListener('keydown', (e) => {
@@ -61,33 +66,40 @@ function show(doc: LoadDocument): void {
     outline.refresh();
   }));
   const view = renderDocument(doc.markdown, 'fast', doc.base);
+  const tab = tabs.get(doc.path);
 
-  if (!current || doc.path === '' || doc.path !== current.path) {
-    host.replaceChildren(view.root); // a different document: fresh page, from the top
-    window.scrollTo(0, 0);
-    current = { markdown: doc.markdown, blocks: view.blocks, path: doc.path, root: view.root };
-    find.refresh();
+  if (!tab || doc.path === '') {
+    // A document not open yet (or the welcome / error page): a new tab, from the top.
+    tabs.add({ markdown: doc.markdown, blocks: view.blocks, path: doc.path, root: view.root });
     return;
   }
 
-  // Live reload of the same file: patch only the changed blocks, then keep the reader's place.
-  const anchor = topAnchor(current.root);
-  const prev: Rendered = { markdown: current.markdown, blocks: current.blocks };
-  const { changed } = patchBlocks(current.root, prev, view, doc.markdown);
-  markChanged(changed);
+  // Live reload of an open file — active or in the background: patch only the changed blocks.
+  const isActive = tab === tabs.active;
+  const anchor = isActive ? topAnchor(tab.root) : undefined;
+  const prev: Rendered = { markdown: tab.markdown, blocks: tab.blocks };
+  const { changed } = patchBlocks(tab.root, prev, view, doc.markdown);
+  markChanged(changed); // in a background tab the fade plays when the tab is shown again
   const next: Rendered = { markdown: doc.markdown, blocks: view.blocks };
+  tab.markdown = next.markdown;
+  tab.blocks = next.blocks;
+  if (!isActive && tab.saved) {
+    // Block indexes moved: keep the reader on the same content (same rule as the active tab's anchor).
+    const j = matchBlock(prev, tab.saved.index, next);
+    tab.saved = j >= 0 ? { index: j, top: tab.saved.top } : undefined;
+  }
 
   if (anchor && anchor.el.isConnected) {
     window.scrollBy(0, anchor.el.getBoundingClientRect().top - anchor.top); // same node: exact
   } else if (anchor) {
     const j = matchBlock(prev, anchor.index, next); // the anchor block itself was edited
     if (j >= 0) {
-      current.root.children[j].scrollIntoView({ block: 'start' });
+      tab.root.children[j].scrollIntoView({ block: 'start' });
       window.scrollBy(0, -anchor.top);
     }
   }
-  current = { ...next, path: doc.path, root: current.root };
-  find.refresh();
+  if (doc.focus) tabs.activate(doc.path);
+  if (tab === tabs.active) find.refresh();
 }
 
 bindShortcuts();

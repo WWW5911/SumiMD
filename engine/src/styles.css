@@ -158,3 +158,20 @@ body.with-outline #doc { margin-left: 260px; } /* the column centres in what's l
 /* Live-reload change mark (Task 19): background only, so nothing moves. */
 @keyframes mdv-changed { from { background-color: rgb(255 214 10 / 0.38); } to { background-color: transparent; } }
 .md-block.md-changed { animation: mdv-changed 2.4s ease-out; border-radius: 4px; }
+
+/* Tabs (Task 18a). Shown only with 2+ documents. ponytail: functional look; Phase 5 owns the design. */
+.tabbar { position: fixed; inset: 0 0 auto 0; height: 34px; display: flex; gap: 2px; padding: 4px 8px 0; z-index: 11;
+  overflow-x: auto; background: var(--code-bg); border-bottom: 1px solid var(--border); box-sizing: border-box; }
+.tabbar[hidden] { display: none; }
+.tab { display: flex; align-items: center; max-width: 220px; border: 1px solid transparent; border-bottom: 0;
+  border-radius: 6px 6px 0 0; font-size: 0.85em; }
+.tab[aria-selected="true"] { background: var(--bg); border-color: var(--border); }
+.tab button { font: inherit; border: 0; background: none; cursor: pointer; color: var(--muted); padding: 4px 6px; }
+.tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab[aria-selected="true"] .tab-label { color: var(--fg); }
+.tab-close { border-radius: 4px; }
+.tab-close:hover, .tab button:focus-visible { background: var(--border); }
+body.with-tabs #doc { padding-top: 58px; }
+body.with-tabs .outline { top: 34px; }
+body.with-tabs .find-bar { top: 42px; }
+@media print { .tabbar { display: none !important; } body.with-tabs #doc { padding-top: 0; } }

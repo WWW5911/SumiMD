@@ -6,10 +6,12 @@ namespace MdViewerr.Bridge;
 // The only crossing between the C# shell and the web engine (spec: Boundaries).
 // Mirrors engine/src/bridge.ts. Pure: no MAUI types, so tests can link this file directly.
 
-/// <summary>C# → JS: {"type":"load","path":...,"markdown":...,"base"?:url}</summary>
+/// <summary>C# → JS: {"type":"load","path":...,"markdown":...,"base"?:url,"focus"?:true}</summary>
 /// <param name="Base">The document's folder as a host-mapped https origin (relative images); null = none.</param>
+/// <param name="Focus">The user opened it: bring its tab to the front (false for a background live reload).</param>
 public sealed record LoadDocument(string Path, string Markdown,
-	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Base = null)
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Base = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Focus = false)
 {
 	public string Type => "load";
 }

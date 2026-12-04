@@ -8,6 +8,8 @@ export interface LoadDocument {
   markdown: string;
   /** Document folder as a host-mapped https origin; relative images resolve against it. */
   base?: string;
+  /** The user opened it (bring its tab to the front); absent for a background live reload. */
+  focus?: boolean;
 }
 
 export interface CopyRequest {
@@ -17,7 +19,7 @@ export interface CopyRequest {
 
 export type HostMessage = LoadDocument | CopyRequest;
 
-export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text';
+export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed';
 
 declare global {
   interface Window {
@@ -34,7 +36,7 @@ export function parseHostMessage(raw: string): HostMessage | null {
     const m = JSON.parse(raw);
     if (m?.type === 'copy') return FORMATS.includes(m.format) ? { type: 'copy', format: m.format } : null;
     return m?.type === 'load' && typeof m.path === 'string' && typeof m.markdown === 'string'
-      ? { type: 'load', path: m.path, markdown: m.markdown, ...(typeof m.base === 'string' && m.base ? { base: m.base } : {}) }
+      ? { type: 'load', path: m.path, markdown: m.markdown, ...(typeof m.base === 'string' && m.base ? { base: m.base } : {}), ...(m.focus === true ? { focus: true } : {}) }
       : null;
   } catch {
     return null;

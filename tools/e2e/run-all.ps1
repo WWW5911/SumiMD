@@ -344,6 +344,48 @@ Check 'wide-table-19a' {
   } finally { Stop-App $app }
 }
 
+Check 'tabs-18a' {
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $long = (1..40 | ForEach-Object { "## Part $_`n`n" + ("Text of part $_ that wraps a little. " * 10) + "`n" }) -join "`n"
+  [IO.File]::WriteAllText("$Run\ta.md", "# Doc A`n`n[to b](tb.md)`n`n$long", $utf8)
+  [IO.File]::WriteAllText("$Run\tb.md", "# Doc B`n`nshort`n", $utf8)
+  $app = Start-App $Exe $Run "$Run\ta.md"
+  $tabs = 'JSON.stringify([...document.querySelectorAll(".tabbar .tab")].map((t) => (t.getAttribute("aria-selected") === "true" ? "*" : "") + t.querySelector(".tab-label").textContent))'
+  $partTop = '"top:" + Math.round(document.getElementById("user-content-part-20").getBoundingClientRect().top)'
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000) "document not rendered"
+    Assert (Js $app 'document.querySelector(".tabbar").hidden') "a single document shows a tab strip"
+    # Read part 20 of A, then follow the link: B opens in a second tab.
+    $null = Js $app '(async () => { const el = document.getElementById("user-content-part-20"); for (let i = 0; i < 8; i++) { el.scrollIntoView(); await new Promise((r) => requestAnimationFrame(r)); } return true; })()'
+    $before = Js $app $partTop
+    $null = Js $app 'document.querySelector("a[href=\"tb.md\"]").click(); true'   # (cdp click would scroll the link into view first)
+    Assert (Wait-Until { (Get-Title $app) -like 'tb.md*' } 5000) "link did not open tb.md: '$(Get-Title $app)'"
+    Assert ((Js $app $tabs) -eq '["ta.md","*tb.md"]') "tabs: $(Js $app $tabs)"
+    # Background live reload of A while B is in front.
+    [IO.File]::WriteAllText("$Run\ta.md", "# Doc A edited`n`n[to b](tb.md)`n`n$long", $utf8)
+    Start-Sleep -Milliseconds 800
+    Assert ((Js $app 'document.querySelector("#doc h1").textContent') -eq 'Doc B') "a background reload took over the view"
+    # Ctrl+Tab back to A: edited, and the reader is back on part 20.
+    $null = Invoke-Cdp $app 'key' 'ctrl+tab'
+    Assert (Wait-Until { (Get-Title $app) -like 'ta.md*' } 3000) "Ctrl+Tab did not switch (title '$(Get-Title $app)')"
+    Start-Sleep -Milliseconds 500
+    Assert ((Js $app 'document.querySelector("#doc h1").textContent') -eq 'Doc A edited') "background reload lost"
+    $after = Js $app $partTop
+    Assert ([math]::Abs([int]$after.Substring(4) - [int]$before.Substring(4)) -le 1) "reading position not restored: $before -> $after"
+    # Ctrl+W closes A; B is left; closing B brings the welcome page back.
+    $null = Invoke-Cdp $app 'key' 'ctrl+w'
+    Assert (Wait-Until { (Get-Title $app) -like 'tb.md*' } 3000) "Ctrl+W: title '$(Get-Title $app)'"
+    Assert ((Js $app $tabs) -eq '["*tb.md"]') "after Ctrl+W: $(Js $app $tabs)"
+    [IO.File]::WriteAllText("$Run\ta.md", "# Doc A again`n", $utf8)   # its watcher must be gone
+    Start-Sleep -Milliseconds 700
+    Assert ((Js $app $tabs) -eq '["*tb.md"]') "a closed tab came back on save: $(Js $app $tabs)"
+    $null = Invoke-Cdp $app 'key' 'ctrl+w'
+    Assert (Wait-Until { (Js $app 'document.querySelector("#doc h1")?.textContent') -eq 'md_viewerr' } 3000) "closing the last tab did not show the welcome page"
+    Assert ((Get-Title $app) -eq 'MdViewerr') "title after closing all: '$(Get-Title $app)'"
+    "link opens a tab, background reload, Ctrl+Tab restores position ($after), Ctrl+W x2 -> welcome, closed watcher gone"
+  } finally { Stop-App $app }
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {
