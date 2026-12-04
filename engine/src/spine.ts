@@ -11,6 +11,13 @@
 /** Where "the section you are reading" is decided: this fraction of the window from the top (outline + spine). */
 export const READING_LINE = 0.25;
 
+/** The reading line in window px; at the end of the document it drops to the bottom, so the last section becomes
+ *  current and progress reaches 100 %. One rule for the outline and the spine. */
+export function readingY(doc: Document = document): number {
+  const atEnd = scrollY + innerHeight >= doc.documentElement.scrollHeight - 2;
+  return innerHeight * (atEnd ? 1 : READING_LINE);
+}
+
 export function bindSpine(
   root: () => Element | null,
   panels: { outline(): void; related(): void },
@@ -33,7 +40,7 @@ export function bindSpine(
   };
   const icon = (d: string) => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
   const outlineBtn = button('toggle-outline', 'Outline (Ctrl+Shift+O)', icon('M3 4h10M5.5 8h7.5M5.5 12h7.5'), () => panels.outline());
-  const relatedBtn = button('toggle-related', 'Related files (Ctrl+Shift+F)', icon('M2.5 3.5h5v6h-5zM8.5 6.5h5v6h-5zM7.5 6.5h1'), () => panels.related());
+  const relatedBtn = button('toggle-related', 'Related files (Ctrl+Shift+F)', icon('M4 4.5a1.5 1.5 0 100-.01M12 4.5a1.5 1.5 0 100-.01M8 12a1.5 1.5 0 100-.01M5.2 5.4L7 10.6M10.8 5.4L9 10.6M5.5 4.5h5'), () => panels.related());
   const here = doc.createElement('div');
   here.className = 'spine-here';
   const label = doc.createElement('div');
@@ -44,13 +51,16 @@ export function bindSpine(
   doc.body.append(spine, relatedBtn);
 
   const canvas = doc.createElement('canvas');
+  const notchCanvas = doc.createElement('canvas');
   let timer = 0;
-  let sections: { at: number; title: string }[] = []; // fraction of the document, heading text
+  let sections: { at: number; title: string }[] = []; // H1–H3 (the outline's levels): fraction of the document, text
+  let roomForLabel = false; // the label lives in the gutter, never over the text
   const measure = () => {
     timer = 0;
     const r = root();
     const height = doc.documentElement.scrollHeight;
-    const blocks = r ? [...r.querySelectorAll(':scope > .md-heading')].filter((b) => /^H[12]$/.test(b.firstElementChild?.tagName ?? '')) : [];
+    const heads = r ? [...r.querySelectorAll(':scope > .md-heading')].filter((b) => /^H[1-3]$/.test(b.firstElementChild?.tagName ?? '')) : [];
+    const blocks = heads.filter((b) => b.firstElementChild!.tagName !== 'H3'); // notches: H1 / H2
     // Worth a map: a document longer than ~1.5 screens with at least two sections.
     const show = blocks.length >= 2 && height > innerHeight * 1.5;
     spine.hidden = !show;
@@ -59,20 +69,25 @@ export function bindSpine(
     relatedBtn.hidden = !r || r.matches('.screen'); // welcome / error (the screen is the tab's root): no panels
     if (!show) return;
     const h = Math.max(1, map.clientHeight);
-    canvas.width = 12;
-    canvas.height = h;
-    const ctx = canvas.getContext?.('2d');
-    if (!ctx) return;
-    ctx.fillStyle = '#000';
-    sections = blocks.map((b) => ({ at: (b as HTMLElement).offsetTop / height, title: b.textContent?.trim() ?? '' }));
-    // One rail; each section starts with a notch across it — wide for H1, narrower for H2.
-    ctx.fillRect(4, 0, 4, h);
-    blocks.forEach((b, k) => {
-      const y = Math.min(h - 2, Math.round(sections[k].at * h));
-      if (b.firstElementChild!.tagName === 'H1') ctx.fillRect(0, y, 12, 2);
-      else ctx.fillRect(1.5, y, 9, 2);
-    });
+    const first = r!.firstElementChild?.getBoundingClientRect();
+    roomForLabel = !!first && first.left - spine.getBoundingClientRect().right >= 150;
+    label.style.maxWidth = first ? `${Math.max(0, first.left - spine.getBoundingClientRect().right - 40)}px` : '';
+    sections = heads.map((b) => ({ at: (b as HTMLElement).offsetTop / height, title: b.textContent?.trim() ?? '' }));
+    // Two masks: the rail (6 px), and the notches that start each H1 / H2 section (drawn darker, across the rail).
+    canvas.width = notchCanvas.width = 16;
+    canvas.height = notchCanvas.height = h;
+    const rail = canvas.getContext?.('2d');
+    const notch = notchCanvas.getContext?.('2d');
+    if (!rail || !notch) return;
+    rail.fillStyle = notch.fillStyle = '#000';
+    rail.fillRect(5, 0, 6, h);
+    for (const b of blocks) {
+      const y = Math.min(h - 3, Math.round(((b as HTMLElement).offsetTop / height) * h));
+      if (b.firstElementChild!.tagName === 'H1') notch.fillRect(1, y, 14, 3);
+      else notch.fillRect(3, y, 10, 2);
+    }
     map.style.setProperty('--segments', `url(${canvas.toDataURL()})`);
+    map.style.setProperty('--notches', `url(${notchCanvas.toDataURL()})`);
     current = -1;
     position();
   };
@@ -88,7 +103,7 @@ export function bindSpine(
   let hovering = false;
   let fade = 0;
   const showLabel = (i: number, y: number) => {
-    label.hidden = i < 0;
+    label.hidden = i < 0 || !roomForLabel;
     if (i < 0) return;
     if (label.textContent !== sections[i].title) label.textContent = sections[i].title;
     map.style.setProperty('--label-y', `${y.toFixed(0)}px`);
@@ -100,15 +115,16 @@ export function bindSpine(
     if (spine.hidden) return;
     const height = doc.documentElement.scrollHeight || 1;
     const h = map.clientHeight;
-    const reading = (scrollY + innerHeight * READING_LINE) / height;
+    const reading = Math.min(1, (scrollY + readingY(doc)) / height);
     map.style.setProperty('--p', `${(reading * 100).toFixed(2)}%`);
     // The capsule = the part of the document on screen.
     const y = (scrollY / height) * h;
     map.style.setProperty('--here-y', `${y.toFixed(1)}px`);
     map.style.setProperty('--here-h', `${((innerHeight / height) * h).toFixed(1)}px`);
-    // While scrolling, the current section's name rides beside the capsule, then fades.
+    // While scrolling, the current section's name rides beside the capsule, then fades (not when the docked outline
+    // already says it).
     const i = sectionAt(reading);
-    if (hovering || i === current) return;
+    if (hovering || i === current || doc.body.classList.contains('outline-docked')) { current = i; return; }
     current = i;
     showLabel(i, reading * h);
     clearTimeout(fade);

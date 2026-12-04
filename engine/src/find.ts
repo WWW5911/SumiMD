@@ -91,7 +91,15 @@ export function bindFind(root: () => Element | null, doc: Document = document): 
     b.addEventListener('click', onClick);
     return b;
   };
-  bar.append(input, count, button('Previous (Shift+Enter)', '↑', () => step(-1)), button('Next (Enter)', '↓', () => step(1)), button('Close (Esc)', '×', () => close()));
+  // Stroke icons (same set as the panel toggles), not text glyphs.
+  const svg = (d: string) => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const prev = button('Previous (Shift+Enter)', '', () => step(-1));
+  const next = button('Next (Enter)', '', () => step(1));
+  const shut = button('Close (Esc)', '', () => close());
+  prev.innerHTML = svg('M4 10l4-4 4 4');
+  next.innerHTML = svg('M4 6l4 4 4-4');
+  shut.innerHTML = svg('M4.5 4.5l7 7M11.5 4.5l-7 7');
+  bar.append(input, count, prev, next, shut);
   doc.body.append(bar);
 
   const highlights = (globalThis.CSS as { highlights?: Map<string, unknown> } | undefined)?.highlights;
@@ -117,14 +125,14 @@ export function bindFind(root: () => Element | null, doc: Document = document): 
     const css = getComputedStyle(ticks);
     ctx.fillStyle = css.getPropertyValue('--tick').trim() || 'gray';
     const w = ticks.clientWidth;
-    for (const y of tickYs) ctx.fillRect(w / 2 - 4, Math.round(y * h), 8, 2);
+    for (const y of tickYs) ctx.fillRect(w / 2 - 5, Math.round(y * h), 10, 3);
     if (current >= 0 && tickYs[current] !== undefined) {
       // The current hit: a larger mark with a ring in the page colour, readable on the filled and the empty rail.
       const y = Math.round(tickYs[current] * h);
       ctx.fillStyle = css.getPropertyValue('--tick-ring').trim() || 'white';
-      ctx.fillRect(w / 2 - 7, y - 4, 14, 9);
+      ctx.fillRect(w / 2 - 8, y - 4, 16, 10);
       ctx.fillStyle = css.getPropertyValue('--tick-current').trim() || 'black';
-      ctx.fillRect(w / 2 - 5, y - 2, 10, 5);
+      ctx.fillRect(w / 2 - 6, y - 2, 12, 6);
     }
   };
   const measureTicks = () => {

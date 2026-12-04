@@ -16,9 +16,9 @@
   --leading: 1.72;       /* generous: CJK needs room */
   --measure: 40rem;      /* reading column: 640 px of 18 px Sitka ≈ 68 characters */
   --step-1: 1.2rem;      /* type scale, ratio 1.2 */
-  --step-2: 1.44rem;
+  --step-2: 1.25rem;
   --step-3: 1.728rem;
-  --step-4: 2.25rem;
+  --step-4: 2.75rem;     /* the title commands the page */
   --small: 0.875rem;
   --radius: 6px;
   --space: 1rem;
@@ -36,6 +36,8 @@
   --mark: #fbe9a6;
   --find: rgb(250 204 21 / 0.45);
   --find-line: #d97706;
+  /* The task checkmark (a white stroke on the accent; same in both schemes). */
+  --check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-4.9' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --find-current: #f59e0b;
   --find-current-fg: #1f1d1a;
   --changed: rgb(250 204 21 / 0.36);

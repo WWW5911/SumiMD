@@ -6,7 +6,7 @@
  */
 
 import { peekable, PANEL_QUERY } from './peek';
-import { READING_LINE } from './spine';
+import { readingY } from './spine';
 
 const HEADINGS = ':scope > .md-block > :is(h1, h2, h3, h4, h5, h6)';
 const KEY = 'mdv.outline';
@@ -45,6 +45,7 @@ export function bindOutline(root: () => Element | null, doc: Document = document
     nav.hidden = !((open || peek.isOpen()) && enough);
     doc.body.classList.toggle('with-outline', open && enough); // docks only where there's room (CSS)
     doc.body.classList.toggle('outline-shown', !nav.hidden && (peek.isOpen() || !peek.narrow())); // toggle lit = on screen
+    doc.body.classList.toggle('outline-docked', !nav.hidden && !peek.narrow());
   };
 
   let stale = true; // built lazily: a closed outline costs nothing per load
@@ -104,7 +105,7 @@ export function bindOutline(root: () => Element | null, doc: Document = document
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
       // At or above the reading line (a quarter down the window): the same section the spine marks.
-      if (headings[mid].getBoundingClientRect().top <= innerHeight * READING_LINE) lo = mid + 1;
+      if (headings[mid].getBoundingClientRect().top <= readingY(doc)) lo = mid + 1;
       else hi = mid;
     }
     const i = Math.max(lo - 1, 0);
