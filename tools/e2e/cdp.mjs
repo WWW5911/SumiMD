@@ -6,7 +6,8 @@
 //   node cdp.mjs <port> ctrl-o                -> trusted Ctrl+O keystroke inside the page
 //   node cdp.mjs <port> rclick <b64 css>     -> trusted right-click (opens the native context menu)
 //   node cdp.mjs <port> key <b64 chord>     -> trusted chord, e.g. ctrl+shift+o
-//   node cdp.mjs <port> shot <b64 path>      -> viewport screenshot (PNG)
+//   node cdp.mjs <port> eval-as <b64 "WxH scheme -- js"> -> evaluate under emulated viewport/colour scheme
+//   node cdp.mjs <port> shot <b64 path[|WxH dark|light [reduce]]> -> viewport screenshot (PNG), optionally emulated
 //   node cdp.mjs <port> errors                -> reload; uncaught exceptions + console/log errors
 //
 // Arguments are base64 so callers never fight shell quoting (PowerShell 5.1 strips quotes).
@@ -87,12 +88,35 @@ if (cmd === 'eval') {
   await call('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...ev });
   await call('Input.dispatchKeyEvent', { type: 'keyUp', ...ev });
   ws.close(); out({ ok: true, value: decode(arg) });
+} else if (cmd === 'eval-as') {
+  // "WxH dark|light|-- expression": evaluate under an emulated viewport / colour scheme (same session).
+  const text = decode(arg);
+  const cut = text.indexOf('--');
+  const [size, scheme = 'none'] = text.slice(0, cut).trim().split(' ');
+  const [width, height] = size.split('x').map(Number);
+  await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  await call('Emulation.setEmulatedMedia', { features: scheme === 'none' ? [] : [{ name: 'prefers-color-scheme', value: scheme }] });
+  await new Promise((r) => setTimeout(r, 400));
+  const r = await evaluate(text.slice(cut + 2));
+  ws.close(); out(r);
 } else if (cmd === 'shot') {
-  // PNG of the viewport, written to the path given (base64 arg).
+  // PNG of the viewport → path. "path|1280x900 dark [reduce]" first emulates that viewport and
+  // prefers-color-scheme / prefers-reduced-motion (emulation lives only as long as this session).
+  const [path, spec] = decode(arg).split('|');
+  if (spec) {
+    const [size, scheme = 'none', motion = ''] = spec.trim().split(' ');
+    const [width, height] = size.split('x').map(Number);
+    await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    const features = [];
+    if (scheme !== 'none') features.push({ name: 'prefers-color-scheme', value: scheme });
+    if (motion === 'reduce') features.push({ name: 'prefers-reduced-motion', value: 'reduce' });
+    await call('Emulation.setEmulatedMedia', { features });
+    await new Promise((r) => setTimeout(r, 600)); // relayout + re-anchor
+  }
   const r = await call('Page.captureScreenshot', { format: 'png' });
   const { writeFileSync } = await import('node:fs');
-  writeFileSync(decode(arg), Buffer.from(r.result.data, 'base64'));
-  ws.close(); out({ ok: true, value: decode(arg) });
+  writeFileSync(path, Buffer.from(r.result.data, 'base64'));
+  ws.close(); out({ ok: true, value: path });
 } else if (cmd === 'errors') {
   const errors = [];
   ws.addEventListener('message', (ev) => {
