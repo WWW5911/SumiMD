@@ -1,36 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="MdViewerr.MainPage">
+             x:Class="MdViewerr.MainPage"
+             Shell.NavBarIsVisible="False">
 
-    <ContentPage.MenuBarItems>
-        <MenuBarItem x:Name="FileMenu" Text="File">
-            <MenuFlyoutItem Text="Open…" Clicked="OnOpenClicked">
-                <MenuFlyoutItem.KeyboardAccelerators>
-                    <KeyboardAccelerator Modifiers="Ctrl" Key="O" />
-                </MenuFlyoutItem.KeyboardAccelerators>
-            </MenuFlyoutItem>
-            <MenuFlyoutSubItem x:Name="RecentMenu" Text="Open Recent" />
-            <MenuFlyoutSeparator />
-            <MenuFlyoutItem Text="Print…" Clicked="OnPrintClicked">
-                <MenuFlyoutItem.KeyboardAccelerators>
-                    <KeyboardAccelerator Modifiers="Ctrl" Key="P" />
-                </MenuFlyoutItem.KeyboardAccelerators>
-            </MenuFlyoutItem>
-            <MenuFlyoutItem Text="Export PDF…" Clicked="OnExportPdfClicked">
-                <MenuFlyoutItem.KeyboardAccelerators>
-                    <KeyboardAccelerator Modifiers="Ctrl,Shift" Key="E" />
-                </MenuFlyoutItem.KeyboardAccelerators>
-            </MenuFlyoutItem>
-        </MenuBarItem>
-        <MenuBarItem Text="View">
-            <MenuFlyoutItem x:Name="StrictMathItem" Text="Strict Math (MathJax)" Clicked="OnStrictMathClicked">
-                <MenuFlyoutItem.KeyboardAccelerators>
-                    <KeyboardAccelerator Modifiers="Ctrl,Shift" Key="M" />
-                </MenuFlyoutItem.KeyboardAccelerators>
-            </MenuFlyoutItem>
-        </MenuBarItem>
-    </ContentPage.MenuBarItems>
 
     <!-- The engine (engine/ → Resources/Raw/webview) renders everything; the page is just the host. -->
     <HybridWebView x:Name="Web"

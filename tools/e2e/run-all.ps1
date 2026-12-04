@@ -520,13 +520,10 @@ Check 'math-strict-22' {
     $after = Js $app $anchor
     $b0 = $before | ConvertFrom-Json; $a0 = $after | ConvertFrom-Json
     Assert ($b0[0] -eq $a0[0] -and [math]::Abs($b0[1] - $a0[1]) -le 2) "reading position lost: $before -> $after"
-    # The View menu shows the channel.
-    $UIA = [System.Windows.Automation.AutomationElement]
-    $win = $UIA::FromHandle($app.Process.MainWindowHandle)
-    $view = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition($UIA::NameProperty, 'View')))
-    $view.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    # The title bar menu shows the channel.
     $checked = ([string][char]0x2713) + ' Strict Math (MathJax)'
-    Assert (Wait-Until { [bool]$UIA::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition($UIA::NameProperty, $checked))) } 4000) "View menu does not show strict as on"
+    $item = Open-AppMenu $app $checked
+    Assert ([bool]$item) "menu does not show strict as on"
   } finally { Stop-App $app }
   # Persisted: a restart (same profile) comes back in strict.
   $app = Start-App $Exe $Run $doc
@@ -564,6 +561,34 @@ Check 'math-modes-22' {
     } finally { Stop-App $app }
   }
   $results -join '; '
+}
+
+Check 'chrome-25' {
+  $app = Start-App $Exe $Run "$Run\picked.md"
+  $UIA = [System.Windows.Automation.AutomationElement]
+  $id = { param($n) New-Object System.Windows.Automation.PropertyCondition($UIA::AutomationIdProperty, $n) }
+  try {
+    Assert (Wait-Until { [bool](Find-InApp $app (& $id 'MenuButton')) } 10000) "title bar menu button missing"
+    $menuBtn = Find-InApp $app (& $id 'MenuButton')
+    $openBtn = Find-InApp $app (& $id 'OpenButton')
+    Assert ([bool]$openBtn) "title bar Open button missing"
+    $isMenuBar = New-Object System.Windows.Automation.PropertyCondition($UIA::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuBar)
+    Assert (-not (Find-InApp $app $isMenuBar)) "a File/View menu bar row is still there"
+    Assert ($menuBtn.Current.IsKeyboardFocusable -and $openBtn.Current.IsKeyboardFocusable) "title bar buttons not keyboard focusable"
+    Assert ((Get-Title $app) -like 'picked.md*MdViewerr') "window title does not follow the document: '$(Get-Title $app)'"
+    # The title bar's Open opens the dialog.
+    $openBtn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $dlg = Wait-Dialog $app
+    Assert ($dlg -ne [IntPtr]::Zero) "title bar Open did not show the dialog"
+    Assert (Close-Dialog $app $dlg) "dialog did not close"
+    # Caption buttons still drive the window (maximize / restore).
+    $wp = $UIA::FromHandle($app.Process.MainWindowHandle).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern)
+    $wp.SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized); Start-Sleep -Milliseconds 600
+    Assert ($wp.Current.WindowVisualState -eq 'Maximized') "window did not maximize"
+    $wp.SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Normal); Start-Sleep -Milliseconds 600
+    Assert ($wp.Current.WindowVisualState -eq 'Normal') "window did not restore"
+    "no menu row; title bar Open + menu (keyboard focusable); title follows the document; Open works; maximize/restore"
+  } finally { Stop-App $app }
 }
 
 Check 'open-dialog' {

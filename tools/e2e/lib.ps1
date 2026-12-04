@@ -131,54 +131,49 @@ function Close-Dialog($app, [IntPtr]$Dialog) {
 }
 
 # File -> Open... through UI Automation (WinUI flyouts sometimes need a second Expand).
-# File > Open Recent: expand it and return the menu item elements (names "file.md  <em dash>  folder").
-function Get-RecentMenu($app) {
+# The title bar's menu (Task 25b): open it and find items -- searching only this app's windows (main + popups);
+# a desktop-wide search is slow with other apps open and the flyout can close before it finishes.
+function Find-InApp($app, $cond, [switch]$All) {
   $UIA = [System.Windows.Automation.AutomationElement]; $Tree = [System.Windows.Automation.TreeScope]
-  $win = $UIA::FromHandle($app.Process.MainWindowHandle)
-  $byName = { param($n) New-Object System.Windows.Automation.PropertyCondition($UIA::NameProperty, $n) }
-  # Search only this app's top-level windows (main window + its menu pop-ups). A desktop-wide search is slow when
-  # other apps are open (Visual Studio menus...), and the flyout can close before it finishes.
   $mine = New-Object System.Windows.Automation.PropertyCondition($UIA::ProcessIdProperty, $app.Process.Id)
-  $inApp = { param($cond) foreach ($w in $UIA::RootElement.FindAll($Tree::Children, $mine)) { $hit = $w.FindFirst($Tree::Descendants, $cond); if ($hit) { return $hit } } }
-  $allInApp = { param($cond) foreach ($w in $UIA::RootElement.FindAll($Tree::Children, $mine)) { $w.FindAll($Tree::Descendants, $cond) } }
-  $file = $null
-  $deadline = (Get-Date).AddSeconds(6)
-  do { $file = $win.FindFirst($Tree::Descendants, (& $byName 'File')); if (-not $file) { Start-Sleep -Milliseconds 300 } } until ($file -or (Get-Date) -gt $deadline)
-  if (-not $file) { throw "File menu not found" }
-  $sub = $null
-  for ($try = 0; $try -lt 3 -and -not $sub; $try++) {   # the first Expand can land before the menu bar is ready
-    $file.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
-    $deadline = (Get-Date).AddSeconds(3)
-    do { $sub = & $inApp (& $byName 'Open Recent'); if (-not $sub) { Start-Sleep -Milliseconds 200 } } until ($sub -or (Get-Date) -gt $deadline)
+  foreach ($w in $UIA::RootElement.FindAll($Tree::Children, $mine)) {
+    if ($All) { $w.FindAll($Tree::Descendants, $cond) } else { $hit = $w.FindFirst($Tree::Descendants, $cond); if ($hit) { return $hit } }
   }
-  if (-not $sub) { throw "File > Open Recent not found" }
+}
+function ByName([string]$Name) { New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $Name) }
+
+# Open the title bar menu ("..."), then wait for item $Item; returns it (or throws).
+function Open-AppMenu($app, [string]$Item) {
+  $UIA = [System.Windows.Automation.AutomationElement]
+  $byId = New-Object System.Windows.Automation.PropertyCondition($UIA::AutomationIdProperty, 'MenuButton')
+  for ($try = 0; $try -lt 3; $try++) {   # the first click can land before the title bar is ready
+    $btn = $null
+    $deadline = (Get-Date).AddSeconds(6)
+    do { $btn = Find-InApp $app $byId; if (-not $btn) { Start-Sleep -Milliseconds 300 } } until ($btn -or (Get-Date) -gt $deadline)
+    if (-not $btn) { continue }
+    $btn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $deadline = (Get-Date).AddSeconds(3)
+    do { $hit = Find-InApp $app (ByName $Item); if ($hit) { return $hit }; Start-Sleep -Milliseconds 200 } until ((Get-Date) -gt $deadline)
+  }
+  throw "menu item '$Item' not found"
+}
+
+# Menu > Open Recent: expand it and return the menu item elements (names "file.md  <em dash>  folder").
+function Get-RecentMenu($app) {
+  $sub = Open-AppMenu $app 'Open Recent'
   $sub.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
-  $isItem = New-Object System.Windows.Automation.PropertyCondition($UIA::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuItem)
+  $isItem = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuItem)
   $deadline = (Get-Date).AddSeconds(4)
   do {   # the submenu's items show up a moment after it expands
     Start-Sleep -Milliseconds 300
-    $found = @(& $allInApp $isItem | Where-Object { $_.Current.Name -like '*.md *' -or $_.Current.Name -eq 'No recent files' })
+    $found = @(Find-InApp $app $isItem -All | Where-Object { $_.Current.Name -like '*.md *' -or $_.Current.Name -eq 'No recent files' })
   } until ($found.Count -gt 0 -or (Get-Date) -gt $deadline)
   $found
 }
 
 function Invoke-OpenMenu($app) {
-  $UIA = [System.Windows.Automation.AutomationElement]; $Tree = [System.Windows.Automation.TreeScope]
-  $win = $UIA::FromHandle($app.Process.MainWindowHandle)
-  $openName = "Open" + [char]0x2026
-  $byName = { param($n) New-Object System.Windows.Automation.PropertyCondition($UIA::NameProperty, $n) }
-  for ($try = 0; $try -lt 3; $try++) {
-    $file = $win.FindFirst($Tree::Descendants, (& $byName 'File'))
-    if (-not $file) { Start-Sleep -Milliseconds 500; continue }
-    $file.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
-    $deadline = (Get-Date).AddSeconds(4)
-    do {
-      $open = $UIA::RootElement.FindFirst($Tree::Descendants, (& $byName $openName))
-      if ($open) { $open.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); return }
-      Start-Sleep -Milliseconds 200
-    } until ((Get-Date) -gt $deadline)
-  }
-  throw "File > Open menu item not found"
+  $open = Open-AppMenu $app ("Open" + [char]0x2026)
+  $open.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
 function Find-Edge {

@@ -41,14 +41,9 @@ public partial class MainPage : ContentPage
 			format => MainThread.BeginInvokeOnMainThread(() => Web.SendRawMessage(BridgeJson.Serialize(new CopyRequest(format)))));
 #endif
 
+		BuildMenu();
 		RebuildRecentMenu();
-		if (_editor is not null) // hidden when VS Code isn't installed
-		{
-			var edit = new MenuFlyoutItem { Text = "Open in VS Code" };
-			edit.KeyboardAccelerators.Add(new KeyboardAccelerator { Modifiers = KeyboardAcceleratorModifiers.Ctrl, Key = "E" });
-			edit.Clicked += (_, _) => { if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new EditorRequest())); };
-			FileMenu.Insert(FileMenu.IndexOf(RecentMenu) + 1, edit);
-		}
+		Loaded += (_, _) => InstallTitleBar();
 
 		// "Open with…" / a file dropped on the exe arrives as the first argument.
 		var args = Environment.GetCommandLineArgs();
@@ -177,12 +172,6 @@ public partial class MainPage : ContentPage
 		UpdateTitle();
 		if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(_placeholder with { Focus = true }));
 	});
-
-	void UpdateTitle()
-	{
-		if (Window is not null)
-			Window.Title = Active is { } a ? $"{Path.GetFileName(a.Doc.Path)} — MdViewerr" : "MdViewerr";
-	}
 
 	/// <summary>Where a document's relative images resolve: its folder under its tab's mapped root, or null.</summary>
 	static string? BaseUrl(OpenDoc od)
