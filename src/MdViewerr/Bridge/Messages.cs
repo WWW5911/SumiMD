@@ -38,6 +38,12 @@ public sealed record EditorRequest
 	public string Type => "editor";
 }
 
+/// <summary>C# → JS: {"type":"math-toggle"} — switch fast (KaTeX) / strict (MathJax); the engine answers "math-mode".</summary>
+public sealed record MathToggle
+{
+	public string Type => "math-toggle";
+}
+
 /// <summary>JS → C#: {"kind":"ready"} | {"kind":"open-requested"} | {"kind":"link-clicked","data":url} | {"kind":"doc-link","data":relativeHref}</summary>
 public sealed record WebEvent(string Kind, string? Data = null);
 
@@ -52,6 +58,8 @@ public static class BridgeJson
 	public static string Serialize(RelatedMessage related) => JsonSerializer.Serialize(related, Options);
 
 	public static string Serialize(EditorRequest request) => JsonSerializer.Serialize(request, Options);
+
+	public static string Serialize(MathToggle toggle) => JsonSerializer.Serialize(toggle, Options);
 
 	/// <summary>Malformed or kind-less messages → null (the web view is a trust boundary).</summary>
 	public static WebEvent? ParseEvent(string raw)

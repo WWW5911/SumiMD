@@ -201,3 +201,8 @@ body.with-related #doc { margin-right: 280px; }
 body.with-tabs .related { top: 34px; }
 @media print { .related { display: none !important; } body.with-related #doc { margin-right: 0; } }
 body.with-related .find-bar { right: 296px; }
+
+/* Strict math channel (Task 22): MathJax SVG. */
+.mdv-math-block { text-align: center; overflow-x: auto; overflow-y: hidden; margin: 1em 0; }
+.mdv-math:not([data-done])::before { content: attr(data-tex); color: var(--muted); font-family: "Cascadia Code", Consolas, monospace; font-size: 0.85em; }
+mjx-container[display="true"] { display: block; margin: 0 !important; }

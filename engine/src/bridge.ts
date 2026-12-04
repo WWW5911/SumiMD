@@ -24,9 +24,14 @@ export interface EditorRequest {
   type: 'editor';
 }
 
-export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest;
+/** The host's View > Strict math menu item. */
+export interface MathToggle {
+  type: 'math-toggle';
+}
 
-export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor';
+export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | MathToggle;
+
+export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode';
 
 declare global {
   interface Window {
@@ -44,6 +49,7 @@ export function parseHostMessage(raw: string): HostMessage | null {
     if (m?.type === 'copy') return FORMATS.includes(m.format) ? { type: 'copy', format: m.format } : null;
     if (m?.type === 'related') return parseRelated(m);
     if (m?.type === 'editor') return { type: 'editor' };
+    if (m?.type === 'math-toggle') return { type: 'math-toggle' };
     return m?.type === 'load' && typeof m.path === 'string' && typeof m.markdown === 'string'
       ? { type: 'load', path: m.path, markdown: m.markdown, ...(typeof m.base === 'string' && m.base ? { base: m.base } : {}), ...(m.focus === true ? { focus: true } : {}) }
       : null;

@@ -28,6 +28,7 @@
     "markdown-it-mark": "^4.0.0",
     "markdown-it-sub": "^2.0.0",
     "markdown-it-sup": "^2.0.0",
+    "mathjax-full": "^3.2.2",
     "style-mod": "^4.1.5"
   },
   "overrides": {

@@ -12,6 +12,8 @@ export interface Tab extends Rendered {
   root: HTMLElement;
   /** Reading position while inactive: first visible block and its offset from the top. */
   saved?: { index: number; top: number };
+  /** Relative-image base the host sent (kept for re-renders, e.g. switching the math channel). */
+  base?: string;
 }
 
 const nameOf = (t: Tab) =>
@@ -95,6 +97,24 @@ export class Tabs {
     this.paint();
   }
 
+  /**
+   * Swap in a fresh rendering of a tab (same document), keeping the reader's place if it is in front.
+   * Returns that place, so a caller whose content still changes height (async typesetting) can restore again.
+   */
+  replaceRoot(tab: Tab, root: HTMLElement, blocks: Tab['blocks']): { index: number; top: number } | undefined {
+    let at: { index: number; top: number } | undefined;
+    if (tab === this.active) {
+      at = topOf(tab.root);
+      this.host.replaceChildren(root);
+      if (at) void restore(root, at);
+    } else if (tab.saved && !root.children[tab.saved.index]) {
+      tab.saved = undefined;
+    }
+    tab.root = root;
+    tab.blocks = blocks;
+    return at;
+  }
+
   step(dir: 1 | -1): void {
     if (this.list.length < 2 || !this.active) return;
     const i = this.list.indexOf(this.active);
@@ -143,7 +163,7 @@ export function topOf(root: HTMLElement): { index: number; top: number } | undef
 }
 
 /** Put block `index` back at `top` px. Re-anchored for a few frames: off-screen heights are estimates. */
-async function restore(root: HTMLElement, saved: { index: number; top: number }): Promise<void> {
+export async function restore(root: HTMLElement, saved: { index: number; top: number }): Promise<void> {
   const el = root.children[saved.index];
   if (!el) return;
   for (let i = 0; i < 10; i++) {

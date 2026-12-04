@@ -23,6 +23,13 @@
                 </MenuFlyoutItem.KeyboardAccelerators>
             </MenuFlyoutItem>
         </MenuBarItem>
+        <MenuBarItem Text="View">
+            <MenuFlyoutItem x:Name="StrictMathItem" Text="Strict Math (MathJax)" Clicked="OnStrictMathClicked">
+                <MenuFlyoutItem.KeyboardAccelerators>
+                    <KeyboardAccelerator Modifiers="Ctrl,Shift" Key="M" />
+                </MenuFlyoutItem.KeyboardAccelerators>
+            </MenuFlyoutItem>
+        </MenuBarItem>
     </ContentPage.MenuBarItems>
 
     <!-- The engine (engine/ → Resources/Raw/webview) renders everything; the page is just the host. -->

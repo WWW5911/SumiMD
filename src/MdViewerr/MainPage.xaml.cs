@@ -244,6 +244,11 @@ public partial class MainPage : ContentPage
 
 	void OnOpenClicked(object? sender, EventArgs e) => _ = OpenAsync();
 
+	void OnStrictMathClicked(object? sender, EventArgs e)
+	{
+		if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new MathToggle()));
+	}
+
 	void OnPrintClicked(object? sender, EventArgs e)
 	{
 #if WINDOWS
@@ -314,6 +319,10 @@ public partial class MainPage : ContentPage
 						System.Diagnostics.Debug.WriteLine($"[editor] {ex.Message}");
 					}
 				});
+				break;
+			case "math-mode": // the engine's channel (on start and after every switch): the menu shows it
+				MainThread.BeginInvokeOnMainThread(() =>
+					StrictMathItem.Text = ev.Data == "strict" ? "✓ Strict Math (MathJax)" : "Strict Math (MathJax)");
 				break;
 			case "tab-closed":
 				MainThread.BeginInvokeOnMainThread(() => { if (ev.Data is { } p) CloseTab(p); });

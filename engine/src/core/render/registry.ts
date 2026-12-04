@@ -20,7 +20,7 @@ export interface RenderContext {
 export type BlockRenderer = (block: Block, ctx: RenderContext) => Node;
 
 export const markdownHtml = (block: Block, ctx: RenderContext): string =>
-  ctx.md.renderer.render(block.tokens, ctx.md.options, { base: ctx.base });
+  ctx.md.renderer.render(block.tokens, ctx.md.options, { base: ctx.base, mathMode: ctx.mode });
 
 /** Blocks containing raw HTML: markdown-it's HTML, sanitized per block (raw <img> rebased too). */
 export const sanitizedRenderer: BlockRenderer = (block, ctx) => {

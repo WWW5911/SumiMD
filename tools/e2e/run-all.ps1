@@ -491,6 +491,51 @@ Check 'editor-21' {
   }
 }
 
+Check 'math-strict-22' {
+  # The math fixture plus filler, so the page can scroll in both channels (heights differ).
+  $doc = "$Run\math-long.md"
+  $filler = (1..60 | ForEach-Object { "Filler paragraph $_ with enough words to wrap across the reading column." }) -join "`n`n"
+  [IO.File]::WriteAllText($doc, [IO.File]::ReadAllText("$Run\math.md") + "`n`n" + $filler + "`n", (New-Object Text.UTF8Encoding $false))
+  $count = 'JSON.stringify({ katex: document.querySelectorAll("#doc .katex").length, strict: document.querySelectorAll("#doc .mdv-math").length, done: document.querySelectorAll("#doc .mdv-math[data-done]").length, errors: document.querySelectorAll("#doc mjx-merror, #doc [data-mjx-error]").length })'
+  $app = Start-App $Exe $Run $doc
+  try {
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll("#doc .katex").length') -gt 0 } 15000) "document not rendered"
+    $fast = (Js $app $count) | ConvertFrom-Json
+    Assert ($fast.katex -eq 11 -and $fast.strict -eq 0) "fast (default): $($fast | ConvertTo-Json -Compress)"
+    $null = Js $app 'window.__csp = []; document.addEventListener("securitypolicyviolation", (e) => window.__csp.push(e.violatedDirective + " " + e.blockedURI)); true'
+    $null = Js $app 'window.scrollTo(0, 400); true'; Start-Sleep -Milliseconds 300
+    $anchor = 'JSON.stringify((() => { const b = [...document.querySelectorAll("#doc .md-block")].find((x) => x.getBoundingClientRect().bottom > 0); return [b.dataset.blockId, Math.round(b.getBoundingClientRect().top)]; })())'
+    $before = Js $app $anchor
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+m'
+    Assert (Wait-Until { ((Js $app $count) | ConvertFrom-Json).done -eq 11 } 15000) "strict did not typeset: $(Js $app $count)"
+    $strict = (Js $app $count) | ConvertFrom-Json
+    Assert ($strict.katex -eq 0 -and $strict.errors -eq 0) "strict: $($strict | ConvertTo-Json -Compress)"
+    Assert ((Js $app 'window.__csp.length') -eq 0) "CSP violations in strict mode: $(Js $app 'JSON.stringify(window.__csp)')"
+    $glyphs = Js $app 'JSON.stringify((() => { const uses = [...document.querySelectorAll("#doc .mdv-math use")]; return [uses.length, uses.filter((u) => { const r = u.getAttribute("xlink:href") || u.getAttribute("href") || ""; return !r.startsWith("#") || !u.closest(".mdv-math").querySelector("[id=\"" + r.slice(1) + "\"]"); }).length]; })())'
+    $g = $glyphs | ConvertFrom-Json
+    Assert ($g[0] -gt 50 -and $g[1] -eq 0) "MathJax glyphs not drawable (uses, unresolved): $glyphs"
+    Start-Sleep -Milliseconds 600
+    $after = Js $app $anchor
+    $b0 = $before | ConvertFrom-Json; $a0 = $after | ConvertFrom-Json
+    Assert ($b0[0] -eq $a0[0] -and [math]::Abs($b0[1] - $a0[1]) -le 2) "reading position lost: $before -> $after"
+    # The View menu shows the channel.
+    $UIA = [System.Windows.Automation.AutomationElement]
+    $win = $UIA::FromHandle($app.Process.MainWindowHandle)
+    $view = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition($UIA::NameProperty, 'View')))
+    $view.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $checked = ([string][char]0x2713) + ' Strict Math (MathJax)'
+    Assert (Wait-Until { [bool]$UIA::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition($UIA::NameProperty, $checked))) } 4000) "View menu does not show strict as on"
+  } finally { Stop-App $app }
+  # Persisted: a restart (same profile) comes back in strict.
+  $app = Start-App $Exe $Run $doc
+  try {
+    Assert (Wait-Until { ((Js $app $count) | ConvertFrom-Json).done -eq 11 } 20000) "strict not remembered after restart: $(Js $app $count)"
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+m'   # back to fast for the checks after this one
+    Assert (Wait-Until { ((Js $app $count) | ConvertFrom-Json).katex -eq 11 } 8000) "could not switch back to fast"
+    "fast default (11 KaTeX); Ctrl+Shift+M -> 11 MathJax SVG, 0 errors, 0 CSP violations, position kept ($after); menu check; remembered"
+  } finally { Stop-App $app }
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {

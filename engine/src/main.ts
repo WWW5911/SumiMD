@@ -3,6 +3,7 @@ import './styles.css';
 import { connect, postEvent, type HostMessage, type LoadDocument } from './bridge';
 import { bindCopy, copyText, type CopyFormat } from './copy';
 import { renderDocument } from './core';
+import { mathMode, setMathMode, typesetStrict } from './core/render/math';
 import { matchBlock, type Rendered } from './core/anchor';
 import { patchBlocks } from './core/patch';
 import { hasLateDefinitions, PROGRESSIVE_MIN, safePrefixEnd } from './core/progressive';
@@ -12,7 +13,7 @@ import { bindLinks } from './links';
 import { bindOutline } from './outline';
 import { bindRelated } from './related';
 import { bindShortcuts } from './shortcuts';
-import { Tabs } from './tabs';
+import { restore, Tabs } from './tabs';
 
 const tabs = new Tabs(document.getElementById('doc')!, (fresh) => {
   find.refresh();
@@ -35,6 +36,9 @@ document.addEventListener('keydown', (e) => {
   if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'c') {
     e.preventDefault(); // (also keeps WebView2's DevTools "inspect" chord away)
     copyAs('markdown');
+  } else if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'm') {
+    e.preventDefault();
+    toggleMath();
   } else if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'e') {
     e.preventDefault();
     openInEditor();
@@ -63,6 +67,32 @@ function markChanged(blocks: Element[]): void {
   }
 }
 
+// Math channel (Task 22): FAST = KaTeX (default), STRICT = MathJax, loaded on first use. Remembered.
+let mode = mathMode();
+const typeset = (root: Element) => {
+  if (mode === 'strict') void typesetStrict(root).then(() => root === active()?.root && find.refresh());
+};
+
+/** Switch channels: every tab re-renders (the reader keeps their place), the host's menu follows. */
+function toggleMath(): void {
+  mode = mode === 'fast' ? 'strict' : 'fast';
+  setMathMode(mode);
+  for (const tab of tabs.list) {
+    const view = renderDocument(tab.markdown, mode, tab.base);
+    const at = tabs.replaceRoot(tab, view.root, view.blocks);
+    if (mode === 'strict') {
+      // MathJax changes formula heights after the swap: put the reader back once it's done.
+      void typesetStrict(view.root).then(() => {
+        if (at && tab === tabs.active && tab.root === view.root) void restore(view.root, at);
+        find.refresh();
+      });
+    }
+  }
+  find.refresh();
+  outline.refresh();
+  postEvent('math-mode', mode);
+}
+
 /**
  * @param quiet  the second half of a progressive first load: no change fade, measured as 'mdv:complete'.
  * @param since  when the load started (so 'mdv:complete' covers the whole load).
@@ -86,22 +116,24 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
     const cut = safePrefixEnd(doc.markdown);
     if (cut < doc.markdown.length) {
       const prefix = doc.markdown.slice(0, cut);
-      const first = renderDocument(prefix, 'fast', doc.base);
+      const first = renderDocument(prefix, mode, doc.base);
       // Definitions further down can change how prefix links/footnotes render: then keep nothing.
       const late = hasLateDefinitions(doc.markdown, cut);
       const blocks = late ? first.blocks.map((b) => ({ ...b, key: `partial:${b.key}` })) : first.blocks;
-      tabs.add({ markdown: prefix, blocks, path: doc.path, root: first.root });
+      tabs.add({ markdown: prefix, blocks, path: doc.path, root: first.root, base: doc.base });
+      typeset(first.root);
       requestAnimationFrame(() => setTimeout(() => {
         if (tabs.get(doc.path)?.markdown === prefix) show({ ...doc, focus: false }, true, start); // not superseded
       }));
       return;
     }
   }
-  const view = renderDocument(doc.markdown, 'fast', doc.base);
+  const view = renderDocument(doc.markdown, mode, doc.base);
 
   if (!tab || doc.path === '') {
     // A document not open yet (or the welcome / error page): a new tab, from the top.
-    tabs.add({ markdown: doc.markdown, blocks: view.blocks, path: doc.path, root: view.root });
+    tabs.add({ markdown: doc.markdown, blocks: view.blocks, path: doc.path, root: view.root, base: doc.base });
+    typeset(view.root);
     return;
   }
 
@@ -114,6 +146,8 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
   const next: Rendered = { markdown: doc.markdown, blocks: view.blocks };
   tab.markdown = next.markdown;
   tab.blocks = next.blocks;
+  tab.base = doc.base;
+  typeset(tab.root);
   if (!isActive && tab.saved) {
     // Block indexes moved: keep the reader on the same content (same rule as the active tab's anchor).
     const j = matchBlock(prev, tab.saved.index, next);
@@ -136,11 +170,13 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
 bindShortcuts();
 bindLinks();
 const hosted = connect((m: HostMessage) => {
+  if (m.type === 'math-toggle') return toggleMath();
   if (m.type === 'load') show(m);
   else if (m.type === 'copy') copyAs(m.format);
   else if (m.type === 'editor') openInEditor();
   else related.show(m);
 });
+if (hosted) postEvent('math-mode', mode); // the host's View menu shows the current channel
 if (!hosted) {
   // Plain-browser dev loop (`npm run dev`): no MAUI host, so render a sample.
   show({

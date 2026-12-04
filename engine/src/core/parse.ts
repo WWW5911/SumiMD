@@ -65,6 +65,28 @@ const katexOptions = {
   maxSize: 50,         // cap user-specified sizes (em), e.g. \rule{1e6em}{1em}
 } as const;
 
+/**
+ * Strict channel (Task 22): with env.mathMode === 'strict', math tokens render as placeholders carrying
+ * the TeX; core/render/math.ts typesets them with MathJax (lazily loaded). The fast channel is untouched.
+ */
+function strictPlaceholders(md: Parser): void {
+  const esc = md.utils.escapeHtml;
+  const rules = md.renderer.rules;
+  const wrap = (name: string, display: boolean) => {
+    const fast = rules[name]!;
+    rules[name] = (tokens, idx, options, env, self) => {
+      if (env?.mathMode !== 'strict') return fast(tokens, idx, options, env, self);
+      let tex = tokens[idx].content;
+      if (!display && tex.length > 2 && tex.startsWith('`') && tex.endsWith('`')) tex = tex.slice(1, -1); // as the KaTeX plugin
+      if (display) tex = tex.trim();
+      const span = `<span class="mdv-math"${display ? ' data-display=""' : ''} data-tex="${esc(tex)}"></span>`;
+      return display ? `<p class="mdv-math-block">${span}</p>\n` : span;
+    };
+  };
+  wrap('math_inline', false);
+  for (const name of ['math_block', 'math_inline_block', 'math_inline_bare_block']) wrap(name, true);
+}
+
 // CommonMark + GFM: the 'default' preset adds tables and strikethrough on top of CommonMark.
 // html: GFM allows raw HTML; blocks containing it are sanitized (core/sanitize.ts).
 // linkify: GFM autolinks (bare URLs).
@@ -81,5 +103,6 @@ export function createParser(): Parser {
     .use(esm(subModule))       // H~2~O
     .use(esm(supModule))       // x^2^
     .use(esm(emojiFull), { shortcuts: {} }) // :smile: — no ":)" -> emoji surprises in technical text
-    .use(katexPlugin, katexOptions);
+    .use(katexPlugin, katexOptions)
+    .use(strictPlaceholders);
 }

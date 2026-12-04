@@ -19,16 +19,24 @@ export interface Doc {
   root: HTMLElement;
 }
 
-const FORMULA = '.katex-display, .katex';
+const FORMULA = '.katex-display, .katex, .mdv-math'; // .mdv-math: the strict (MathJax) channel
 
 /** The formula element (display wrapper if any) containing `n`, or null. */
 const formulaOf = (n: Node | null): Element | null => {
   const el = n instanceof Element ? n : n?.parentElement;
+  const strict = el?.closest('.mdv-math');
+  if (strict) return strict;
   const k = el?.closest('.katex');
   return k ? (k.parentElement?.closest('.katex-display') ?? k) : null;
 };
 
+const isDisplay = (f: Element) => f.classList.contains('katex-display') || f.hasAttribute('data-display');
+
 export function texOf(formula: Element): string | null {
+  if (formula.classList.contains('mdv-math')) {
+    const t = formula.getAttribute('data-tex');
+    return t == null ? null : isDisplay(formula) ? `$$\n${t.trim()}\n$$` : `$${t}$`;
+  }
   const tex = formula.querySelector('annotation[encoding="application/x-tex"]')?.textContent;
   if (tex == null) return null;
   return formula.classList.contains('katex-display') ? `$$\n${tex.trim()}\n$$` : `$${tex}$`;
@@ -65,7 +73,7 @@ export function htmlOf(range: Range): string {
   box.append(wholeFormulas(range).cloneContents());
   for (const f of box.querySelectorAll(FORMULA)) {
     if (!box.contains(f)) continue; // inner .katex of an already replaced display
-    const math = f.querySelector('math');
+    const math = f.querySelector('math') ?? f.querySelector('svg'); // KaTeX's MathML, or MathJax's SVG
     if (math) f.replaceWith(math);
   }
   for (const w of box.querySelectorAll('[data-block-id]')) w.replaceWith(...w.childNodes);
@@ -80,7 +88,7 @@ export function plainOf(range: Range): string {
   for (const f of box.querySelectorAll(FORMULA)) {
     if (!box.contains(f)) continue;
     const tex = texOf(f);
-    if (tex != null) f.replaceWith(f.classList.contains('katex-display') ? `\n${tex}\n` : tex);
+    if (tex != null) f.replaceWith(isDisplay(f) ? `\n${tex}\n` : tex);
   }
   document.body.append(box);
   const text = box.innerText || box.textContent || '';
