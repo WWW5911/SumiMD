@@ -294,21 +294,38 @@ public partial class MainPage : ContentPage
 #endif
 	}
 
-	void OnExportPdfClicked(object? sender, EventArgs e) => _ = ExportPdfAsync();
+	void OnExportPdfClicked(object? sender, EventArgs e) => ShowExportDialog();
 
-	async Task ExportPdfAsync()
+	// Export ▸ PDF (Task 30a): the engine shows the settings dialog; its answer ('export-pdf') comes back here.
+	readonly string _exportFile = PdfSettings.DefaultFile();
+	TaskCompletionSource<bool>? _exportReady; // true = the page printed dark
+
+	void ShowExportDialog()
+	{
+		if (!_engineReady || Active is null || _picking) return;
+		Web.SendRawMessage(BridgeJson.Serialize(new ExportDialog("pdf", PdfSettings.Load(_exportFile))));
+	}
+
+	async Task ExportPdfAsync(string? settingsJson)
 	{
 #if WINDOWS
-		if (_picking) return; // menu accelerator and the web view's shortcut can both fire
+		if (_picking || Active is not { } doc) return; // one export at a time
 		_picking = true;
 		try
 		{
+			var settings = PdfSettings.Parse(settingsJson); // from the page: validated
+			settings.Save(_exportFile);
 			var hwnd = WinRT.Interop.WindowNative.GetWindowHandle((Microsoft.UI.Xaml.Window)Window!.Handler!.PlatformView!);
-			var name = Active is { } a ? Path.ChangeExtension(Path.GetFileName(a.Doc.Path), ".pdf") : "document.pdf";
+			var name = Path.ChangeExtension(Path.GetFileName(doc.Doc.Path), ".pdf");
 			var path = await Platforms.Windows.NativeFilePicker.SaveFileAsync(hwnd, "Export PDF", "PDF", ".pdf", name);
 			if (path is null) return;
-			if (!await Platforms.Windows.WebViewGuard.ExportPdfAsync(path))
-				await DisplayAlertAsync("Export PDF", $"Couldn't write {path}.", "OK");
+			_exportReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+			Web.SendRawMessage(BridgeJson.Serialize(new ExportPrepare(settings.Toc, settings.Theme)));
+			await Task.WhenAny(_exportReady.Task, Task.Delay(10_000));
+			var dark = _exportReady.Task.IsCompletedSuccessfully && _exportReady.Task.Result;
+			var ok = await Platforms.Windows.WebViewGuard.ExportPdfAsync(path, settings, dark);
+			Web.SendRawMessage(BridgeJson.Serialize(new ExportDone()));
+			if (!ok) await DisplayAlertAsync("Export PDF", $"Couldn't write {path}.", "OK");
 		}
 		finally
 		{
@@ -392,8 +409,14 @@ public partial class MainPage : ContentPage
 				if (!string.IsNullOrEmpty(ev.Data))
 					MainThread.BeginInvokeOnMainThread(() => _ = Clipboard.Default.SetTextAsync(ev.Data));
 				break;
-			case "export-pdf-requested": // Ctrl+Shift+E, same reason
-				MainThread.BeginInvokeOnMainThread(() => _ = ExportPdfAsync());
+			case "export-pdf-requested": // Ctrl+Shift+E, same reason: show the settings dialog
+				MainThread.BeginInvokeOnMainThread(ShowExportDialog);
+				break;
+			case "export-pdf": // the dialog's Export: settings JSON (validated by PdfSettings.Parse)
+				MainThread.BeginInvokeOnMainThread(() => _ = ExportPdfAsync(ev.Data));
+				break;
+			case "export-ready": // the page is prepared (TOC, title, theme)
+				_exportReady?.TrySetResult(ev.Data == "dark");
 				break;
 		}
 	}

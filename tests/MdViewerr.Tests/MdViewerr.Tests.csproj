@@ -29,6 +29,7 @@
     <Compile Include="..\..\src\MdViewerr\Services\EditorLauncher.cs" Link="Services\EditorLauncher.cs" />
     <Compile Include="..\..\src\MdViewerr\Services\PathGuard.cs" Link="Services\PathGuard.cs" />
     <Compile Include="..\..\src\MdViewerr\Services\TrustedFolders.cs" Link="Services\TrustedFolders.cs" />
+    <Compile Include="..\..\src\MdViewerr\Services\PdfSettings.cs" Link="Services\PdfSettings.cs" />
   </ItemGroup>
 
 </Project>

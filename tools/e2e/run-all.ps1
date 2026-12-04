@@ -195,9 +195,16 @@ Check 'outline-15' {
   } finally { Stop-App $app }
 }
 
-function Export-Pdf($app, [string]$Pdf, [int]$TimeoutSec = 60) {
+# Export > PDF (Task 30a): Ctrl+Shift+E -> the engine's settings dialog (optionally changed: field name -> value),
+# Export -> the Save dialog -> the PDF, read back by pdf-inspect.mjs.
+function Export-Pdf($app, [string]$Pdf, [int]$TimeoutSec = 60, [hashtable]$Settings = @{}) {
   Assert (Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000) "document not rendered"
   $null = Invoke-Cdp $app 'key' 'ctrl+shift+e'
+  Assert (Wait-Until { Js $app '!!document.querySelector("dialog.export[open]")' } 5000) "Ctrl+Shift+E did not show the export dialog"
+  $set = ($Settings.GetEnumerator() | ForEach-Object { "set('$($_.Key)', $(ConvertTo-Json $_.Value -Compress));" }) -join ' '
+  $null = Js $app ("(() => { const f = document.querySelector('dialog.export form'); const set = (n, v) => { const e = f.elements.namedItem(n); " +
+    "if (e instanceof RadioNodeList) { for (const r of e) r.checked = r.value === v; } else if (e.type === 'checkbox') e.checked = v; else e.value = v; }; " +
+    "$set f.dispatchEvent(new Event('change')); f.querySelector('button.primary').click(); return true; })()")
   $dlg = Wait-Dialog $app
   Assert ($dlg -ne [IntPtr]::Zero) "Ctrl+Shift+E did not show the Save dialog"
   Assert ([MdvWin]::TypeAndOpen($dlg, $Pdf)) "could not type into the Save dialog"
@@ -237,6 +244,48 @@ Check 'pdf-16' {
     Assert ($b.pages -gt 300) "1 MB doc exported only $($b.pages) pages"
     "$small; 1 MB -> $($b.pages) pages, $([math]::Round($b.bytes / 1MB, 1)) MB in $([math]::Round($sw.Elapsed.TotalSeconds)) s"
   } finally { Stop-App $app }
+}
+
+Check 'pdf-30a' {
+  # Task 30a: the settings dialog drives Page.printToPDF -- paper box per size, bookmarks from the headings, TOC links,
+  # light print while the app is dark (and dark when asked), settings remembered.
+  $doc = "$Run\export30a.md"
+  $md = "# Export settings`n`nIntro paragraph.`n`n## First part`n`nText.`n`n### Detail`n`nMore text.`n`n## Second part`n`nThe end.`n"
+  [IO.File]::WriteAllText($doc, $md, (New-Object Text.UTF8Encoding $false))
+  Remove-Item "$Run\data\export.json" -ErrorAction SilentlyContinue
+  $dark = { param($r) @($r.colorList | Where-Object { [math]::Abs($_[0] - 0.078) -lt 0.01 -and [math]::Abs($_[1] - 0.082) -lt 0.01 -and [math]::Abs($_[2] - 0.090) -lt 0.01 }).Count -gt 0 }
+  $near = { param($box, $w, $h) $box -and [math]::Abs($box[0] - $w) -lt 2 -and [math]::Abs($box[1] - $h) -lt 2 }
+  $env:MDV_COLOR_SCHEME = 'dark'   # the app is dark; Start-App clears it after the launch
+  $app = Start-App $Exe $Run $doc
+  try {
+    Assert (Wait-Until { Js $app 'matchMedia("(prefers-color-scheme: dark)").matches' } 10000) "test app is not dark (MDV_COLOR_SCHEME)"
+    $a = Export-Pdf $app "$Run\p-a4.pdf"
+    Assert (& $near $a.mediaBox 595.3 841.9) "A4 page box: $($a.mediaBox -join ' x ')"
+    Assert ($a.outlines -ge 3 -or $a.outlines -eq -1) "no PDF bookmarks (outline): $($a.outlines)"
+    Assert (-not (& $dark $a)) "default theme printed dark while the app is dark"
+    $out = "A4 $($a.mediaBox -join 'x') pt, $($a.outlines) bookmarks, light"
+
+    $l = Export-Pdf $app "$Run\p-legal.pdf" 60 @{ paper = 'Legal'; toc = $true; header = $true; theme = 'follow'; margins = 'custom'; customMm = '20' }
+    Assert (& $near $l.mediaBox 612 1008) "Legal page box: $($l.mediaBox -join ' x ')"
+    Assert ($l.links -ge 4) "TOC links missing: $($l.links) link annotations"
+    Assert (& $dark $l) "'Current theme' did not print dark"
+    Assert ($l.pages -ge 2) "TOC should take its own page: $($l.pages) page(s)"
+    $out += "; Legal + TOC ($($l.links) links, $($l.pages) pages), dark"
+
+    $t = Export-Pdf $app "$Run\p-letter.pdf" 60 @{ paper = 'Letter'; margins = 'none'; toc = $false; theme = 'light'; header = $false; footer = $false }
+    Assert (& $near $t.mediaBox 612 792) "Letter page box: $($t.mediaBox -join ' x ')"
+    $b = Export-Pdf $app "$Run\p-b5.pdf" 60 @{ paper = 'B5'; margins = 'narrow' }
+    Assert (& $near $b.mediaBox 498.9 708.7) "B5 page box: $($b.mediaBox -join ' x ')"
+    $out += "; Letter, B5 boxes"
+
+    # Remembered: the next dialog opens on the last choices (and Cancel exports nothing).
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+e'
+    Assert (Wait-Until { Js $app '!!document.querySelector("dialog.export[open]")' } 5000) "dialog did not reopen"
+    $f = Js $app '(() => { const f = document.querySelector("dialog.export form"); const v = (n) => f.elements.namedItem(n).value; const s = JSON.stringify({ paper: v("paper"), margins: v("margins"), footer: f.elements.namedItem("footer").checked }); f.querySelector("button[value=cancel]").click(); return s; })()' | ConvertFrom-Json
+    Assert ($f.paper -eq 'B5' -and $f.margins -eq 'narrow' -and -not $f.footer) "settings not remembered: $($f | ConvertTo-Json -Compress)"
+    Assert ((Get-Content "$Run\data\export.json" -Raw) -match '"paper":"B5"') "export.json: $(Get-Content "$Run\data\export.json" -Raw)"
+    "$out; remembered"
+  } finally { Stop-App $app; Remove-Item Env:MDV_COLOR_SCHEME -ErrorAction SilentlyContinue }
 }
 
 Check 'copy-17' {
@@ -721,11 +770,14 @@ Check 'motion-28' {
     # The motion must not cost frames: the same scroll + toggles with animations, then without (reduced
     # motion, same session). Absolute fps on 1 MB depends on the machine (measured 25-57 fps under load, a
     # steady 60 on small documents) and is reported, not gated.
-    # Motion, reduced, motion again: the better motion run, so one noisy run (machine load) can't decide it.
+    # Motion, reduced, motion, reduced: the better run of each, so one noisy run (machine load) can't decide it
+    # either way (it did, both ways, when only one side got two tries).
     $m = (Js $app $frames) | ConvertFrom-Json
     $r = (Invoke-Cdp $app 'eval-as' "1280x900 light reduce -- $frames") | ConvertFrom-Json
     $m2 = (Js $app $frames) | ConvertFrom-Json
+    $r2 = (Invoke-Cdp $app 'eval-as' "1280x900 light reduce -- $frames") | ConvertFrom-Json
     if ($m2.fps -gt $m.fps) { $m = $m2 }
+    if ($r2.fps -gt $r.fps) { $r = $r2 }
     Assert ($m.fps -ge [math]::Floor(0.85 * $r.fps)) "animations cost frames: $($m.fps) fps with motion vs $($r.fps) without"
     Assert ((Js $app $anims) -eq 'anims:1') "document enter animation missing"
     $reduced = Invoke-Cdp $app 'eval-as' "1280x900 light reduce -- $anims"

@@ -2,6 +2,7 @@
 // C# → JS: {"type":"load","path":...,"markdown":...} | {"type":"copy","format":"markdown"|"html"|"tex"}
 // JS → C#: {"kind":"ready"} | {"kind":"open-requested"} | {"kind":"link-clicked","data":url} | {"kind":"doc-link","data":relativeHref}
 
+import { parseExportMessage, type ExportMessage } from './exporter';
 import { parseImageMessage, type ImageBlocked, type ImageRetry } from './images';
 import { parseRelated, type RelatedMessage } from './related';
 import { parseDrag, parseScreen, type DragMessage, type ScreenMessage } from './screens';
@@ -31,9 +32,9 @@ export interface MathToggle {
   type: 'math-toggle';
 }
 
-export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | MathToggle | ScreenMessage | DragMessage | ImageBlocked | ImageRetry;
+export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | MathToggle | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage;
 
-export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust';
+export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready';
 
 declare global {
   interface Window {
@@ -55,6 +56,7 @@ export function parseHostMessage(raw: string): HostMessage | null {
     if (m?.type === 'screen') return parseScreen(m);
     if (m?.type === 'drag') return parseDrag(m);
     if (m?.type === 'image-blocked' || m?.type === 'image-retry') return parseImageMessage(m);
+    if (typeof m?.type === 'string' && m.type.startsWith('export-')) return parseExportMessage(m);
     return m?.type === 'load' && typeof m.path === 'string' && typeof m.markdown === 'string'
       ? { type: 'load', path: m.path, markdown: m.markdown, ...(typeof m.base === 'string' && m.base ? { base: m.base } : {}), ...(m.focus === true ? { focus: true } : {}) }
       : null;

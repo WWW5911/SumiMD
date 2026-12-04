@@ -80,7 +80,7 @@ function Start-App([string]$Exe, [string]$RunDir, [string]$File) {
     if ($File) { $p = Start-Process $Exe -ArgumentList "`"$File`"" -PassThru }
     else { $p = Start-Process $Exe -PassThru }
   } finally {
-    Remove-Item Env:WEBVIEW2_USER_DATA_FOLDER, Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, Env:MDV_DATA_DIR, Env:MDV_EDITOR -ErrorAction SilentlyContinue
+    Remove-Item Env:WEBVIEW2_USER_DATA_FOLDER, Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, Env:MDV_DATA_DIR, Env:MDV_EDITOR, Env:MDV_COLOR_SCHEME -ErrorAction SilentlyContinue
   }
   $deadline = (Get-Date).AddSeconds(30)
   do { Start-Sleep -Milliseconds 200; $p.Refresh() } until ($p.MainWindowHandle -ne 0 -or $p.HasExited -or (Get-Date) -gt $deadline)

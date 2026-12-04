@@ -1,4 +1,4 @@
-using MdViewerr.Services;
+﻿using MdViewerr.Services;
 using Microsoft.Web.WebView2.Core;
 using global::Windows.ApplicationModel.DataTransfer;
 
@@ -151,16 +151,41 @@ static class WebViewGuard
 	public static void Print() => _core?.ShowPrintUI(CoreWebView2PrintDialogKind.Browser);
 
 	/// <summary>
-	/// The rendered document as a PDF: what you see (math, highlighting, images), backgrounds on,
-	/// no browser header/footer. The print stylesheet (engine styles.css) drops the UI chrome.
+	/// The rendered document as a PDF (Task 30a), via DevTools <c>Page.printToPDF</c> — WebView2's PrintToPdfAsync can't
+	/// make bookmarks: paper and margins from <paramref name="s"/>, header / footer templates (Chromium fills title,
+	/// page, total, date), the heading tree as PDF bookmarks, tagged, backgrounds on. The print stylesheet drops the
+	/// UI chrome and keeps code / tables / math / images whole.
 	/// </summary>
-	public static async Task<bool> ExportPdfAsync(string path)
+	public static async Task<bool> ExportPdfAsync(string path, PdfSettings s, bool dark = false)
 	{
 		if (_core is null) return false;
-		var settings = _core.Environment.CreatePrintSettings();
-		settings.ShouldPrintBackgrounds = true;
-		settings.ShouldPrintHeaderAndFooter = false;
-		return await _core.PrintToPdfAsync(path, settings);
+		const double In = 25.4;
+		var (w, h) = PdfSettings.Papers[s.Paper];
+		var (top, bottom, side) = s.MarginsMm;
+		var args = new Dictionary<string, object>
+		{
+			["paperWidth"] = w / In, ["paperHeight"] = h / In,
+			["marginTop"] = top / In, ["marginBottom"] = bottom / In, ["marginLeft"] = side / In, ["marginRight"] = side / In,
+			["printBackground"] = true,
+			["displayHeaderFooter"] = s.Header || s.Footer,
+			["headerTemplate"] = s.Header ? s.Template(s.HeaderText, dark) : "<span></span>",
+			["footerTemplate"] = s.Footer ? s.Template(s.FooterText, dark) : "<span></span>",
+			["generateTaggedPDF"] = true, // bookmarks need it (measured); also makes the PDF accessible. ~3x the bytes at 1 MB
+			["generateDocumentOutline"] = true,
+			["preferCSSPageSize"] = false,
+		};
+		try
+		{
+			var result = await _core.CallDevToolsProtocolMethodAsync("Page.printToPDF", System.Text.Json.JsonSerializer.Serialize(args));
+			var data = System.Text.Json.JsonDocument.Parse(result).RootElement.GetProperty("data").GetString();
+			await File.WriteAllBytesAsync(path, Convert.FromBase64String(data!));
+			return true;
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or System.Text.Json.JsonException or FormatException)
+		{
+			System.Diagnostics.Debug.WriteLine($"[pdf] {ex.Message}");
+			return false;
+		}
 	}
 
 	static Action<string>? _copyAs;
@@ -185,6 +210,10 @@ static class WebViewGuard
 	static void Hook(CoreWebView2 core)
 	{
 		_core = core;
+		// Tests only: a dark (or light) app without touching the user's Windows theme. Same role as MDV_DATA_DIR.
+		if (Environment.GetEnvironmentVariable("MDV_COLOR_SCHEME") is "dark" or "light")
+			_ = core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia",
+				"{\"features\":[{\"name\":\"prefers-color-scheme\",\"value\":\"" + Environment.GetEnvironmentVariable("MDV_COLOR_SCHEME") + "\"}]}");
 		core.ContextMenuRequested += (sender, e) => AddCopyItems(sender, e);
 		core.AddWebResourceRequestedFilter("https://mdv-*.example/*", CoreWebView2WebResourceContext.Image);
 		core.WebResourceRequested += (sender, e) => ServeRootImage(sender, e);

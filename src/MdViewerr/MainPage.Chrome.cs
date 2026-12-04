@@ -36,7 +36,9 @@ public partial class MainPage
 			_menu.Add(Command("Open in VS Code", (_, _) => { if (_engineReady) Web.SendRawMessage(Bridge.BridgeJson.Serialize(new Bridge.EditorRequest())); }, ctrl, "E"));
 		_menu.Add(new MenuFlyoutSeparator());
 		_menu.Add(Command("Print…", OnPrintClicked, ctrl, "P"));
-		_menu.Add(Command("Export PDF…", OnExportPdfClicked, ctrlShift, "E"));
+		var export = new MenuFlyoutSubItem { Text = "Export" }; // HTML / PNG / Word join it (Tasks 30b–30d)
+		export.Add(Command("PDF…", OnExportPdfClicked, ctrlShift, "E"));
+		_menu.Add(export);
 		_menu.Add(new MenuFlyoutSeparator());
 		StrictMathItem.Clicked += OnStrictMathClicked;
 		StrictMathItem.KeyboardAccelerators.Add(new KeyboardAccelerator { Modifiers = ctrlShift, Key = "M" });

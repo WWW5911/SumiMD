@@ -75,6 +75,24 @@ public sealed record ImageBlocked(string Src, string Path, bool CanAllow)
 	public string Type => "image-blocked";
 }
 
+/// <summary>C# → JS: open the export dialog with the remembered settings (Task 30a).</summary>
+public sealed record ExportDialog(string Format, MdViewerr.Services.PdfSettings Settings)
+{
+	public string Type => "export-dialog";
+}
+
+/// <summary>C# → JS: get the page ready for Page.printToPDF (TOC, title, theme); the engine answers 'export-ready'.</summary>
+public sealed record ExportPrepare(bool Toc, string Theme)
+{
+	public string Type => "export-prepare";
+}
+
+/// <summary>C# → JS: the PDF is written (or failed): undo the preparation.</summary>
+public sealed record ExportDone
+{
+	public string Type => "export-done";
+}
+
 /// <summary>C# → JS: trust changed (a folder trusted, an image allowed): reload the blocked images.</summary>
 public sealed record ImageRetry
 {
@@ -105,6 +123,12 @@ public static class BridgeJson
 	public static string Serialize(ImageBlocked blocked) => JsonSerializer.Serialize(blocked, Options);
 
 	public static string Serialize(ImageRetry retry) => JsonSerializer.Serialize(retry, Options);
+
+	public static string Serialize(ExportDialog dialog) => JsonSerializer.Serialize(dialog, Options);
+
+	public static string Serialize(ExportPrepare prepare) => JsonSerializer.Serialize(prepare, Options);
+
+	public static string Serialize(ExportDone done) => JsonSerializer.Serialize(done, Options);
 
 	/// <summary>Malformed or kind-less messages → null (the web view is a trust boundary).</summary>
 	public static WebEvent? ParseEvent(string raw)

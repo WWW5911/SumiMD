@@ -14,6 +14,7 @@ import { bindLinks } from './links';
 import { bindOutline } from './outline';
 import { bindRelated } from './related';
 import { bindDropOverlay, errorScreen, welcomeScreen, type ScreenMessage } from './screens';
+import { finishExport, prepareExport, showExportDialog } from './exporter';
 import { retryBlocked, showBlocked } from './images';
 import { bindShortcuts } from './shortcuts';
 import { bindSpine } from './spine';
@@ -193,6 +194,9 @@ const hosted = connect((m: HostMessage) => {
   if (m.type === 'drag') return drop.drag(m);
   if (m.type === 'image-blocked') return showBlocked(m);
   if (m.type === 'image-retry') return retryBlocked();
+  if (m.type === 'export-dialog') return void showExportDialog(m.settings);
+  if (m.type === 'export-prepare') return prepareExport(m, active()?.root ?? null, active()?.path ?? '');
+  if (m.type === 'export-done') return finishExport();
   if (m.type === 'load') show(m);
   else if (m.type === 'copy') copyAs(m.format);
   else if (m.type === 'editor') openInEditor();
