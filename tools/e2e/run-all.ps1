@@ -536,6 +536,34 @@ Check 'math-strict-22' {
   } finally { Stop-App $app }
 }
 
+Check 'math-modes-22' {
+  # The user's mode-discrimination documents (fixtures/math-modes). Strict must render everything except
+  # the four constructs MathJax 3 does not implement (\intertext \csname \numberwithin \char).
+  $bad = '(() => { const f = [...document.querySelectorAll("#doc .mdv-math")]; return JSON.stringify({ n: f.length, done: f.filter((e) => e.dataset.done).length, bad: f.filter((e) => e.querySelector("[data-mjx-error], [data-mml-node=\"mtext\"][fill=\"red\"]")).length, katexErr: document.querySelectorAll("#doc .katex-error").length }); })()'
+  $results = @()
+  foreach ($case in @(@('mathjax-vs-katex.md', 0), @('math-renderer-test.md', 4))) {
+    $app = Start-App $Exe $Run "$Run\math-modes\$($case[0])"
+    try {
+      Assert (Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000) "$($case[0]) not rendered"
+      $fast = (Js $app $bad) | ConvertFrom-Json
+      $null = Invoke-Cdp $app 'key' 'ctrl+shift+m'
+      Assert (Wait-Until { $r = (Js $app $bad) | ConvertFrom-Json; $r.n -gt 0 -and $r.done -eq $r.n } 20000) "$($case[0]): strict did not finish: $(Js $app $bad)"
+      $s = (Js $app $bad) | ConvertFrom-Json
+      Assert ($s.bad -eq $case[1]) "$($case[0]): $($s.bad) failing formulas in strict (expected $($case[1])): $(Js $app $bad)"
+      if ($case[0] -eq 'math-renderer-test.md') {
+        # \href inside a formula: a click goes to the host like any link (never navigates the web view).
+        $null = Js $app 'window.__sent = []; const o = window.HybridWebView.SendRawMessage.bind(window.HybridWebView); window.HybridWebView.SendRawMessage = (m) => { window.__sent.push(m); }; true'
+        $null = Js $app 'document.querySelector("#doc .mdv-math a[href]").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); true'
+        Assert ((Js $app 'JSON.stringify(window.__sent)') -like '*link-clicked*https://example.com*') "formula link not handed to the host: $(Js $app 'JSON.stringify(window.__sent)')"
+        Assert ((Js $app 'location.href') -like 'https://0.0.0.1/*') "formula link navigated the web view"
+      }
+      $null = Invoke-Cdp $app 'key' 'ctrl+shift+m'   # back to fast for the checks after this one
+      $results += "$($case[0]): $($s.n) formulas, strict $($s.bad) failing, fast $($fast.katexErr) KaTeX errors"
+    } finally { Stop-App $app }
+  }
+  $results -join '; '
+}
+
 Check 'open-dialog' {
   $app = Start-App $Exe $Run
   try {

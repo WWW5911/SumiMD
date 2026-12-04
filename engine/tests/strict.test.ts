@@ -73,3 +73,43 @@ describe('copy in strict mode', () => {
     expect([texOf(inline), texOf(display)]).toEqual(['$a+b$', '$$\nc\n$$']);
   });
 });
+
+describe('strict channel coverage (all bundled extensions, html under Safe)', () => {
+  const red = (el: Element) => el.querySelectorAll('[data-mjx-error], [data-mml-node="mtext"][fill="red"]').length;
+
+  it('\\href to http(s) stays a link (handled by links.ts like any other); other schemes do not', () => {
+    const ok = texToElement(String.raw`\href{https://example.com}{x}`, false);
+    expect([...ok.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['https://example.com']);
+    for (const bad of ['javascript:alert(1)', 'file:///C:/x', 'data:text/html,x', 'mailto:a@b.c']) {
+      expect(texToElement(String.raw`\href{` + bad + '}{x}', false).querySelector('a')).toBeNull();
+    }
+  });
+
+  it('extensions the combined build would autoload are simply there; \\require is a harmless no-op', () => {
+    const cases = [String.raw`\bbox[5px]{x}`, String.raw`\enclose{circle}{x}`, String.raw`\unicode{x263A}`,
+      String.raw`\require{cancel}\cancel{x}`, String.raw`\mmlToken{mi}{x}`, String.raw`\style{color:red}{x}`];
+    for (const t of cases) expect(red(texToElement(t, true)), t).toBe(0);
+  });
+
+  it('\\style keeps safe properties only', () => {
+    const html = texToElement(String.raw`\style{color: red; background-image: url(https://evil.test/x.png); position: fixed}{x}`, false).outerHTML;
+    expect(html).not.toMatch(/url\(|position:\s*fixed/);
+  });
+
+  it('equations are numbered per document and \\eqref resolves', async () => {
+    const md = '$$\n' + String.raw`\begin{equation}\label{e1}E=mc^2\end{equation}` + '\n$$\n\nSee $' + String.raw`\eqref{e1}` + '$.';
+    for (let run = 0; run < 2; run++) { // a second document starts again at (1), no "multiply defined"
+      const root = renderDocument(md, 'strict').root;
+      await typesetStrict(root);
+      expect(red(root)).toBe(0);
+      expect(root.querySelectorAll('[data-mml-node="mlabeledtr"]')).toHaveLength(1);
+    }
+  });
+
+  it('known MathJax 3 gaps (not a configuration problem): \\intertext \\csname \\numberwithin \\char', () => {
+    const gaps = [String.raw`\begin{align} a &= b \\ \intertext{x} c &= d \end{align}`, String.raw`\csname alpha\endcsname`,
+      String.raw`\numberwithin{equation}{section}`, String.raw`\char"41`];
+    for (const t of gaps) expect(red(texToElement(t, true)), t).toBeGreaterThan(0);
+  });
+});
+
