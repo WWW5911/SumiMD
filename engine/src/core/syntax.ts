@@ -125,11 +125,12 @@ export function headingIds(md: Parser): void {
   });
 }
 
-const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:|^\/\//i;
-
 /**
- * Relative image src → the document's folder (the host maps it to a read-only virtual origin
- * and passes its URL as env.base). Without a base, relative images stay as written.
+ * Image src → the host's image server (Task 30). Web images (http/https/data) and fragments stay as written; every
+ * file reference — relative, root-relative, `C:\…`, `file:///…`, `\\host…`, `//host…` — goes to one URL carrying
+ * the document's base (env.base: its folder under the root's host) and the href exactly as written. The host decides:
+ * inside the root / trusted → served; outside → placeholder with Load / Trust; network → never.
+ * Without a base (no host: tests, welcome page), images stay as written.
  */
 export function relativeImages(md: Parser): void {
   const image = md.renderer.rules.image!;
@@ -141,15 +142,9 @@ export function relativeImages(md: Parser): void {
   };
 }
 
-/**
- * A relative URL against the document's base; absolute ones (any scheme, "//", "#") unchanged.
- * URL resolution can't climb above the origin ("../" clamps at "/"), and "/" is the mapped root.
- */
-export const rebase = (src: string, base: string): string => {
-  if (HAS_SCHEME.test(src) || src.startsWith('#')) return src;
-  try {
-    return new URL(src, base).href;
-  } catch {
-    return src;
-  }
-};
+const WEB = /^(?:https?:|data:|#)/i;
+/** The host's image server (Platforms/Windows/WebViewGuard.ServeLocalImage). */
+export const LOCAL_IMAGES = 'https://mdv-local.example/i';
+
+export const rebase = (src: string, base: string): string =>
+  WEB.test(src) ? src : `${LOCAL_IMAGES}?b=${encodeURIComponent(base)}&h=${encodeURIComponent(src)}`;

@@ -14,6 +14,7 @@ import { bindLinks } from './links';
 import { bindOutline } from './outline';
 import { bindRelated } from './related';
 import { bindDropOverlay, errorScreen, welcomeScreen, type ScreenMessage } from './screens';
+import { retryBlocked, showBlocked } from './images';
 import { bindShortcuts } from './shortcuts';
 import { bindSpine } from './spine';
 import { wake } from './wake';
@@ -190,6 +191,8 @@ const hosted = connect((m: HostMessage) => {
   if (m.type === 'math-toggle') return toggleMath();
   if (m.type === 'screen') return showScreen(m);
   if (m.type === 'drag') return drop.drag(m);
+  if (m.type === 'image-blocked') return showBlocked(m);
+  if (m.type === 'image-retry') return retryBlocked();
   if (m.type === 'load') show(m);
   else if (m.type === 'copy') copyAs(m.format);
   else if (m.type === 'editor') openInEditor();

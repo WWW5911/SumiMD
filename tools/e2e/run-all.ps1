@@ -454,6 +454,72 @@ Check 'related-18c' {
   } finally { Stop-App $app }
 }
 
+Check 'images-30' {
+  # Task 30: root grows to the repo; outside images -> placeholder (Load = session, Trust = persisted, confirmed);
+  # network never (no SMB attempt); bytes must be an image; the host ignores requests for paths it never reported.
+  $png = [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+  foreach ($d in 'repo\.git', 'repo\assets', 'repo\docs', 'outside') { New-Item -ItemType Directory "$Run\img30\$d" -Force | Out-Null }
+  [IO.File]::WriteAllBytes("$Run\img30\repo\assets\in.png", $png)
+  [IO.File]::WriteAllBytes("$Run\img30\outside\out.png", $png)
+  [IO.File]::WriteAllBytes("$Run\img30\outside\out2.png", $png)
+  [IO.File]::WriteAllText("$Run\img30\repo\assets\fake.png", "MZ this is not an image")
+  $abs = ("$Run\img30\outside\out.png").Replace('\', '/')
+  $md = "# Images`n`n![in](../assets/in.png)`n`n![out]($abs)`n`n![out2](../../outside/out2.png)`n`n<img src=""\\127.0.0.2\share\x.png"" alt=""unc"">`n`n![fake](../assets/fake.png)`n"
+  [IO.File]::WriteAllText("$Run\img30\repo\docs\doc.md", $md, (New-Object Text.UTF8Encoding $false))
+  Remove-Item "$Run\data\trusted.txt" -ErrorAction SilentlyContinue
+  $state = @'
+JSON.stringify({
+  in: document.querySelector('img[alt="in"]')?.naturalWidth ?? -1,
+  out: document.querySelector('img[alt="out"]')?.naturalWidth ?? -1,
+  out2: document.querySelector('img[alt="out2"]')?.naturalWidth ?? -1,
+  fake: document.querySelector('img[alt="fake"]')?.naturalWidth ?? -1,
+  boxes: [...document.querySelectorAll('#doc .img-blocked')].map((b) => ({ path: b.querySelector('code').textContent, buttons: b.querySelectorAll('button').length }))
+})
+'@
+  $click = { param($app, $file, $label) Js $app "(() => { const b = [...document.querySelectorAll('#doc .img-blocked')].find((x) => x.querySelector('code').textContent.endsWith('$file')); [...b.querySelectorAll('button')].find((x) => x.textContent === '$label').click(); return true; })()" }
+  $open = { $a = Start-App $Exe $Run "$Run\img30\repo\docs\doc.md"; $null = Wait-Until { ((Js $a $state) | ConvertFrom-Json).boxes.Count -ge 3 } 15000; Start-Sleep -Milliseconds 500; $a }
+
+  $app = & $open
+  try {
+    $s = (Js $app $state) | ConvertFrom-Json
+    Assert ($s.in -gt 0) "image beside the repo root did not load (root not grown to .git): $($s | ConvertTo-Json -Compress)"
+    Assert ($s.fake -le 0) "a non-image named .png was served"
+    $byPath = @{}; foreach ($b in $s.boxes) { $byPath[(Split-Path $b.path -Leaf)] = $b.buttons }
+    Assert ($byPath['out.png'] -eq 2 -and $byPath['out2.png'] -eq 2) "outside images: expected placeholders with Load/Trust: $($s.boxes | ConvertTo-Json -Compress)"
+    Assert ($byPath['x.png'] -eq 0) "network image: expected a placeholder without buttons: $($s.boxes | ConvertTo-Json -Compress)"
+    # A forged request (a path the host never reported) is ignored: no confirmation dialog appears.
+    $null = Js $app 'window.HybridWebView.SendRawMessage(JSON.stringify({ kind: "image-trust", data: "C:\\Windows\\forged.png" })); true'
+    Start-Sleep -Milliseconds 1500
+    Assert (-not (Find-InApp $app (ByName 'Trust'))) "a forged trust request opened the dialog"
+    # Load this image: this session only.
+    $null = & $click $app 'out.png' 'Load this image'
+    Assert (Wait-Until { ((Js $app $state) | ConvertFrom-Json).out -gt 0 } 5000) "Load this image did not load it"
+    Assert (Wait-Until { @(((Js $app $state) | ConvertFrom-Json).boxes | Where-Object { $_.path -like '*out2.png' }).Count -eq 1 } 3000) "out2 lost its placeholder on retry"
+  } finally { Stop-App $app }
+
+  $app = & $open
+  try {
+    Assert (((Js $app $state) | ConvertFrom-Json).out -le 0) "Load this image outlived the session"
+    # Trust this folder: a native confirmation, then persisted.
+    $null = & $click $app 'out2.png' 'Trust this folder'
+    Assert (Wait-Until { [bool](Find-InApp $app (ByName 'Trust')) } 5000) "no confirmation for Trust this folder"
+    (Find-InApp $app (ByName 'Trust')).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert (Wait-Until { $x = (Js $app $state) | ConvertFrom-Json; $x.out -gt 0 -and $x.out2 -gt 0 } 5000) "trusted folder's images did not load"
+    Assert ((Get-Content "$Run\data\trusted.txt" -ErrorAction SilentlyContinue) -like '*img30\outside') "trusted.txt: $(Get-Content "$Run\data\trusted.txt" -Raw)"
+  } finally { Stop-App $app }
+
+  $app = & $open
+  try {
+    Assert (Wait-Until { $x = (Js $app $state) | ConvertFrom-Json; $x.out -gt 0 -and $x.out2 -gt 0 } 5000) "trust did not persist across restarts"
+  } finally { Stop-App $app }
+  Remove-Item "$Run\data\trusted.txt" -ErrorAction SilentlyContinue
+
+  # Never a network attempt: an SMB connection to 127.0.0.2 would leave a TCP entry (TIME_WAIT lasts minutes).
+  $smb = @(Get-NetTCPConnection -RemoteAddress 127.0.0.2 -ErrorAction SilentlyContinue)
+  Assert ($smb.Count -eq 0) "network path was touched: $($smb | Select-Object RemotePort, State | ConvertTo-Json -Compress)"
+  "root = repo (.git); outside -> placeholder (Load = session, Trust = confirmed + persisted); forged request ignored; UNC never (0 SMB attempts); non-image bytes refused"
+}
+
 Check 'bigfile-20' {
   # ~5 MB: sections with headings, lists, code and math, and the last section is unique.
   $section = "## Section NUM`n`nSome **text** with ``code`` and `$x^2`$, wrapping a little further along the line.`n`n- one`n- two`n`n" +

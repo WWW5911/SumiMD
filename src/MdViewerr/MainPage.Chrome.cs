@@ -41,6 +41,7 @@ public partial class MainPage
 		StrictMathItem.Clicked += OnStrictMathClicked;
 		StrictMathItem.KeyboardAccelerators.Add(new KeyboardAccelerator { Modifiers = ctrlShift, Key = "M" });
 		_menu.Add(StrictMathItem);
+		_menu.Add(Command("Trusted folders…", (_, _) => _ = ManageTrustedFoldersAsync()));
 	}
 
 	/// <summary>Installed once the page has a window.</summary>

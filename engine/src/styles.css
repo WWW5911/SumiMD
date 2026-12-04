@@ -428,3 +428,14 @@ html.has-spine { scrollbar-width: none; } /* the spine is the scrollbar (drag it
 .md-doc > .md-block.md-fence { width: fit-content; min-width: min(var(--measure), 100%); max-width: min(100%, calc(var(--measure) + 240px));
   margin-inline: auto; }
 @media print { .md-doc > .md-block.md-fence { width: auto; max-width: none; } }
+
+/* --- Blocked image (Task 30, images.ts) ----------------------------------------------------------------------
+   In the image's place: why, the path, and (local files only) Load / Trust. Quiet, like a caption. */
+.img-blocked { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; max-width: 100%; box-sizing: border-box;
+  padding: 10px 12px; font: 13px/1.4 var(--font-ui); color: var(--muted); border: 1px dashed var(--rule); border-radius: var(--radius); }
+.img-blocked code { flex-basis: 100%; overflow-wrap: anywhere; color: var(--fg); background: none; padding: 0; font-size: 12px; }
+.img-blocked-why { flex-basis: 100%; font-weight: 600; }
+.img-blocked button { font: 600 12px var(--font-ui); padding: 4px 10px; border-radius: 6px; cursor: pointer;
+  color: var(--accent); background: var(--accent-soft); border: 0; }
+.img-blocked button:hover, .img-blocked button:focus-visible { color: var(--bg); background: var(--accent); }
+@media print { .img-blocked { display: none !important; } }

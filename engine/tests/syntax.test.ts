@@ -160,20 +160,22 @@ describe('heading ids (GitHub slugs)', () => {
   });
 });
 
-describe('relative images resolve against the host-mapped document folder', () => {
+describe('file images go to the host image server with the document base (Task 30)', () => {
   const base = 'https://mdv-0123abcd.example/docs/';
   const srcs = (md: string, b?: string) => [...renderDocument(md, 'fast', b).root.querySelectorAll('img')].map((i) => i.getAttribute('src'));
+  const local = (href: string) => `https://mdv-local.example/i?b=${encodeURIComponent(base)}&h=${encodeURIComponent(href)}`;
 
-  it('markdown and raw-HTML images; absolute, data: and fragments unchanged', () => {
+  it('markdown and raw-HTML images; web, data: and fragments unchanged', () => {
     expect(srcs('![a](img/a.png) ![b](../b.png) ![c](/c.png) ![d](https://x.test/d.png) ![e](data:image/png;base64,AA==)', base)).toEqual([
-      'https://mdv-0123abcd.example/docs/img/a.png', 'https://mdv-0123abcd.example/b.png', 'https://mdv-0123abcd.example/c.png',
-      'https://x.test/d.png', 'data:image/png;base64,AA==',
+      local('img/a.png'), local('../b.png'), local('/c.png'), 'https://x.test/d.png', 'data:image/png;base64,AA==',
     ]);
-    expect(srcs('<p><img src="logo%20x.png" width="10"></p>', base)).toEqual(['https://mdv-0123abcd.example/docs/logo%20x.png']);
+    expect(srcs('<p><img src="logo%20x.png" width="10"></p>', base)).toEqual([local('logo%20x.png')]);
   });
 
-  it('cannot climb out of the mapped origin', () => {
-    expect(srcs('![x](../../../../Windows/win.ini) ![y](..%2f..%2fsecret.png)', base).every((s) => s!.startsWith('https://mdv-0123abcd.example/'))).toBe(true);
+  it('absolute, escaping and network references too — the host decides, the engine never resolves them', () => {
+    const got = srcs(String.raw`![a](C:\pics\a.png) ![b](file:///C:/pics/b.png) ![c](\\server\share\c.png) ![d](//server/d.png) ![e](../../../../x.png)`, base);
+    expect(got).toHaveLength(5);
+    expect(got.every((s) => s!.startsWith('https://mdv-local.example/i?b='))).toBe(true);
   });
 
   it('no base (non-Windows host, welcome page) → left as written', () => {

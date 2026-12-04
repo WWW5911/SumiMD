@@ -46,7 +46,44 @@ public static class LinkPolicy
 	public static string? RootImage(string root, string urlPath) =>
 		Resolve(root, root, "/" + urlPath.TrimStart('/')) is { } full && ImageTypes.ContainsKey(Path.GetExtension(full)) ? full : null;
 
-	/// <summary>A relative reference → full path inside <paramref name="root"/>, or null. "/x" is root-relative.</summary>
+	/// <summary>What the image server does with a document's image reference (Task 30).</summary>
+	public enum ImageVerdict
+	{
+		/// <summary>Inside the root, a trusted folder, or allowed this session: serve it (after the magic-byte check).</summary>
+		Serve,
+		/// <summary>A local image outside the root: blocked, but the user may load it or trust its folder.</summary>
+		Outside,
+		/// <summary>Network / device / stream path (any spelling, or through a link): never, no override.</summary>
+		Refused,
+		/// <summary>Not an image type we serve.</summary>
+		NotImage,
+	}
+
+	/// <summary>
+	/// The image server's one decision for <paramref name="href"/> (as written in the document at <paramref name="fromDir"/>):
+	/// relative ("/x" = root-relative, ".." may leave the root), absolute local (<c>C:\…</c>, <c>file:///C:/…</c>) or a
+	/// network spelling. <paramref name="root"/> is canonical; <paramref name="allowed"/> = trusted folders + this
+	/// session's "Load this image". Network spellings are refused before any file-system call.
+	/// </summary>
+	public static (ImageVerdict Verdict, string? Path) Image(string root, string fromDir, string href, Func<string, bool> allowed)
+	{
+		string decoded;
+		try { decoded = Uri.UnescapeDataString(href.Trim().Split('#', '?')[0]); }
+		catch (UriFormatException) { return (ImageVerdict.Refused, null); }
+		if (decoded.Length == 0) return (ImageVerdict.NotImage, null);
+		string full;
+		if (PathGuard.LocalAbsolute(href) is { } abs) full = abs;
+		else if (PathGuard.IsBlockedSpelling(decoded)) return (ImageVerdict.Refused, decoded); // \\host, file://host, a.png:ads…
+		else
+		{
+			var rel = decoded.Replace('/', '\\');
+			full = Path.Combine(rel.StartsWith('\\') ? root : fromDir, rel.TrimStart('\\'));
+		}
+		if (PathGuard.Canonical(full) is not { } canon) return (ImageVerdict.Refused, full); // e.g. a junction to a share
+		if (!ImageTypes.ContainsKey(Path.GetExtension(canon))) return (ImageVerdict.NotImage, canon);
+		return PathGuard.Inside(root, canon) || allowed(canon) ? (ImageVerdict.Serve, canon) : (ImageVerdict.Outside, canon);
+	}
+
 	/// <summary>A relative link in <paramref name="current"/> → the image it shows, inside the root, or null.</summary>
 	public static string? DocumentImage(string root, string current, string? href) =>
 		Resolve(root, Path.GetDirectoryName(current) ?? root, href) is { } full && ImageTypes.ContainsKey(Path.GetExtension(full)) ? full : null;
@@ -61,7 +98,9 @@ public static class LinkPolicy
 		var from = rel.StartsWith('/') || rel.StartsWith('\\') ? root : fromDir;
 		string full;
 		try { full = Path.GetFullPath(Path.Combine(from, rel.TrimStart('/', '\\'))); } catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
-		return Inside(root, full) ? full : null;
+		// Canonical on both sides (Task 30): a junction inside the root can't lead a link outside it, nor to a share.
+		if (PathGuard.Canonical(full) is not { } canon) return null;
+		return PathGuard.Inside(PathGuard.Canonical(root) ?? root, canon) ? canon : null;
 	}
 
 	/// <summary>True if <paramref name="path"/> is <paramref name="root"/> itself or below it.</summary>

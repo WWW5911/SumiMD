@@ -105,6 +105,18 @@ export function createParser(): Parser {
     .use(esm(emojiFull), { shortcuts: {} }) // :smile: — no ":)" -> emoji surprises in technical text
     .use(katexPlugin, katexOptions)
     .use(strictPlaceholders)
+    // file:///C:/… images reach the host's image server (Task 30), which decides; markdown-it would drop them.
+    // (A file: LINK still goes nowhere: the host's link policy refuses it, and the sanitizer strips the href.)
+    .use((md: Parser) => {
+      const ok = md.validateLink;
+      md.validateLink = (url) => /^file:/i.test(url.trim()) || ok(url);
+      // …images only: a file: LINK renders without an href (dead), so no block relies on the sanitizer (trust tripwire).
+      md.core.ruler.push('file-links', (state) => {
+        for (const t of state.tokens) for (const c of t.children ?? []) {
+          if (c.type === 'link_open' && /^file:/i.test(String(c.attrGet('href') ?? '').trim())) c.attrs = (c.attrs ?? []).filter(([k]) => k !== 'href');
+        }
+      });
+    })
     // Footnote references as bare numerals ("text¹"), not "[1]": the brackets read as citation noise.
     .use((md: Parser) => { md.renderer.rules.footnote_caption = (tokens, idx) => {
       const m = tokens[idx].meta as { id: number; subId?: number };

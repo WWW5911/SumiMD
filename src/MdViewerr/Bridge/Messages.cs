@@ -65,6 +65,22 @@ public sealed record DragMessage(string State, long SentAt)
 	public string Type => "drag";
 }
 
+/// <summary>
+/// C# → JS: the image at <paramref name="Src"/> (the URL the engine asked for) was not served (Task 30). The engine
+/// shows a placeholder with <paramref name="Path"/>; <paramref name="CanAllow"/> = a local file outside the root (Load /
+/// Trust offered), false = network / device / stream (never).
+/// </summary>
+public sealed record ImageBlocked(string Src, string Path, bool CanAllow)
+{
+	public string Type => "image-blocked";
+}
+
+/// <summary>C# → JS: trust changed (a folder trusted, an image allowed): reload the blocked images.</summary>
+public sealed record ImageRetry
+{
+	public string Type => "image-retry";
+}
+
 /// <summary>JS → C#: {"kind":"ready"} | {"kind":"open-requested"} | {"kind":"link-clicked","data":url} | {"kind":"doc-link","data":relativeHref}</summary>
 public sealed record WebEvent(string Kind, string? Data = null);
 
@@ -85,6 +101,10 @@ public static class BridgeJson
 	public static string Serialize(ScreenMessage screen) => JsonSerializer.Serialize(screen, Options);
 
 	public static string Serialize(DragMessage drag) => JsonSerializer.Serialize(drag, Options);
+
+	public static string Serialize(ImageBlocked blocked) => JsonSerializer.Serialize(blocked, Options);
+
+	public static string Serialize(ImageRetry retry) => JsonSerializer.Serialize(retry, Options);
 
 	/// <summary>Malformed or kind-less messages → null (the web view is a trust boundary).</summary>
 	public static WebEvent? ParseEvent(string raw)

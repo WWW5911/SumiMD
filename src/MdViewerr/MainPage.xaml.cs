@@ -1,4 +1,4 @@
-﻿using MdViewerr.Bridge;
+using MdViewerr.Bridge;
 using MdViewerr.Services;
 
 namespace MdViewerr;
@@ -34,7 +34,13 @@ public partial class MainPage : ContentPage
 		Platforms.Windows.WebViewGuard.Attach(Web,
 			path => MainThread.BeginInvokeOnMainThread(() => _ = OpenFileAsync(path)),
 			state => { if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new DragMessage(state, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))); },
-			format => MainThread.BeginInvokeOnMainThread(() => Web.SendRawMessage(BridgeJson.Serialize(new CopyRequest(format)))));
+			format => MainThread.BeginInvokeOnMainThread(() => Web.SendRawMessage(BridgeJson.Serialize(new CopyRequest(format)))),
+			ImageAllowed,
+			blocked =>
+			{
+				if (blocked.CanAllow) lock (_blockedImages) _blockedImages.Add(blocked.Path);
+				MainThread.BeginInvokeOnMainThread(() => { if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(blocked)); });
+			});
 #endif
 
 		BuildMenu();
@@ -47,7 +53,50 @@ public partial class MainPage : ContentPage
 	}
 
 	/// <summary>A file the USER chose (dialog, drop, command line, recent): its folder becomes the root.</summary>
-	Task OpenFileAsync(string path) => OpenInTabAsync(path, Path.GetDirectoryName(Path.GetFullPath(path))!);
+	/// <remarks>The root grows to the repo / vault / site root (PathGuard.RootFor, Task 30).</remarks>
+	Task OpenFileAsync(string path) => OpenInTabAsync(path, PathGuard.RootFor(path));
+
+	// Task 30: images outside the root. Trusted folders persist (data folder); "Load this image" lasts the session;
+	// the engine may only ask about paths the host itself reported as blocked.
+	readonly TrustedFolders _trusted = new(TrustedFolders.DefaultFile());
+	readonly HashSet<string> _sessionImages = new(StringComparer.OrdinalIgnoreCase);
+	readonly HashSet<string> _blockedImages = new(StringComparer.OrdinalIgnoreCase);
+
+	bool ImageAllowed(string canonical)
+	{
+		lock (_sessionImages) if (_sessionImages.Contains(canonical)) return true;
+		return _trusted.Covers(canonical);
+	}
+
+	bool WasBlocked(string? path)
+	{
+		if (path is null) return false;
+		lock (_blockedImages) return _blockedImages.Contains(path);
+	}
+
+	void RetryImages() { if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new ImageRetry())); }
+
+	async Task TrustFolderAsync(string image)
+	{
+		var folder = Path.GetDirectoryName(image)!;
+		var ok = await DisplayAlertAsync("Trust this folder?",
+			$"Images in\n{folder}\nand its subfolders will show in every document and in exports.\n\nYou can remove it later: ⋯ > Trusted folders.",
+			"Trust", "Cancel");
+		if (ok && _trusted.Add(folder)) RetryImages();
+	}
+
+	async Task ManageTrustedFoldersAsync()
+	{
+		var folders = _trusted.Load();
+		if (folders.Count == 0)
+		{
+			await DisplayAlertAsync("Trusted folders", "None yet. A blocked image offers \"Trust this folder\".", "OK");
+			return;
+		}
+		var pick = await DisplayActionSheetAsync("Trusted folders — choose one to remove", "Close", null, [.. folders]);
+		if (pick is null || !folders.Contains(pick)) return;
+		if (await DisplayAlertAsync("Remove trusted folder?", pick, "Remove", "Cancel")) _trusted.Remove(pick);
+	}
 
 	/// <summary>Open (or bring to the front) a document under <paramref name="root"/>; links keep their tab's root.</summary>
 	async Task OpenInTabAsync(string path, string root)
@@ -323,6 +372,12 @@ public partial class MainPage : ContentPage
 					SendAll();
 					UpdateRelated();
 				});
+				break;
+			case "image-load": // placeholder "Load this image": only a path the host reported as blocked; this session only
+				if (WasBlocked(ev.Data)) { lock (_sessionImages) _sessionImages.Add(ev.Data!); MainThread.BeginInvokeOnMainThread(RetryImages); }
+				break;
+			case "image-trust": // placeholder "Trust this folder": same check, then a native confirmation names the folder
+				if (WasBlocked(ev.Data)) MainThread.BeginInvokeOnMainThread(() => _ = TrustFolderAsync(ev.Data!));
 				break;
 			case "open-recent": // the welcome screen's recent list: only a path that list holds
 				MainThread.BeginInvokeOnMainThread(() =>

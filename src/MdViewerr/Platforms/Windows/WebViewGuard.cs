@@ -16,9 +16,14 @@ static class WebViewGuard
 {
 	/// <param name="copyAs">Ask the engine for the selection in a format ("markdown", "html", "tex").</param>
 	/// <param name="dragState">"over" / "leave" / "drop" while a file is dragged over the window (drop overlay).</param>
-	public static void Attach(HybridWebView web, Action<string> openFile, Action<string> dragState, Action<string> copyAs)
+	/// <param name="imageAllowed">A canonical image path outside the root the user allowed (trusted folder / this session).</param>
+	/// <param name="imageBlocked">An image request that was refused (placeholder in the engine).</param>
+	public static void Attach(HybridWebView web, Action<string> openFile, Action<string> dragState, Action<string> copyAs,
+		Func<string, bool> imageAllowed, Action<Bridge.ImageBlocked> imageBlocked)
 	{
 		_copyAs = copyAs;
+		_imageAllowed = imageAllowed;
+		_imageBlocked = imageBlocked;
 		web.HandlerChanged += (_, _) =>
 		{
 			if (web.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.WebView2 view) return;
@@ -77,16 +82,54 @@ static class WebViewGuard
 	{
 		if (_core is null) return null;
 		var host = LinkPolicy.HostFor(root);
-		Roots[host] = root;
+		Roots[host] = PathGuard.Canonical(root) ?? root;
 		return host;
+	}
+
+	/// <summary>Every local image a document references is requested here (engine: core/syntax.ts imageUrl).</summary>
+	public const string ImageHost = "mdv-local.example";
+	static Func<string, bool> _imageAllowed = _ => false;
+	static Action<Bridge.ImageBlocked> _imageBlocked = _ => { };
+
+	/// <summary>
+	/// <c>https://mdv-local.example/i?b=&lt;document base URL&gt;&amp;h=&lt;href as written&gt;</c> → one decision
+	/// (LinkPolicy.Image): served only if the bytes are an image; outside the root / network → 403 and a placeholder.
+	/// </summary>
+	static async Task ServeLocalImage(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, Uri uri)
+	{
+		var q = System.Web.HttpUtility.ParseQueryString(uri.Query);
+		if (q["h"] is not { Length: > 0 } href || !Uri.TryCreate(q["b"], UriKind.Absolute, out var b) || !Roots.TryGetValue(b.Host, out var root))
+		{
+			e.Response = core.Environment.CreateWebResourceResponse(null, 404, "Not Found", "");
+			return;
+		}
+		var folder = Path.Combine(root, Uri.UnescapeDataString(b.AbsolutePath).TrimStart('/').Replace('/', '\\'));
+		var (verdict, path) = LinkPolicy.Image(root, folder, href, _imageAllowed);
+		byte[]? bytes = null;
+		string? type = null;
+		if (verdict == LinkPolicy.ImageVerdict.Serve && File.Exists(path))
+		{
+			bytes = await File.ReadAllBytesAsync(path!);
+			type = PathGuard.SniffImage(bytes); // what the bytes are, not what the name says
+		}
+		if (verdict is LinkPolicy.ImageVerdict.Outside or LinkPolicy.ImageVerdict.Refused)
+			_imageBlocked(new Bridge.ImageBlocked(e.Request.Uri, path ?? href, verdict == LinkPolicy.ImageVerdict.Outside));
+		e.Response = bytes is null || type is null
+			? core.Environment.CreateWebResourceResponse(null, verdict == LinkPolicy.ImageVerdict.Serve || verdict == LinkPolicy.ImageVerdict.NotImage ? 404 : 403, "No", "")
+			: core.Environment.CreateWebResourceResponse(new MemoryStream(bytes).AsRandomAccessStream(), 200, "OK",
+				$"Content-Type: {type}\r\nCache-Control: no-cache\r\nX-Content-Type-Options: nosniff");
 	}
 
 	static async void ServeRootImage(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
 	{
-		if (!Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var uri) || !Roots.TryGetValue(uri.Host, out var root)) return;
+		if (!Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var uri)) return;
+		var local = uri.Host.Equals(ImageHost, StringComparison.OrdinalIgnoreCase);
+		if (!local && !Roots.TryGetValue(uri.Host, out _)) return;
 		var deferral = e.GetDeferral();
 		try
 		{
+			if (local) { await ServeLocalImage(core, e, uri); return; }
+			var root = Roots[uri.Host];
 			var file = LinkPolicy.RootImage(root, uri.AbsolutePath);
 			var bytes = file is not null && File.Exists(file) ? await File.ReadAllBytesAsync(file) : null;
 			e.Response = bytes is null
