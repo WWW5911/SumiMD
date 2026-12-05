@@ -26,10 +26,10 @@ function reviewed() {
 describe('changes since last read', () => {
   it('marks exactly the new and changed blocks; removed ones become a collapsed ghost where they were', () => {
     const { view, sum } = reviewed();
-    expect(sum).toEqual({ changed: 1, added: 1, removed: 2 });
+    expect(sum).toEqual({ changed: 1, added: 1, removed: 0 }); // the replaced blocks are the change's old text
     const kids = [...view.root.children];
-    expect(kids[0].className).toBe('review-bar');
-    expect(kids[0].textContent).toContain('1 changed · 1 new · 2 removed');
+    expect(kids[kids.length - 1].className).toBe('review-bar'); // last: fixed pill, no layout
+    expect(kids[kids.length - 1].textContent).toContain('1 changed · 1 new');
     const marked = kids.filter((k) => k.matches('.review-added, .review-changed')).map((k) => [k.className.match(/review-\w+/)![0], k.textContent!.trim()]);
     expect(marked).toEqual([['review-changed', 'New wording here.'], ['review-added', 'A brand new ending.']]);
     const ghost = view.root.querySelector(':scope > details.review-deleted')!;
@@ -46,6 +46,8 @@ describe('changes since last read', () => {
     const v2 = renderDocument('# A\n\nx\n', 'fast');
     applyReview(v2.root, v2.blocks, '# A\n\n# Gone\n\nx\n', 'p');
     expect(v2.root.querySelectorAll('#user-content-gone')).toHaveLength(0);
+    expect(v2.root.querySelectorAll('.review-deleted h1')).toHaveLength(0); // a ghost has no real headings
+    expect(v2.root.querySelector('.review-deleted .ghost-h1')!.textContent).toBe('Gone');
   });
 
   it('Mark as read clears the review and tells the host', () => {

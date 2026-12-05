@@ -14,12 +14,17 @@ export interface Tab extends Rendered {
   saved?: { index: number; top: number };
   /** Relative-image base the host sent (kept for re-renders, e.g. switching the math channel). */
   base?: string;
+  /** Task 43: changed on disk while in the background — a dot on its tab until it's viewed. */
+  updated?: boolean;
 }
 
 const nameOf = (t: Tab) =>
   t.path ? t.path.split(/[\\/]/).pop()! : (t.root.querySelector('h1')?.textContent?.trim() || 'Untitled');
 
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+/** The document's blocks — not the review's pill or removed-text ghosts (Task 42) — in order. */
+const blocksOf = (root: Element) => [...root.children].filter((c) => c.classList.contains('md-block'));
 
 export class Tabs {
   readonly list: Tab[] = [];
@@ -71,6 +76,7 @@ export class Tabs {
   activate(path: string, fresh = false): void {
     const tab = this.get(path);
     if (!tab) return;
+    tab.updated = false;
     if (tab !== this.active) {
       if (this.active?.root.isConnected) this.active.saved = topOf(this.active.root);
       this.active = tab;
@@ -111,7 +117,7 @@ export class Tabs {
       at = topOf(tab.root);
       this.host.replaceChildren(root);
       if (at) void restore(root, at);
-    } else if (tab.saved && !root.children[tab.saved.index]) {
+    } else if (tab.saved && !blocksOf(root)[tab.saved.index]) {
       tab.saved = undefined;
     }
     tab.root = root;
@@ -132,7 +138,7 @@ export class Tabs {
     this.bar.ownerDocument.body.classList.toggle('with-tabs', show);
     this.bar.replaceChildren(...this.list.map((t) => {
       const el = document.createElement('div');
-      el.className = 'tab';
+      el.className = t.updated ? 'tab updated' : 'tab';
       el.dataset.path = t.path;
       el.setAttribute('role', 'tab');
       el.setAttribute('aria-selected', String(t === this.active));
@@ -141,6 +147,7 @@ export class Tabs {
       label.type = 'button';
       label.className = 'tab-label';
       label.textContent = nameOf(t);
+      if (t.updated) label.setAttribute('aria-label', `${nameOf(t)} (updated)`);
       const x = document.createElement('button');
       x.type = 'button';
       x.className = 'tab-close';
@@ -154,7 +161,7 @@ export class Tabs {
 
 /** First block visible at the top of the viewport, and where its top sits. */
 export function topOf(root: HTMLElement): { index: number; top: number } | undefined {
-  const blocks = root.children;
+  const blocks = blocksOf(root);
   // Binary search: blocks are in document order, so their bottoms increase.
   let lo = 0;
   let hi = blocks.length;
@@ -168,7 +175,7 @@ export function topOf(root: HTMLElement): { index: number; top: number } | undef
 
 /** Put block `index` back at `top` px. Re-anchored for a few frames: off-screen heights are estimates. */
 export async function restore(root: HTMLElement, saved: { index: number; top: number }): Promise<void> {
-  const el = root.children[saved.index];
+  const el = blocksOf(root)[saved.index];
   if (!el) return;
   // Done only once it HOLDS: a re-attached article lost its remembered block heights, so the blocks just above
   // the target get their real size a frame after it was placed and push it down (measured: 336 px).

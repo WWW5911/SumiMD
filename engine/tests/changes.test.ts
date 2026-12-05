@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderDocument } from '../src/core';
+import { applyReview } from '../src/review';
+import { bindChanges, changesIn } from '../src/changes';
+import { Tabs } from '../src/tabs';
+
+// Task 43: the review's changes as a list, F7 navigation, follow mode, and the "updated" dot.
+beforeEach(() => {
+  localStorage.clear();
+  window.HybridWebView = { SendRawMessage: () => {} };
+  window.scrollTo = vi.fn() as never;
+});
+
+function reviewed() {
+  const view = renderDocument('# T\n\nKept.\n\nNew wording.\n\nTail.\n\nBrand new paragraph that is rather long, much longer than sixty characters in all.\n', 'fast');
+  document.body.replaceChildren(view.root);
+  applyReview(view.root, view.blocks, '# T\n\nKept.\n\nOld wording.\n\nGone.\n\nTail.\n', 'p');
+  return view.root;
+}
+
+describe('change list', () => {
+  it('one entry per changed / new / removed place, in document order, with a short preview', () => {
+    const list = changesIn(reviewed());
+    expect(list.map((c) => c.kind)).toEqual(['changed', 'added']); // the old text's ghost belongs to the change
+    expect(list[0].text).toBe('New wording.');
+    expect(list[1].text).toHaveLength(60);
+    expect(list[1].text.endsWith('…')).toBe(true);
+    const pure = renderDocument('# T\n\nA.\n', 'fast');
+    applyReview(pure.root, pure.blocks, '# T\n\nGone.\n\nA.\n', 'p');
+    expect(changesIn(pure.root).map((c) => [c.kind, c.text])).toEqual([['removed', 'Gone.']]);
+  });
+
+  it('the panel section: buttons that jump; a Follow toggle that is remembered', () => {
+    const root = reviewed();
+    const changes = bindChanges(() => root);
+    const section = changes.section()!;
+    expect(section.querySelector('h2')!.textContent).toBe('Changes · 2');
+    expect(section.querySelectorAll('button.change')).toHaveLength(2);
+    section.querySelector<HTMLButtonElement>('button.change')!.click();
+    expect(window.scrollTo).toHaveBeenCalled();
+    const toggle = section.querySelector<HTMLButtonElement>('.follow-toggle')!;
+    expect(toggle.getAttribute('aria-pressed')).toBe('false'); // off by default
+    toggle.click();
+    expect(localStorage.getItem('mdv.follow')).toBe('1');
+    expect(bindChanges(() => root).follow).toBe(true);
+    expect(bindChanges(() => document.createElement('article')).section()).toBeNull(); // nothing to list
+  });
+
+  it('follow: goes to what changed — but not while the reader selects text or holds the mouse', () => {
+    const root = reviewed();
+    localStorage.setItem('mdv.follow', '1');
+    const changes = bindChanges(() => root);
+    const target = root.querySelector('.review-added')!;
+    const range = document.createRange();
+    range.selectNodeContents(root.querySelector('h1')!);
+    getSelection()!.removeAllRanges();
+    getSelection()!.addRange(range);
+    expect(changes.followed([target])).toBe(false);
+    getSelection()!.removeAllRanges();
+    document.dispatchEvent(new Event('pointerdown'));
+    expect(changes.followed([target])).toBe(false);
+    document.dispatchEvent(new Event('pointerup'));
+    expect(changes.followed([target])).toBe(true);
+    localStorage.setItem('mdv.follow', '0');
+    expect(bindChanges(() => root).followed([target])).toBe(false); // off: never
+  });
+});
+
+describe('updated dot', () => {
+  it('a background tab that changed shows a dot until it is viewed', () => {
+    const host = document.createElement('div');
+    document.body.replaceChildren(host);
+    const tabs = new Tabs(host, () => {});
+    document.body.append((tabs as unknown as { bar: HTMLElement }).bar);
+    const mk = (path: string) => ({ path, markdown: '', blocks: [], root: document.createElement('article') });
+    tabs.add(mk('a.md'));
+    tabs.add(mk('b.md'));
+    tabs.get('a.md')!.updated = true;
+    tabs.paint();
+    expect(document.querySelector('.tab.updated')?.getAttribute('data-path')).toBe('a.md');
+    tabs.activate('a.md');
+    expect(document.querySelector('.tab.updated')).toBeNull();
+  });
+});

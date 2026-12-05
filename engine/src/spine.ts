@@ -46,7 +46,10 @@ export function bindSpine(
   const label = doc.createElement('div');
   label.className = 'spine-label';
   label.hidden = true;
-  map.append(here, label);
+  const marks = doc.createElement('canvas'); // Task 43: changes since last read, on the rail's left
+  marks.className = 'spine-changes';
+  marks.setAttribute('aria-hidden', 'true');
+  map.append(marks, here, label);
   spine.append(outlineBtn, map);
   doc.body.append(spine, relatedBtn);
 
@@ -87,6 +90,21 @@ export function bindSpine(
       else notch.fillRect(3, y, 10, 2);
     }
     map.style.setProperty('--segments', `url(${canvas.toDataURL()})`);
+    const changed = [...r!.querySelectorAll(':scope > .review-changed, :scope > .review-added, :scope > .review-deleted')];
+    marks.hidden = !changed.length;
+    if (changed.length) {
+      marks.width = 4;
+      marks.height = h;
+      const m = marks.getContext?.('2d');
+      const css = getComputedStyle(doc.documentElement);
+      const color = (e: Element) => css.getPropertyValue(e.matches('.review-deleted') ? '--alert-caution' : e.matches('.review-added') ? '--alert-tip' : '--alert-warning').trim();
+      for (const e of changed) {
+        if (!m) break;
+        m.fillStyle = color(e) || 'gray';
+        const y = ((e as HTMLElement).offsetTop / height) * h;
+        m.fillRect(0, Math.min(h - 3, y), 3, Math.max(3, ((e as HTMLElement).offsetHeight / height) * h));
+      }
+    }
     map.style.setProperty('--notches', `url(${notchCanvas.toDataURL()})`);
     current = -1;
     position();

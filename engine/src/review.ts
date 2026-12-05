@@ -21,7 +21,8 @@ export function clearReview(root: Element): void {
   for (const e of root.querySelectorAll(':scope > .review-added, :scope > .review-changed')) e.classList.remove('review-added', 'review-changed');
 }
 
-export function applyReview(root: Element, current: Block[], baseline: string, path: string, base?: string, onRead?: () => void): ReviewSummary {
+export function applyReview(root: Element, current: Block[], baseline: string, path: string, base?: string,
+  on: { read?: () => void; list?: () => void } = {}): ReviewSummary {
   const start = performance.now();
   clearReview(root);
   const old = parseBlocks(baseline);
@@ -38,14 +39,26 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
     if (replaced) sum.changed += j - pj;
     else sum.added += j - pj;
     if (gone.length) {
-      sum.removed += gone.length;
+      if (!replaced) sum.removed += gone.length; // a replacement is one change (its old text shown, not counted twice)
       const ghost = doc.createElement('details');
       ghost.className = 'review-deleted';
-      const label = doc.createElement('summary');
-      label.textContent = gone.length === 1 ? 'Removed' : `Removed · ${gone.length} blocks`;
+      const label = doc.createElement('summary'); // a "−" marker in the margin; the words for screen readers
+      label.title = replaced ? 'Earlier text (replaced)' : gone.length === 1 ? 'Removed' : `Removed · ${gone.length} blocks`;
+      const words = doc.createElement('span');
+      words.className = 'review-label';
+      words.textContent = label.title;
+      label.append(words);
       const body = renderBlocks(gone, 'fast', base);
       body.className = 'review-old';
       for (const e of body.querySelectorAll('[id]')) e.removeAttribute('id'); // no duplicate anchors
+      for (const w of body.children) { w.classList.replace('md-block', 'ghost-block'); w.removeAttribute('data-block-id'); } // not the document's blocks
+      // Old headings are text now: nothing that asks for "the document's h1" (titles, exports) may find a ghost.
+      for (const h of body.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+        const p = doc.createElement('p');
+        p.className = `ghost-heading ghost-${h.tagName.toLowerCase()}`;
+        p.append(...h.childNodes);
+        h.replaceWith(p);
+      }
       ghost.setAttribute('aria-label', 'Removed since you last read');
       ghost.append(label, body);
       root.insertBefore(ghost, els[pj] ?? null); // before what replaced it (or where it was)
@@ -53,12 +66,13 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
     pi = i + 1;
     pj = j + 1;
   }
-  if (sum.changed + sum.added + sum.removed) root.prepend(bar(doc, sum, path, () => { clearReview(root); onRead?.(); }));
+  // The pill is fixed (no layout) and last, so the first block stays :first-of-type and indexes stay put.
+  if (sum.changed + sum.added + sum.removed) root.append(bar(doc, sum, path, () => { clearReview(root); on.read?.(); }, on.list));
   performance.measure('mdv:review', { start });
   return sum;
 }
 
-function bar(doc: Document, s: ReviewSummary, path: string, read: () => void): HTMLElement {
+function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, list?: () => void): HTMLElement {
   const el = doc.createElement('div');
   el.className = 'review-bar';
   el.setAttribute('role', 'status');
@@ -69,6 +83,16 @@ function bar(doc: Document, s: ReviewSummary, path: string, read: () => void): H
   button.type = 'button';
   button.textContent = 'Mark as read';
   button.addEventListener('click', () => { read(); postEvent('review-read', path); });
-  el.append(text, button);
+  el.append(text);
+  if (list) {
+    const show = doc.createElement('button');
+    show.type = 'button';
+    show.className = 'review-list';
+    show.textContent = 'Changes';
+    show.title = 'List the changes (F7 / Shift+F7 to step through them)';
+    show.addEventListener('click', list);
+    el.append(show);
+  }
+  el.append(button);
   return el;
 }

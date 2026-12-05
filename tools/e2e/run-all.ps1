@@ -488,7 +488,7 @@ Check 'review-baseline-42' {
     $s = (Js $app $state) | ConvertFrom-Json
     Assert (($s.changed -join '|') -eq 'New wording here.' -and ($s.added -join '|') -eq 'A brand new ending.') "marks: $($s | ConvertTo-Json -Compress)"
     Assert ($s.ghosts.Count -eq 1 -and $s.ghosts[0] -match 'Old wording here' -and $s.ghosts[0] -match 'Will be removed') "removed blocks: $($s | ConvertTo-Json -Compress)"
-    Assert ($s.bar -match '1 changed' -and $s.bar -match '1 new' -and $s.bar -match '2 removed') "summary: $($s.bar)"
+    Assert ($s.bar -match '1 changed' -and $s.bar -match '1 new' -and $s.bar -notmatch 'removed') "summary (a replacement is one change): $($s.bar)"
     # Removed text isn't part of find.
     $null = Invoke-Cdp $app 'key' 'ctrl+f'
     $null = Js $app '(() => { const i = document.querySelector(".find-bar input"); i.value = "Will be removed"; i.dispatchEvent(new Event("input")); return true; })()'
@@ -496,7 +496,7 @@ Check 'review-baseline-42' {
     Assert ((Js $app 'document.querySelector(".find-bar output").textContent') -eq '0/0') "find counts removed text: $(Js $app 'document.querySelector(".find-bar output").textContent')"
     $null = Invoke-Cdp $app 'key' 'Escape'
     # Mark as read.
-    $null = Js $app 'document.querySelector("#doc .review-bar button").click(); true'
+    $null = Js $app '[...document.querySelectorAll("#doc .review-bar button")].find((b) => b.textContent === "Mark as read").click(); true'
     Assert (Wait-Until { Js $app '!document.querySelector("#doc .review-bar, #doc .review-deleted, #doc .review-added, #doc .review-changed")' } 3000) "Mark as read left marks"
     Start-Sleep -Milliseconds 500
   } finally { if (-not $app.Process.HasExited) { & $closeApp $app } }
@@ -524,7 +524,62 @@ Check 'review-baseline-42' {
     Assert ($t.added -eq 1 -and $t.after) "1 MB review: $($t | ConvertTo-Json -Compress)"
     Assert ($t.show -lt 300) "first paint with a baseline: $($t.show) ms"
   } finally { & $closeApp $app }
-  "changed / new marked exactly, 2 removed as a ghost (not in find), Mark as read persists, baseline in the test's data folder; 1 MB: first paint $($t.show) ms, review $($t.review) ms after the complete render"
+  "changed / new marked exactly, the replaced text as a ghost (not in find), Mark as read persists, baseline in the test's data folder; 1 MB: first paint $($t.show) ms, review $($t.review) ms after the complete render"
+}
+
+Check 'change-list-43' {
+  # Task 43: an open file changes on disk (an agent writing) -> listed, F7 goes there; follow mode goes there by
+  # itself, but not while the reader is selecting; a background tab gets a dot until viewed.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $doc = "$Run\follow43.md"
+  $para = { param($n, $word) "Paragraph $n $word with enough words to fill a line or two of the reading column, so the page is long." }
+  $write = { param($edits) $body = (1..40 | ForEach-Object { $w = if ($edits.ContainsKey($_)) { $edits[$_] } else { 'original' }; "## Part $_`n`n$(& $para $_ $w)`n" }) -join "`n"; [IO.File]::WriteAllText($doc, "# Follow`n`n[other](other43.md)`n`n$body", $utf8) }
+  [IO.File]::WriteAllText("$Run\other43.md", "# Other`n`nA second document.`n", $utf8)
+  & $write @{}
+  $near = 'JSON.stringify(((el) => el ? Math.round(el.getBoundingClientRect().top) : null)(document.querySelector("#doc .review-changed, #doc .review-added")))'
+  $app = Start-App $Exe $Run $doc
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000) "document not rendered"
+    Start-Sleep -Milliseconds 800
+    Assert (Js $app '!document.querySelector("#doc .review-bar")') "a freshly opened file shows changes"
+    # Follow off (the default): a change far down is listed, the page doesn't move.
+    & $write @{ 30 = 'EDITED' }
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .review-bar")' } 8000) "live change not shown as a change since read"
+    Start-Sleep -Milliseconds 400
+    Assert ((Js $app 'Math.round(scrollY)') -lt 50) "page moved with follow off"
+    # Keyboard: the bar's Changes button opens the list with focus on the first change.
+    $null = Js $app 'document.querySelector("#doc .review-bar .review-list").click(); true'
+    Assert (Wait-Until { Js $app 'document.activeElement?.classList.contains("change") === true' } 3000) "Changes did not focus the list"
+    $n = Js $app 'document.querySelectorAll("nav.related .rel-changes button.change").length'
+    Assert ($n -eq 1) "change list has $n entries (expected 1: the edited paragraph)"
+    # F7: to the change, at the reading line.
+    $null = Js $app 'document.activeElement.blur(); scrollTo(0, 0); true'
+    $null = Invoke-Cdp $app 'key' 'F7'
+    Assert (Wait-Until { $t = Js $app $near; $t -ne $null -and $t -ge 0 -and $t -le (Js $app 'innerHeight * 0.4') } 3000) "F7 did not bring the change to the reading line (top $(Js $app $near))"
+    # Follow on: the next edit brings the reader there.
+    $null = Js $app 'document.querySelector("nav.related .follow-toggle").click(); scrollTo(0, 0); true'
+    Start-Sleep -Milliseconds 300
+    & $write @{ 30 = 'EDITED'; 10 = 'FOLLOWED' }
+    Assert (Wait-Until { (Js $app 'Math.round(document.evaluate("//p[contains(., \"FOLLOWED\")]", document, null, 9, null).singleNodeValue?.getBoundingClientRect().top ?? -1)') -in 0..((Js $app 'Math.round(innerHeight * 0.4)')) } 5000) "follow mode did not go to the change: $(Js $app 'JSON.stringify({ y: Math.round(scrollY), top: Math.round(document.evaluate("//p[contains(., \"FOLLOWED\")]", document, null, 9, null).singleNodeValue?.getBoundingClientRect().top ?? -1), follow: localStorage.getItem("mdv.follow"), sel: getSelection().type, pressed: document.querySelector("nav.related .follow-toggle")?.getAttribute("aria-pressed") })')"
+    # ...but not while the reader is selecting text.
+    $null = Js $app '(() => { scrollTo(0, 0); const r = document.createRange(); r.selectNodeContents(document.querySelector("#doc h1")); getSelection().removeAllRanges(); getSelection().addRange(r); return true; })()'
+    Start-Sleep -Milliseconds 300
+    & $write @{ 30 = 'EDITED'; 10 = 'FOLLOWED'; 35 = 'WHILE-SELECTING' }
+    Assert (Wait-Until { Js $app '!!document.evaluate("//p[contains(., \"WHILE-SELECTING\")]", document, null, 9, null).singleNodeValue' } 5000) "third edit not rendered"
+    Start-Sleep -Milliseconds 800
+    Assert ((Js $app 'Math.round(scrollY)') -lt 50) "follow mode scrolled while the reader was selecting"
+    $null = Js $app 'getSelection().removeAllRanges(); true'
+    # A background tab: a dot until viewed.
+    $null = Js $app 'document.querySelector("#doc a[href=\"other43.md\"]").click(); true'
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll(".tabbar .tab").length') -eq 2 } 5000) "second tab did not open"
+    & $write @{ 30 = 'EDITED'; 10 = 'FOLLOWED'; 35 = 'WHILE-SELECTING'; 2 = 'IN-BACKGROUND' }
+    Assert (Wait-Until { Js $app '!!document.querySelector(".tabbar .tab.updated")' } 5000) "background tab has no 'updated' dot"
+    $null = Js $app 'document.querySelector(".tabbar .tab.updated .tab-label").click(); true'
+    Assert (Wait-Until { Js $app '!document.querySelector(".tabbar .tab.updated")' } 3000) "dot not cleared when the tab was viewed"
+    # Leave the shared test profile as found: follow off, the related panel closed (later checks toggle it).
+    $null = Js $app 'localStorage.removeItem("mdv.follow"); localStorage.setItem("mdv.related", "0"); true'
+    "live changes listed (keyboard: Changes -> list), F7 to the reading line, follow goes there but not while selecting, background tab dot"
+  } finally { Stop-App $app }
 }
 
 Check 'copy-17' {

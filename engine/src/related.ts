@@ -28,13 +28,14 @@ export interface RelatedMessage {
 
 const KEY = 'mdv.related';
 
-export function bindRelated(doc: Document = document): { show(m: RelatedMessage): void; toggle(): void } {
+export function bindRelated(doc: Document = document): { show(m: RelatedMessage): void; toggle(): void; reveal(): void; setChanges(s: HTMLElement | null): void } {
   const nav = doc.createElement('nav');
   nav.className = 'related';
   nav.setAttribute('aria-label', 'Related files');
   doc.body.append(nav);
   let open = localStorage.getItem(KEY) === '1';
   let last: RelatedMessage | undefined;
+  let changes: HTMLElement | null = null; // Task 43: built by changes.ts, shown first
   // Where it can't dock beside the centred column, it opens over the text (styles.css).
   const peek = peekable(nav, PANEL_QUERY, () => apply(), doc);
 
@@ -86,7 +87,7 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
   };
 
   const paint = () => {
-    if (!last) return nav.replaceChildren();
+    if (!last) return nav.replaceChildren(...(changes ? [changes] : []));
     const top = doc.createElement('section');
     top.className = 'rel-top';
     // Empty sections are left out (no filler text); backlinks still say they're being looked for.
@@ -96,7 +97,7 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
     const bottom = doc.createElement('section');
     bottom.className = 'rel-bottom';
     bottom.append(...section('This folder', last.folder, last.path, 'No Markdown files'));
-    nav.replaceChildren(top, bottom);
+    nav.replaceChildren(...(changes ? [changes] : []), top, bottom);
   };
 
   nav.addEventListener('click', (e) => {
@@ -108,6 +109,14 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
     show(m: RelatedMessage) {
       last = m;
       paint();
+    },
+    setChanges(s: HTMLElement | null) {
+      changes = s;
+      paint();
+    },
+    reveal() {
+      if (nav.hidden) api.toggle();
+      (changes?.querySelector<HTMLElement>('button.change') ?? nav.querySelector<HTMLElement>('button'))?.focus();
     },
     toggle() {
       if (peek.narrow()) {

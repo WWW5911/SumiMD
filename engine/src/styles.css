@@ -53,7 +53,7 @@ body.find-open { --find-h: 44px; }
 .md-block > :first-child { margin-top: 0; }
 .md-block > :last-child { margin-bottom: 0; }
 .md-block.md-heading { margin-top: 1.6em; } /* engine-tagged type; :has() cost ~90 ms at 1 MB */
-.md-block:first-child { margin-top: 0; }
+.md-block:first-of-type { margin-top: 0; } /* of-type: review UI (a details ghost, the pill appended last) never counts */
 
 /* --- Text ------------------------------------------------------------------------ */
 
@@ -496,22 +496,53 @@ html.export-shot .md-block { content-visibility: visible; }
 html.export-shot body.with-outline, html.export-shot body.with-related { --side: 64px; }
 
 /* --- Changes since last read (Task 42, review.ts) -------------------------------------------------------------
-   New and changed blocks carry a bar in the left margin (green / amber) and a faint tint; removed blocks sit where
-   they were, collapsed, struck through. Never printed or exported. */
-.review-bar { display: flex; align-items: center; gap: 12px; max-width: var(--measure); margin: 0 auto 1.2em; padding: 8px 12px;
-  font: 13px/1.4 var(--font-ui); color: var(--fg); background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; box-sizing: border-box; }
-.review-bar span { flex: 1; }
-.review-bar button { font: 600 12px var(--font-ui); padding: 4px 10px; border: 0; border-radius: 6px; cursor: pointer; color: var(--accent); background: var(--accent-soft); }
+   Takes no layout (Task 19's promise: a reload never moves the page): new and changed blocks get a bar in the left
+   margin (green / amber) and a faint tint; a removal is a zero-height marker in the margin where the text was, which
+   expands only when opened; the summary is a pill fixed at the bottom of the window. Never printed or exported. */
+.review-bar { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 9; display: flex; align-items: center;
+  gap: 10px; max-width: calc(100vw - 48px); padding: 6px 6px 6px 14px; font: 13px/1.4 var(--font-ui); color: var(--fg);
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; box-shadow: var(--shadow-pop); box-sizing: border-box; }
+.review-bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.review-bar button { font: 600 12px var(--font-ui); padding: 4px 12px; border: 0; border-radius: 999px; cursor: pointer; color: var(--accent); background: var(--accent-soft); white-space: nowrap; }
 .review-bar button:hover, .review-bar button:focus-visible { color: var(--bg); background: var(--accent); }
 /* The bar: two stacked shadows — a 3 px strip 9–12 px left of the block, the page colour over the gap — full height,
    no layout change (the text stays exactly on the column). */
-.md-block.review-added, .md-block.review-changed, .review-deleted { --bar: var(--alert-tip); box-shadow: -9px 0 0 0 var(--bg), -12px 0 0 0 var(--bar); border-radius: 0 4px 4px 0; }
+.md-block.review-added, .md-block.review-changed { --bar: var(--alert-tip); box-shadow: -9px 0 0 0 var(--bg), -12px 0 0 0 var(--bar); border-radius: 0 4px 4px 0; }
 .md-block.review-added { background: color-mix(in srgb, var(--alert-tip) 5%, transparent); }
 .md-block.review-changed { --bar: var(--alert-warning); background: color-mix(in srgb, var(--alert-warning) 5%, transparent); }
-.review-deleted { --bar: var(--alert-caution); max-width: var(--measure); margin: 0.6em auto; font-family: var(--font-ui); }
-.review-deleted > summary { cursor: pointer; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--alert-caution); list-style-position: inside; }
+/* Closed: out of the flow (absolute at its static position) — margins around it behave as if it weren't there. */
+.review-deleted { position: absolute; left: 0; right: 0; max-width: var(--measure); height: 0; margin: 0 auto; font-family: var(--font-ui); }
+.md-doc { position: relative; }
+.review-deleted > summary { position: absolute; left: -30px; top: -9px; width: 18px; height: 18px; list-style: none; cursor: pointer;
+  border-radius: 50%; color: var(--bg); background: var(--alert-caution); font: 700 13px/18px var(--font-ui); text-align: center; }
+.review-deleted > summary::-webkit-details-marker { display: none; }
+.review-deleted > summary::before { content: "−"; }
+.review-deleted > summary:focus-visible { outline: 2px solid var(--alert-caution); outline-offset: 2px; }
+.review-deleted .review-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* for screen readers */
+.review-deleted[open] { position: relative; height: auto; margin: 0.6em auto; box-shadow: -9px 0 0 0 var(--bg), -12px 0 0 0 var(--alert-caution); }
 .review-deleted .review-old { opacity: 0.6; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--alert-caution) 60%, transparent); }
-.review-deleted .review-old .md-block { content-visibility: visible; max-width: none; }
+.review-deleted .ghost-block { margin-block: 0.6em; }
 @media print { .review-bar, .review-deleted { display: none !important; } .md-block.review-added, .md-block.review-changed { box-shadow: none; background: none; } }
 html.export-shot :is(.review-bar, .review-deleted) { display: none !important; }
 html.export-shot .md-block:is(.review-added, .review-changed) { box-shadow: none; background: none; }
+
+/* --- Change list + follow (Task 43, changes.ts) ------------------------------------------------------------- */
+.related .rel-changes { margin-bottom: 28px; }
+.related .changes-head { display: flex; align-items: center; justify-content: space-between; }
+.related .follow-toggle { font: 600 11px var(--font-ui); padding: 2px 8px; border-radius: 999px; cursor: pointer; color: var(--muted);
+  background: none; border: 1px solid var(--rule); }
+.related .follow-toggle[aria-pressed="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+.related .change { position: relative; padding-left: 18px; }
+.related .change::before { content: ""; position: absolute; left: 7px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; }
+.related .change-changed::before { background: var(--alert-warning); }
+.related .change-added::before { background: var(--alert-tip); }
+.related .change-removed::before { background: var(--alert-caution); }
+.related .change-removed { color: var(--muted); text-decoration: line-through; }
+.review-bar .review-list { color: var(--fg); background: none; border: 1px solid var(--rule); }
+@keyframes mdv-flash { from { outline-color: var(--accent); } to { outline-color: transparent; } }
+.change-flash { outline: 2px solid transparent; outline-offset: 4px; animation: mdv-flash 1.2s ease-out; border-radius: 4px; }
+.spine-changes { position: absolute; left: 0; top: 0; width: 3px; height: 100%; pointer-events: none; }
+.spine-changes[hidden] { display: none; }
+.tab.updated .tab-label::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; vertical-align: 2px;
+  border-radius: 50%; background: var(--accent); }
+.review-deleted .ghost-heading { font: 600 1.1em/1.3 var(--font-display); margin: 0.4em 0; }

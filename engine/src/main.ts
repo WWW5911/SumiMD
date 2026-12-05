@@ -18,6 +18,7 @@ import { bindDropOverlay, errorScreen, welcomeScreen, type ScreenMessage } from 
 import { finishExport, prepareExport, showExportDialog, standaloneHtml } from './exporter';
 import { retryBlocked, showBlocked } from './images';
 import { applyReview, clearReview } from './review';
+import { bindChanges } from './changes';
 import { bindShortcuts } from './shortcuts';
 import { bindSpine } from './spine';
 import { wake } from './wake';
@@ -28,6 +29,7 @@ const tabs = new Tabs(document.getElementById('doc')!, (fresh) => {
   if (!fresh && tabs.active) wake(tabs.active.root, ':scope > .md-block'); // a tab detached mid-wake finishes now
   if (!fresh) outline.refresh(); // a new document builds its outline after its first paint (show)
   spine.refresh();
+  showChanges(); // the new tab's change list (Task 43)
 });
 const active = () => tabs.active;
 const find = bindFind(() => active()?.root ?? null);
@@ -119,20 +121,32 @@ function toggleMath(): void {
  */
 // Task 42: per file, the source last read (from the host). Reviewed once the complete document has painted.
 const baselines = new Map<string, string>();
+const changes = bindChanges(() => active()?.root);
+/** The active tab's changes: the related panel's list and the spine's marks (Task 43). */
+function showChanges(): void {
+  related.setChanges(changes.section());
+  spine.refresh();
+}
 function review(path: string): void {
   const tab = tabs.get(path);
   const baseline = baselines.get(path);
   if (!tab) return;
-  if (baseline === undefined) return clearReview(tab.root);
-  applyReview(tab.root, tab.blocks, baseline, path, tab.base, () => baselines.delete(path));
+  if (baseline === undefined || baseline === tab.markdown) clearReview(tab.root);
+  else applyReview(tab.root, tab.blocks, baseline, path, tab.base, {
+    read: () => { baselines.set(path, tab.markdown); showChanges(); }, // this version is now "read"
+    list: () => related.reveal(),
+  });
+  if (tab === tabs.active) { showChanges(); changes.refollow(); }
 }
 
 function show(doc: LoadDocument, quiet = false, since?: number): void {
   const host = document.getElementById('doc');
   if (!host) return;
   if (doc.path) {
+    // The host's baseline (last read on this machine), else — for a document just opened — this version: changes
+    // made while it's open (an agent writing to it) count from here. A live reload keeps the baseline it has.
     if (doc.baseline !== undefined) baselines.set(doc.path, doc.baseline);
-    else baselines.delete(doc.path);
+    else if (!tabs.get(doc.path)) baselines.set(doc.path, doc.markdown);
   }
   // After the frame that paints this document (rAF, then a task): measure load → painted (tools/e2e,
   // Task 20), then build the outline — built in the same frame it added ~0.3 s to a 1 MB first paint
@@ -182,6 +196,8 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
   const prev: Rendered = { markdown: tab.markdown, blocks: tab.blocks };
   const { changed } = patchBlocks(tab.root, prev, view, doc.markdown);
   if (!quiet) markChanged(changed); // in a background tab the fade plays when the tab is shown again
+  if (!quiet && !isActive) { tab.updated = true; tabs.paint(); } // Task 43: a dot until it's viewed
+  const followed = isActive && !quiet && changes.followed(changed); // Task 43 follow mode
   const next: Rendered = { markdown: doc.markdown, blocks: view.blocks };
   tab.markdown = next.markdown;
   tab.blocks = next.blocks;
@@ -193,7 +209,9 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
     tab.saved = j >= 0 ? { index: j, top: tab.saved.top } : undefined;
   }
 
-  if (anchor && anchor.el.isConnected) {
+  if (followed) {
+    // Follow mode already went to the change: don't pull the reader back.
+  } else if (anchor && anchor.el.isConnected) {
     window.scrollBy(0, anchor.el.getBoundingClientRect().top - anchor.top); // same node: exact
   } else if (anchor) {
     const j = matchBlock(prev, anchor.index, next); // the anchor block itself was edited
