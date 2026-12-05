@@ -19,6 +19,11 @@ import { finishExport, prepareExport, showExportDialog, standaloneHtml } from '.
 import { retryBlocked, showBlocked } from './images';
 import { applyReview, clearReview } from './review';
 import { bindChanges } from './changes';
+import { numberXrefs } from './core/crossref';
+
+/** Task 47: number figures / tables / equations and fill references — only documents that use them pay for it. */
+const XREF_HINT = /\{#(?:fig|tbl|eq):|@(?:fig|tbl|eq):/;
+const numbered = (root: Element, markdown: string) => { if (XREF_HINT.test(markdown)) numberXrefs(root); };
 import { askComment, decorate, newNote, parseNotes, place, promptText, saveNotes, sourceOf, type Note } from './annotations';
 import { blockSpan } from './copy';
 import { goTo } from './changes';
@@ -103,6 +108,7 @@ function toggleMath(): void {
   setMathMode(mode);
   for (const tab of tabs.list) {
     const view = renderDocument(tab.markdown, mode, tab.base);
+    numbered(view.root, tab.markdown);
     const at = tabs.replaceRoot(tab, view.root, view.blocks);
     if (baselines.has(tab.path)) review(tab.path);
     if (mode === 'strict') {
@@ -248,6 +254,7 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
     if (cut < doc.markdown.length) {
       const prefix = doc.markdown.slice(0, cut);
       const first = renderDocument(prefix, mode, doc.base);
+      numbered(first.root, prefix);
       // Definitions further down can change how prefix links/footnotes render: then keep nothing.
       const late = hasLateDefinitions(doc.markdown, cut);
       const blocks = late ? first.blocks.map((b) => ({ ...b, key: `partial:${b.key}` })) : first.blocks;
@@ -260,6 +267,7 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
     }
   }
   const view = renderDocument(doc.markdown, mode, doc.base);
+  numbered(view.root, doc.markdown);
 
   if (!tab || doc.path === '') {
     // A document not open yet (or the welcome / error page): a new tab, from the top.
@@ -274,6 +282,7 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
   const anchor = isActive ? topAnchor(tab.root) : undefined;
   const prev: Rendered = { markdown: tab.markdown, blocks: tab.blocks };
   const { changed } = patchBlocks(tab.root, prev, view, doc.markdown);
+  numbered(tab.root, doc.markdown); // kept blocks may hold stale numbers (a figure inserted above)
   if (!quiet) markChanged(changed); // in a background tab the fade plays when the tab is shown again
   if (!quiet && !isActive) { tab.updated = true; tabs.paint(); } // Task 43: a dot until it's viewed
   const followed = isActive && !quiet && changes.followed(changed); // Task 43 follow mode

@@ -636,6 +636,37 @@ Check 'annotate-44' {
   }
 }
 
+Check 'crossref-47' {
+  # Task 47: pandoc-crossref labels / references: numbered, clickable, unresolved flagged, renumbered on live reload,
+  # same numbers in both math channels.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $doc = "$Run\xref47.md"
+  $filler = (1..30 | ForEach-Object { "Filler paragraph $_ so the figure is below the fold." }) -join "`n`n"
+  $md = "# Cross-refs`n`nSee @fig:arch, @tbl:runs and @eq:clip. Missing: @fig:none.`n`n$filler`n`n![Architecture](arch.png){#fig:arch}`n`n| a | b |`n|---|---|`n| 1 | 2 |`n`n: Runs {#tbl:runs}`n`n`$`$ x = y + 1 `$`$ {#eq:clip}`n"
+  [IO.File]::WriteAllText($doc, $md, $utf8)
+  $state = 'JSON.stringify({ refs: [...document.querySelectorAll("#doc a.xref")].map((a) => a.textContent), missing: document.querySelectorAll("#doc a.xref-missing").length, fig: document.querySelector("#doc .xref-caption")?.textContent, eq: document.querySelector("#doc .xref-eq > .xref-no")?.textContent })'
+  $app = Start-App $Exe $Run $doc
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc a.xref")' } 15000) "document not rendered"
+    $s = (Js $app $state) | ConvertFrom-Json
+    Assert (($s.refs -join '|') -eq 'Figure 1|Table 1|(1)|@fig:none' -and $s.missing -eq 1 -and $s.fig -eq 'Figure 1: Architecture' -and $s.eq -eq '(1)') "numbering: $($s | ConvertTo-Json -Compress)"
+    # Click a reference: the figure comes into view.
+    $null = Js $app 'document.querySelector("#doc a.xref").click(); true'
+    Assert (Wait-Until { $t = Js $app 'Math.round(document.getElementById("xref-fig:arch").getBoundingClientRect().top)'; $t -ge -5 -and $t -lt (Js $app 'innerHeight') } 3000) "clicking @fig:arch did not jump to the figure"
+    # Live reload: a figure inserted above renumbers the kept one and its reference.
+    [IO.File]::WriteAllText($doc, $md.Replace("# Cross-refs`n", "# Cross-refs`n`n![Overview](o.png){#fig:overview}`n"), $utf8)
+    Assert (Wait-Until { (Js $app 'document.querySelector("#doc a.xref").textContent') -eq 'Figure 2' } 5000) "reference not renumbered after the live reload: $(Js $app 'document.querySelector("#doc a.xref").textContent')"
+    Assert ((Js $app '[...document.querySelectorAll("#doc .xref-caption")].map((e) => e.textContent).join("|")') -eq 'Figure 1: Overview|Figure 2: Architecture') "captions not renumbered"
+    # Strict math: the equation keeps its number.
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+m'
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .xref-eq mjx-container, #doc .xref-eq svg")' } 15000) "strict math did not render"
+    Assert ((Js $app 'document.querySelector("#doc .xref-eq > .xref-no").textContent') -eq '(1)') "equation number lost in strict mode"
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+m'   # back to fast (remembered setting)
+    Start-Sleep -Milliseconds 500
+    "Figure / Table / (n) numbered, unresolved flagged, click jumps, renumbered on live reload, strict math keeps numbers"
+  } finally { Stop-App $app }
+}
+
 Check 'copy-17' {
   # Uses the real clipboard: the user's text is saved first and put back afterwards.
   $saved = Get-Clipboard -Raw -ErrorAction SilentlyContinue
