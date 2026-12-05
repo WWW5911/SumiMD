@@ -37,7 +37,9 @@ function taskLists(md: Parser): void {
 
       first.content = first.content.slice(m[0].length);
       const box = new state.Token('task_checkbox', 'input', 0);
-      box.meta = { checked: m[1] !== ' ' };
+      // Task 52: named by its item's text — a screen reader says "done, checkbox, checked", not just "checkbox".
+      const label = t[i].children!.filter((c) => c.type === 'text' || c.type === 'code_inline').map((c) => c.content).join('').trim();
+      box.meta = { checked: m[1] !== ' ', label };
       t[i].children!.unshift(box);
       t[i - 2].attrJoin('class', m[1] !== ' ' ? 'task-list-item done' : 'task-list-item');
 
@@ -52,7 +54,7 @@ function taskLists(md: Parser): void {
     }
   });
   md.renderer.rules.task_checkbox = (tokens, idx) =>
-    `<input type="checkbox" disabled${tokens[idx].meta?.checked ? ' checked' : ''}>`;
+    `<input type="checkbox" disabled${tokens[idx].meta?.checked ? ' checked' : ''} aria-label="${md.utils.escapeHtml(String(tokens[idx].meta?.label ?? ''))}">`;
 }
 
 /**

@@ -30,6 +30,25 @@ beforeEach(() => {
 });
 
 describe('tabs', () => {
+  it('the ARIA tab pattern: the label is the tab, one tab stop, arrows / Home / End switch, Delete closes (Task 52)', () => {
+    for (const p of ['C:\\d\\a.md', 'C:\\d\\b.md', 'C:\\d\\c.md']) tabs.add(tab(p));
+    const labels = () => [...document.querySelectorAll<HTMLElement>('.tabbar .tab-label')];
+    expect(labels().map((l) => [l.getAttribute('role'), l.getAttribute('aria-selected'), l.tabIndex])).toEqual([
+      ['tab', 'false', -1], ['tab', 'false', -1], ['tab', 'true', 0]]);
+    expect(document.querySelector('.tabbar .tab')?.getAttribute('role')).toBe('presentation');
+    const press = (k: string) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    labels()[2].focus();
+    press('ArrowRight'); // wraps
+    expect([tabs.active!.path, document.activeElement?.textContent]).toEqual(['C:\\d\\a.md', 'a.md']);
+    press('End');
+    expect(tabs.active!.path).toBe('C:\\d\\c.md');
+    press('ArrowLeft');
+    expect(tabs.active!.path).toBe('C:\\d\\b.md');
+    press('Delete');
+    expect(names()).toEqual(['a.md', 'c.md']);
+    expect(document.activeElement?.getAttribute('aria-selected')).toBe('true');
+  });
+
   it('a real document replaces the welcome placeholder; one tab shows no strip', () => {
     tabs.add(tab(''));
     tabs.add(tab('C:\\d\\a.md'));

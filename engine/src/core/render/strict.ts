@@ -22,12 +22,14 @@ import { SVG } from 'mathjax-full/js/output/svg.js';
 import { browserAdaptor } from 'mathjax-full/js/adaptors/browserAdaptor.js';
 import { RegisterHTMLHandler } from 'mathjax-full/js/handlers/html.js';
 import { SafeHandler } from 'mathjax-full/js/ui/safe/SafeHandler.js';
+import { AssistiveMmlHandler } from 'mathjax-full/js/a11y/assistive-mml.js';
 import { AllPackages } from 'mathjax-full/js/input/tex/AllPackages.js';
 
 export const PACKAGES = AllPackages.filter((p) => !['setoptions', 'noerrors', 'require', 'autoload'].includes(p));
 
 const adaptor = browserAdaptor();
-SafeHandler(RegisterHTMLHandler(adaptor));
+// Task 52: each formula also carries hidden MathML (mjx-assistive-mml) that screen readers read; the SVG is aria-hidden.
+AssistiveMmlHandler(SafeHandler(RegisterHTMLHandler(adaptor)));
 const tex = new TeX({
   packages: PACKAGES,
   tags: 'ams',

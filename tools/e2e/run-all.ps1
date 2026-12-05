@@ -702,6 +702,73 @@ Check 'copy-office-48' {
   }
 }
 
+Check 'a11y-52' {
+  # Task 52: what assistive technology gets. The accessibility tree (what Narrator / UI Automation read): tabs as a
+  # tablist, panels as named navigation, formulas as MathML, no unnamed control. Keyboard only: Tab reaches every
+  # panel, the tab strip is one stop with arrows inside, find opens and closes. High Contrast (emulated - the
+  # user's Windows theme is never switched): focus shows as a real outline, task boxes stay readable.
+  $a = "$Run\a52"
+  New-Item -ItemType Directory $a -Force | Out-Null
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $sections = (1..6 | ForEach-Object { "## Section $_`n`nParagraph $_ with enough words to make the section a real section of the page.`n" }) -join "`n"
+  [IO.File]::WriteAllText("$a\a.md", "# Accessible`n`nA [link](b.md) and a formula `$x^2 + y^2`$.`n`n- [x] done`n- [ ] todo`n`n" + '```js' + "`nconst n = 1;`n" + '```' + "`n`n$sections", $utf8)
+  [IO.File]::WriteAllText("$a\b.md", "# Second`n`nBack to [a](a.md).`n", $utf8)
+  $app = Start-App $Exe $Run "$a\a.md"
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .katex")' } 15000) "document not rendered"
+    $null = Js $app 'document.querySelector("#doc a[href=\"b.md\"]").click(); true'
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll(".tabbar .tab").length') -eq 2 } 5000) "second tab did not open"
+    $null = Js $app 'document.querySelector(".tabbar .tab-label").click(); true'
+    Assert (Wait-Until { (Get-Title $app) -like 'a.md*' } 5000) "a.md not in front"
+    # Open whichever panel is closed (at a wide window the outline is docked open already; the shortcuts toggle).
+    if (Js $app 'document.querySelector("nav.outline").hidden') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+o' }
+    if (Js $app 'document.querySelector("nav.related").hidden') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+f' }
+    Assert (Wait-Until { Js $app '!document.querySelector("nav.outline").hidden && !document.querySelector("nav.related").hidden' } 5000) "panels did not open"
+
+    # 1. The accessibility tree.
+    $ax = @(Invoke-Cdp $app 'ax')
+    $has = { param($role, $name) [bool]($ax | Where-Object { $_[0] -eq $role -and ($null -eq $name -or $_[1] -eq $name) }) }
+    foreach ($want in @(@('tablist', 'Open documents'), @('tab', 'a.md'), @('tab', 'b.md'), @('navigation', 'Outline'), @('navigation', 'Related files'), @('MathMLMath', $null))) {
+      Assert (& $has $want[0] $want[1]) "accessibility tree has no $($want[0]) '$($want[1])'"
+    }
+    $unnamed = @($ax | Where-Object { $_[0] -in @('button', 'link', 'tab', 'textbox', 'checkbox', 'searchbox') -and -not $_[1].Trim() } | ForEach-Object { $_[0] })
+    Assert ($unnamed.Count -eq 0) "unnamed controls: $($unnamed -join ', ')"
+
+    # 2. Keyboard only. Tab around the whole page and note where focus lands.
+    $where = '(() => { const e = document.activeElement; if (!e || e === document.body) return "body"; const r = e.closest(".tabbar") ? "tabs" : e.closest("nav.outline") ? "outline" : e.closest("nav.related") ? "related" : e.closest(".spine, .panel-toggle") ? "toggles" : e.closest("#doc") ? "doc" : "other"; return r + ":" + (e.getAttribute("aria-label") || e.textContent.trim().slice(0, 24) || e.tagName); })()'
+    $null = Js $app 'document.activeElement?.blur(); true'
+    $stops = @()
+    for ($i = 0; $i -lt 70; $i++) { $null = Invoke-Cdp $app 'key' 'tab'; $stops += Js $app $where }
+    $regions = @($stops | ForEach-Object { $_.Split(':')[0] } | Select-Object -Unique)
+    foreach ($r in 'tabs', 'outline', 'related', 'doc') { Assert ($regions -contains $r) "Tab never reached the $r ($($stops -join ' | '))" }
+    $tabStops = @($stops | Where-Object { $_ -like 'tabs:*' } | Select-Object -Unique)
+    Assert ($tabStops.Count -eq 1 -and $tabStops[0] -eq 'tabs:a.md') "the tab strip is not one stop: $($tabStops -join ', ')"
+    $null = Js $app 'document.querySelector(".tab-label[aria-selected=\"true\"]").focus(); true'
+    $null = Invoke-Cdp $app 'key' 'arrowright'
+    Assert (Wait-Until { (Get-Title $app) -like 'b.md*' } 3000) "ArrowRight in the tab strip did not switch: '$(Get-Title $app)'"
+    $null = Invoke-Cdp $app 'key' 'arrowleft'
+    Assert (Wait-Until { (Get-Title $app) -like 'a.md*' } 3000) "ArrowLeft did not switch back"
+    $null = Invoke-Cdp $app 'key' 'ctrl+f'
+    Assert (Wait-Until { Js $app 'document.activeElement === document.querySelector(".find-bar input")' } 3000) "Ctrl+F did not focus the find field"
+    $null = Invoke-Cdp $app 'key' 'escape'
+    Assert (Wait-Until { Js $app 'document.querySelector(".find-bar").hidden' } 3000) "Escape did not close find"
+
+    # 3. High Contrast, emulated (dark = High Contrast Black, light = White).
+    $probe = '(() => { const l = document.querySelector(".tab-label[aria-selected=\"true\"]"); l.focus(); const s = getComputedStyle(l); const cb = document.querySelector(".task-list-item input:checked"); return JSON.stringify({ forced: matchMedia("(forced-colors: active)").matches, focus: s.outlineStyle + " " + s.outlineWidth, box: getComputedStyle(cb).appearance }); })()'
+    foreach ($scheme in 'dark', 'light') {
+      $hc = (Invoke-Cdp $app 'eval-as' "1280x800 $scheme forced -- $probe") | ConvertFrom-Json
+      Assert ($hc.forced -and $hc.focus -eq 'solid 2px' -and $hc.box -eq 'auto') "High Contrast ($scheme): $($hc | ConvertTo-Json -Compress)"
+    }
+    $shots = Join-Path $Repo 'tools\design\out\task52'   # for review (git-ignored)
+    New-Item -ItemType Directory $shots -Force | Out-Null
+    foreach ($scheme in 'dark', 'light') { $null = Invoke-Cdp $app 'shot' "$shots\high-contrast-$scheme.png|1280x800 $scheme forced" }
+    "tree: tablist + tabs, Outline / Related navigation, MathML, 0 unnamed controls; keyboard: $($stops.Count) Tab stops over tabs/outline/related/doc, strip = 1 stop, arrows switch, find opens/closes; High Contrast Black/White: 2px focus outline, native task boxes"
+  } finally {
+    $null = Js $app 'localStorage.removeItem("mdv.outline"); localStorage.setItem("mdv.related", "0"); true'   # leave the shared test profile as found
+    Stop-App $app
+  }
+}
+
 Check 'vault-51' {
   # Task 51: an Obsidian vault, read-only. Wikilinks open by name (Obsidian's resolution), ![[note#heading]] embeds the
   # section, ![[pic.png]] finds the attachment, a cycle and an embed reaching outside the vault render nothing of the
@@ -909,7 +976,7 @@ Check 'tabs-18a' {
   [IO.File]::WriteAllText("$Run\ta.md", "# Doc A`n`n[to b](tb.md)`n`n$long", $utf8)
   [IO.File]::WriteAllText("$Run\tb.md", "# Doc B`n`nshort`n", $utf8)
   $app = Start-App $Exe $Run "$Run\ta.md"
-  $tabs = 'JSON.stringify([...document.querySelectorAll(".tabbar .tab")].map((t) => (t.getAttribute("aria-selected") === "true" ? "*" : "") + t.querySelector(".tab-label").textContent))'
+  $tabs = 'JSON.stringify([...document.querySelectorAll(".tabbar .tab")].map((t) => (t.querySelector(".tab-label").getAttribute("aria-selected") === "true" ? "*" : "") + t.querySelector(".tab-label").textContent))'
   $partTop = '"top:" + Math.round(document.getElementById("user-content-part-20").getBoundingClientRect().top)'
   try {
     Assert (Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000) "document not rendered"

@@ -42,7 +42,9 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
   const apply = () => {
     nav.hidden = !(open || peek.isOpen());
     doc.body.classList.toggle('with-related', open);
-    doc.body.classList.toggle('related-shown', !nav.hidden && (peek.isOpen() || !peek.narrow())); // toggle lit = on screen
+    const shown = !nav.hidden && (peek.isOpen() || !peek.narrow());
+    doc.body.classList.toggle('related-shown', shown); // toggle lit = on screen
+    doc.querySelector('.toggle-related')?.setAttribute('aria-expanded', String(shown)); // Task 52: its state, for screen readers
   };
 
   const entry = (e: RelatedEntry, current: string): HTMLLIElement => {

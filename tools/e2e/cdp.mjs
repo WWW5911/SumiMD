@@ -9,6 +9,8 @@
 //   node cdp.mjs <port> eval-as <b64 "WxH scheme -- js"> -> evaluate under emulated viewport/colour scheme
 //   node cdp.mjs <port> shot <b64 path[|WxH dark|light [reduce]]> -> viewport screenshot (PNG), optionally emulated
 //   node cdp.mjs <port> errors                -> reload; uncaught exceptions + console/log errors
+//   node cdp.mjs <port> ax                    -> the accessibility tree as [role, name] pairs
+//   (eval-as / shot: a third word "forced" emulates Windows High Contrast; "reduce" reduced motion)
 //
 // Arguments are base64 so callers never fight shell quoting (PowerShell 5.1 strips quotes).
 const [port, cmd, arg] = process.argv.slice(2);
@@ -81,7 +83,9 @@ if (cmd === 'eval') {
   const name = parts.pop();
   const modifiers = (parts.includes('alt') ? 1 : 0) | (parts.includes('ctrl') ? 2 : 0) | (parts.includes('shift') ? 8 : 0);
   const named = { enter: ['Enter', 'Enter', 13], escape: ['Escape', 'Escape', 27], tab: ['Tab', 'Tab', 9],
-    pageup: ['PageUp', 'PageUp', 33], pagedown: ['PageDown', 'PageDown', 34] };
+    pageup: ['PageUp', 'PageUp', 33], pagedown: ['PageDown', 'PageDown', 34], home: ['Home', 'Home', 36], end: ['End', 'End', 35],
+    arrowleft: ['ArrowLeft', 'ArrowLeft', 37], arrowup: ['ArrowUp', 'ArrowUp', 38], arrowright: ['ArrowRight', 'ArrowRight', 39],
+    arrowdown: ['ArrowDown', 'ArrowDown', 40], delete: ['Delete', 'Delete', 46], space: [' ', 'Space', 32] };
   const [key, code, vk] = named[name] ?? (/^f\d+$/.test(name) ? [name.toUpperCase(), name.toUpperCase(), 111 + Number(name.slice(1))]
     : [modifiers & 8 ? name.toUpperCase() : name, `Key${name.toUpperCase()}`, name.toUpperCase().charCodeAt(0)]);
   const ev = { modifiers, key, code, windowsVirtualKeyCode: vk };
@@ -97,6 +101,7 @@ if (cmd === 'eval') {
   await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   const features = scheme === 'none' ? [] : [{ name: 'prefers-color-scheme', value: scheme }];
   if (motion === 'reduce') features.push({ name: 'prefers-reduced-motion', value: 'reduce' });
+  if (motion === 'forced') features.push({ name: 'forced-colors', value: 'active' }); // Windows High Contrast, emulated
   await call('Emulation.setEmulatedMedia', { features });
   await new Promise((r) => setTimeout(r, 400));
   const r = await evaluate(text.slice(cut + 2));
@@ -123,6 +128,7 @@ if (cmd === 'eval') {
     const features = [];
     if (scheme !== 'none') features.push({ name: 'prefers-color-scheme', value: scheme });
     if (motion === 'reduce') features.push({ name: 'prefers-reduced-motion', value: 'reduce' });
+    if (motion === 'forced') features.push({ name: 'forced-colors', value: 'active' }); // Windows High Contrast, emulated
     await call('Emulation.setEmulatedMedia', { features });
     await new Promise((r) => setTimeout(r, 600)); // relayout + re-anchor
   }
@@ -130,6 +136,12 @@ if (cmd === 'eval') {
   const { writeFileSync } = await import('node:fs');
   writeFileSync(path, Buffer.from(r.result.data, 'base64'));
   ws.close(); out({ ok: true, value: path });
+} else if (cmd === 'ax') {
+  // Chromium's accessibility tree (what Narrator / UI Automation get): [role, name] of every named or structural node.
+  await call('Accessibility.enable', {});
+  const r = await call('Accessibility.getFullAXTree', {});
+  const nodes = (r.result?.nodes ?? []).filter((n) => !n.ignored).map((n) => [n.role?.value ?? '', String(n.name?.value ?? '').slice(0, 80)]);
+  ws.close(); out({ ok: true, value: nodes });
 } else if (cmd === 'errors') {
   const errors = [];
   ws.addEventListener('message', (ev) => {

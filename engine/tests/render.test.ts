@@ -54,9 +54,9 @@ describe('rendering — GFM task lists', () => {
   it('tight list: checkboxes, disabled, state from [ ]/[x], marker removed', () => {
     const root = render('- [x] done\n- [ ] todo\n- plain');
     const boxes = [...root.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
-    expect(boxes.map((b) => [b.checked, b.disabled])).toEqual([
-      [true, true],
-      [false, true],
+    expect(boxes.map((b) => [b.checked, b.disabled, b.getAttribute('aria-label')])).toEqual([
+      [true, true, 'done'], // named by the item (Task 52): "done, checkbox, checked"
+      [false, true, 'todo'],
     ]);
     const items = [...root.querySelectorAll('li')].map((li) => li.textContent);
     expect(items).toEqual(['done', 'todo', 'plain']);

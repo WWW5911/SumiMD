@@ -235,13 +235,13 @@ dl dd { margin: 0.1em 0 0 1.4em; }
 .tabbar[hidden] { display: none; }
 .tab { position: relative; display: flex; align-items: center; height: 32px; max-width: 240px; padding-inline: 4px 2px;
   border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; font-size: 0.86rem; }
-.tab[aria-selected="true"] { background: var(--bg); border-color: var(--rule); margin-bottom: -1px; height: 33px; }
-.tab[aria-selected="true"]::before { content: ""; position: absolute; inset: -1px -1px auto; height: 2px; border-radius: 8px 8px 0 0; background: var(--accent); }
+.tab.active { background: var(--bg); border-color: var(--rule); margin-bottom: -1px; height: 33px; }
+.tab.active::before { content: ""; position: absolute; inset: -1px -1px auto; height: 2px; border-radius: 8px 8px 0 0; background: var(--accent); }
 .tab button { font: inherit; border: 0; background: none; cursor: pointer; color: var(--muted); padding: 4px 8px; border-radius: var(--radius); }
 .tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tab[aria-selected="true"] .tab-label { color: var(--fg); font-weight: 600; }
+.tab.active .tab-label { color: var(--fg); font-weight: 600; }
 .tab-close { width: 22px; height: 22px; padding: 0 !important; line-height: 1; opacity: 0; }
-.tab:hover .tab-close, .tab[aria-selected="true"] .tab-close, .tab-close:focus-visible { opacity: 1; }
+.tab:hover .tab-close, .tab.active .tab-close, .tab-close:focus-visible { opacity: 1; }
 .tab-close:hover, .tab button:focus-visible { color: var(--fg); background: var(--code-bg); }
 @media print { .tabbar { display: none !important; } }
 
@@ -602,3 +602,31 @@ a.xref.xref-missing { color: var(--alert-caution); border-bottom-color: var(--al
 /* Foldable callouts ([!type]- / +): a native <details>; the title is the summary. */
 details.markdown-alert > summary.markdown-alert-title { float: none; display: list-item; cursor: pointer; margin: 0; }
 details.markdown-alert[open] > summary.markdown-alert-title { margin-bottom: 0.45em; }
+/* --- Windows High Contrast (Task 52) -------------------------------------------------------------------------
+   Forced colours replace every colour with the user's system palette and drop box-shadows, so whatever was shown
+   only by a tint or a shadow needs a border / outline in system colours (the one place they're right: they ARE the
+   user's chosen colours, not design tokens). Text, borders and SVG strokes already follow the palette. */
+@media (forced-colors: active) {
+  /* Focus: most controls show focus as a tint, which the palette removes — a real outline everywhere. */
+  :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
+  ::highlight(find) { background: Mark; color: MarkText; }
+  ::highlight(find-current) { background: Highlight; color: HighlightText; }
+  /* Current / selected / on states. */
+  .outline a.current, .related .rel-current { border-left: 3px solid Highlight; }
+  .tab.active { border-color: Highlight; }
+  .tab.active::before { background: Highlight; forced-color-adjust: none; }
+  .tab.updated .tab-label::after { background: Highlight; forced-color-adjust: none; }
+  body.outline-shown .toggle-outline, body.related-shown .toggle-related,
+  .related .follow-toggle[aria-pressed="true"] { outline: 1px solid Highlight; }
+  dialog.export .seg input:checked + span { outline: 2px solid Highlight; outline-offset: -2px; }
+  .find-bar input:focus { outline: 2px solid Highlight; }
+  /* Review marks and comments were shadow bars; outlines don't move the layout either. */
+  .md-block.review-added, .md-block.review-changed { outline: 2px solid Highlight; outline-offset: 6px; }
+  .md-block.annotated { outline: 2px dashed CanvasText; outline-offset: 6px; }
+  .review-deleted[open] { border-left: 3px solid Highlight; }
+  .tag { border: 1px solid CanvasText; }
+  /* The task box draws its tick as a light icon on the accent: on a light palette the tick vanished. Native box. */
+  .task-list-item input[type="checkbox"], .task-list-item input[type="checkbox"]:checked { appearance: auto; background: none; }
+  /* Decorative maps (aria-hidden): keep their own colours so they stay visible. */
+  .spine-map, .find-ticks { forced-color-adjust: none; }
+}

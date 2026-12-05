@@ -43,6 +43,24 @@ export class Tabs {
       if ((e.target as Element).closest('.tab-close')) this.close(el.dataset.path!);
       else this.activate(el.dataset.path!);
     });
+    // Task 52: the tab pattern (WAI-ARIA APG) — one tab stop; arrows / Home / End move and switch, Delete closes.
+    this.bar.addEventListener('keydown', (e) => {
+      const el = (e.target as Element).closest<HTMLElement>('.tab-label');
+      const path = el?.closest<HTMLElement>('[data-path]')?.dataset.path;
+      if (!el || !path || e.ctrlKey || e.altKey || e.metaKey) return;
+      const i = this.list.findIndex((t) => t.path === path);
+      const n = this.list.length;
+      const to = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+      if (to >= 0) {
+        e.preventDefault();
+        this.activate(this.list[to].path);
+        this.bar.querySelector<HTMLElement>('.tab-label[aria-selected="true"]')?.focus();
+      } else if (e.key === 'Delete') {
+        e.preventDefault();
+        this.close(path);
+        this.bar.querySelector<HTMLElement>('.tab-label[aria-selected="true"]')?.focus();
+      }
+    });
     this.bar.addEventListener('auxclick', (e) => {
       const el = (e.target as Element).closest<HTMLElement>('[data-path]');
       if (e.button === 1 && el) this.close(el.dataset.path!);
@@ -137,21 +155,26 @@ export class Tabs {
     this.bar.hidden = !show;
     this.bar.ownerDocument.body.classList.toggle('with-tabs', show);
     this.bar.replaceChildren(...this.list.map((t) => {
+      const on = t === this.active;
       const el = document.createElement('div');
-      el.className = t.updated ? 'tab updated' : 'tab';
+      el.className = `tab${t.updated ? ' updated' : ''}${on ? ' active' : ''}`;
       el.dataset.path = t.path;
-      el.setAttribute('role', 'tab');
-      el.setAttribute('aria-selected', String(t === this.active));
+      el.setAttribute('role', 'presentation'); // the label button is the tab (a tab can't contain other buttons)
       el.title = t.path;
       const label = document.createElement('button');
       label.type = 'button';
       label.className = 'tab-label';
       label.textContent = nameOf(t);
+      label.setAttribute('role', 'tab');
+      label.setAttribute('aria-selected', String(on));
+      label.setAttribute('aria-controls', 'doc');
+      label.tabIndex = on ? 0 : -1; // roving: Tab enters the strip once, arrows move inside it
       if (t.updated) label.setAttribute('aria-label', `${nameOf(t)} (updated)`);
       const x = document.createElement('button');
       x.type = 'button';
       x.className = 'tab-close';
       x.textContent = '×';
+      x.tabIndex = -1; // Delete on the tab closes it; the × stays for the mouse
       x.setAttribute('aria-label', `Close ${nameOf(t)}`);
       el.append(label, x);
       return el;

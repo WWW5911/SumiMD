@@ -19,9 +19,9 @@ interface Outline {
 
 /** Visible text of a heading (KaTeX keeps a hidden MathML copy of each formula: skip it). */
 function headingText(h: Element): string {
-  if (!h.querySelector('.katex-mathml')) return h.textContent?.trim() ?? '';
+  if (!h.querySelector('.katex-mathml, mjx-assistive-mml')) return h.textContent?.trim() ?? '';
   const c = h.cloneNode(true) as Element;
-  c.querySelectorAll('.katex-mathml').forEach((m) => m.remove());
+  c.querySelectorAll('.katex-mathml, mjx-assistive-mml').forEach((m) => m.remove());
   return c.textContent?.trim() ?? '';
 }
 
@@ -44,7 +44,9 @@ export function bindOutline(root: () => Element | null, doc: Document = document
     const enough = items.length > 1;
     nav.hidden = !((open || peek.isOpen()) && enough);
     doc.body.classList.toggle('with-outline', open && enough); // docks only where there's room (CSS)
-    doc.body.classList.toggle('outline-shown', !nav.hidden && (peek.isOpen() || !peek.narrow())); // toggle lit = on screen
+    const shown = !nav.hidden && (peek.isOpen() || !peek.narrow());
+    doc.body.classList.toggle('outline-shown', shown); // toggle lit = on screen
+    doc.querySelector('.toggle-outline')?.setAttribute('aria-expanded', String(shown)); // Task 52: its state, for screen readers
     doc.body.classList.toggle('outline-docked', !nav.hidden && !peek.narrow());
   };
 

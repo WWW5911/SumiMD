@@ -23,13 +23,22 @@ describe('strict channel (MathJax) under hostile TeX', () => {
       const el = texToElement(tex, display);
       const html = el.outerHTML;
       expect(el.querySelector('a, script, foreignObject, img, iframe')).toBeNull();
-      expect(html).not.toMatch(/\son\w+=|javascript:/i);
+      // The hidden MathML for screen readers (Task 52) carries \text{…} as escaped TEXT ("&lt;img … onerror=…"),
+      // so: no handler / javascript: in any attribute, and none in the markup once text nodes are taken out.
+      for (const n of [el, ...el.querySelectorAll('*')]) for (const a of n.attributes) expect(/^on/i.test(a.name) || /javascript:/i.test(a.value), `${n.localName} ${a.name}`).toBe(false);
+      expect(html.replace(/>[^<]*</g, '><')).not.toMatch(/\son\w+=|javascript:/i);
       // The only hrefs left are MathJax's own glyph references inside the SVG.
       for (const n of el.querySelectorAll('*')) {
         for (const a of n.attributes) if (/href$/i.test(a.name)) expect([n.localName, a.value[0]]).toEqual(['use', '#']);
       }
       expect([...el.querySelectorAll('[class]')].every((n) => [...n.classList].every((c) => /^mjx-|^MathJax|^MJX-/.test(c) || c === ''))).toBe(true);
     }
+  });
+
+  it('screen readers get MathML: hidden assistive MathML beside an aria-hidden SVG (Task 52)', () => {
+    const el = texToElement('\\frac{a}{b}', true);
+    expect(el.querySelector('mjx-assistive-mml math mfrac')).not.toBeNull();
+    expect(el.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('a normal formula renders as SVG whose glyph references all resolve inside it', () => {
