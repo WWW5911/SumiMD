@@ -507,7 +507,8 @@ html.export-shot body.with-outline, html.export-shot body.with-related { --side:
 .review-bar button:hover, .review-bar button:focus-visible { color: var(--bg); background: var(--accent); }
 /* The bar: two stacked shadows — a 3 px strip 9–12 px left of the block, the page colour over the gap — full height,
    no layout change (the text stays exactly on the column). */
-.md-block.review-added, .md-block.review-changed { --bar: var(--alert-tip); box-shadow: -9px 0 0 0 var(--bg), -12px 0 0 0 var(--bar); border-radius: 0 4px 4px 0; }
+.md-block.review-added, .md-block.review-changed { --bar: var(--alert-tip); --review-shadow: -9px 0 0 0 var(--bg), -12px 0 0 0 var(--bar); border-radius: 0 4px 4px 0;
+  box-shadow: var(--review-shadow), var(--note-shadow, 0 0 0 0 transparent); }
 .md-block.review-added { background: color-mix(in srgb, var(--alert-tip) 5%, transparent); }
 .md-block.review-changed { --bar: var(--alert-warning); background: color-mix(in srgb, var(--alert-warning) 5%, transparent); }
 /* Closed: out of the flow (absolute at its static position) — margins around it behave as if it weren't there. */
@@ -546,3 +547,25 @@ html.export-shot .md-block:is(.review-added, .review-changed) { box-shadow: none
 .tab.updated .tab-label::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; vertical-align: 2px;
   border-radius: 50%; background: var(--accent); }
 .review-deleted .ghost-heading { font: 600 1.1em/1.3 var(--font-display); margin: 0.4em 0; }
+
+/* --- Comments (Task 44, annotations.ts) ---------------------------------------------------------------------
+   A commented block: a bar in the RIGHT margin (left is the review's), no layout. */
+.md-block.annotated { --note-shadow: 9px 0 0 0 var(--bg), 12px 0 0 0 var(--alert-important); box-shadow: var(--review-shadow, 0 0 0 0 transparent), var(--note-shadow); }
+.related .rel-notes { margin-bottom: 28px; }
+.related .note-entry { display: flex; align-items: center; gap: 4px; }
+.related .note { flex: 1; min-width: 0; }
+.related .note-outdated { color: var(--muted); font-style: italic; }
+.related .note-delete { flex: none; width: 22px; height: 22px; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
+.related .note-delete:hover, .related .note-delete:focus-visible { color: var(--fg); background: var(--code-bg); }
+dialog.note-dialog { width: min(480px, calc(100vw - 48px)); padding: 18px 20px; border: 1px solid var(--rule); border-radius: 14px;
+  color: var(--fg); background: var(--bg); box-shadow: var(--shadow-pop); font: 14px/1.45 var(--font-ui); }
+dialog.note-dialog::backdrop { background: color-mix(in srgb, var(--fg) 28%, transparent); }
+dialog.note-dialog form { display: flex; flex-direction: column; gap: 12px; }
+dialog.note-dialog blockquote { margin: 0; max-height: 6em; overflow: hidden; font: 13px/1.5 var(--font-read); color: var(--muted); }
+dialog.note-dialog textarea { font: inherit; padding: 8px 10px; color: var(--fg); background: var(--bg); border: 1px solid var(--rule); border-radius: 8px; resize: vertical; }
+dialog.note-dialog textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+dialog.note-dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
+dialog.note-dialog button { font: 600 13px var(--font-ui); padding: 6px 14px; border-radius: 8px; cursor: pointer; color: var(--fg); background: var(--surface); border: 1px solid var(--rule); }
+dialog.note-dialog button.primary { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+@media print { .md-block.annotated { box-shadow: none; } }
+html.export-shot .md-block.annotated { box-shadow: none; }

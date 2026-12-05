@@ -12,7 +12,8 @@ namespace MdViewerr.Bridge;
 public sealed record LoadDocument(string Path, string Markdown,
 	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Base = null,
 	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Focus = false,
-	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Baseline = null)
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Baseline = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Notes = null)
 {
 	public string Type => "load";
 }

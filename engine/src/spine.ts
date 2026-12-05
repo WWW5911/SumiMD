@@ -14,7 +14,8 @@ export const READING_LINE = 0.25;
 /** The reading line in window px; at the end of the document it drops to the bottom, so the last section becomes
  *  current and progress reaches 100 %. One rule for the outline and the spine. */
 export function readingY(doc: Document = document): number {
-  const atEnd = scrollY + innerHeight >= doc.documentElement.scrollHeight - 2;
+  const h = doc.documentElement.scrollHeight;
+  const atEnd = h > innerHeight + 2 && scrollY + innerHeight >= h - 2; // a page that fits isn't "at the end"
   return innerHeight * (atEnd ? 1 : READING_LINE);
 }
 

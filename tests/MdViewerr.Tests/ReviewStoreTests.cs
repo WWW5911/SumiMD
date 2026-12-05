@@ -38,6 +38,20 @@ public sealed class ReviewStoreTests : IDisposable
 	}
 
 	[Fact]
+	public void Notes_are_stored_beside_the_baseline_validated_and_capped()
+	{
+		var store = new ReviewStore(Path.Combine(_dir, "review"));
+		Assert.Null(store.LoadNotes(@"C:\a.md"));
+		Assert.True(store.SaveNotes(@"C:\a.md", "[{\"comment\":\"x\"}]"));
+		Assert.Equal("[{\"comment\":\"x\"}]", store.LoadNotes(@"c:\A.md"));
+		Assert.False(store.SaveNotes(@"C:\a.md", "{\"not\":\"an array\"}"));
+		Assert.False(store.SaveNotes(@"C:\a.md", "not json"));
+		Assert.False(store.SaveNotes(@"C:\a.md", "[" + new string(' ', ReviewStore.MaxNotesBytes) + "]"));
+		Assert.True(store.SaveNotes(@"C:\a.md", "[]")); // the last comment deleted: no file left
+		Assert.Null(store.LoadNotes(@"C:\a.md"));
+	}
+
+	[Fact]
 	public void Clear_forgets_everything()
 	{
 		var store = new ReviewStore(Path.Combine(_dir, "review"));

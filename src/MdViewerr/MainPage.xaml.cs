@@ -13,6 +13,8 @@ public partial class MainPage : ContentPage
 		public readonly string Root = root;
 		/// <summary>Task 42: the source last read, when it differs from what's open (until "Mark as read").</summary>
 		public string? Baseline;
+		/// <summary>Task 44: the file's comments (JSON), as last saved.</summary>
+		public string? Notes;
 		public DocumentWatcher? Watcher;
 	}
 
@@ -129,6 +131,7 @@ public partial class MainPage : ContentPage
 		_error = null;
 		var od = new OpenDoc(doc, root);
 		od.Baseline = _review.Load(full) is { } last && last != doc.Markdown ? last : null;
+		od.Notes = _review.LoadNotes(full);
 		_docs[full] = od;
 		od.Watcher = new DocumentWatcher(doc, changed => MainThread.BeginInvokeOnMainThread(() =>
 		{
@@ -213,7 +216,7 @@ public partial class MainPage : ContentPage
 	{
 		if (focus) UpdateTitle();
 		if (_engineReady)
-			Web.SendRawMessage(BridgeJson.Serialize(od.Doc with { Base = BaseUrl(od), Focus = focus, Baseline = od.Baseline }));
+			Web.SendRawMessage(BridgeJson.Serialize(od.Doc with { Base = BaseUrl(od), Focus = focus, Baseline = od.Baseline, Notes = od.Notes }));
 	});
 
 	void SendPlaceholder() => MainThread.BeginInvokeOnMainThread(() =>
@@ -519,6 +522,19 @@ public partial class MainPage : ContentPage
 				break;
 			case "image-trust": // placeholder "Trust this folder": same check, then a native confirmation names the folder
 				if (WasBlocked(ev.Data)) MainThread.BeginInvokeOnMainThread(() => _ = TrustFolderAsync(ev.Data!));
+				break;
+			case "notes-save": // Task 44: {path, notes}: only for an open document; stored beside its baseline, never in the .md
+				MainThread.BeginInvokeOnMainThread(() =>
+				{
+					try
+					{
+						using var d = System.Text.Json.JsonDocument.Parse(ev.Data ?? "");
+						var p = d.RootElement.GetProperty("path").GetString();
+						var json = d.RootElement.GetProperty("notes").GetRawText();
+						if (p is not null && _docs.TryGetValue(p, out var od) && _review.SaveNotes(od.Doc.Path, json)) od.Notes = json;
+					}
+					catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { }
+				});
 				break;
 			case "review-read": // "Mark as read" on the review bar: this version is the new baseline
 				MainThread.BeginInvokeOnMainThread(() =>

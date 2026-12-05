@@ -55,6 +55,12 @@ function wholeFormulas(range: Range): Range {
 
 /** Original Markdown of the blocks the range touches: one slice of the source, gaps included. */
 export function markdownOf(range: Range, doc: Doc): string {
+  const span = blockSpan(range, doc);
+  return span ? doc.markdown.slice(doc.blocks[span[0]].sourceStart, doc.blocks[span[1]].sourceEnd) : '';
+}
+
+/** The first and last (non-derived) blocks a range touches, as indexes into doc.blocks; null if none. */
+export function blockSpan(range: Range, doc: Doc): [number, number] | null {
   const index = (n: Node) => {
     // A top-level block of this document (not a removed-block ghost, Task 42), by its id — not by DOM position:
     // the root may also hold the review bar and ghosts.
@@ -65,11 +71,11 @@ export function markdownOf(range: Range, doc: Doc): string {
   };
   let first = index(range.startContainer);
   let last = index(range.endContainer);
-  if (first < 0 || last < 0) return '';
+  if (first < 0 || last < 0) return null;
   // Derived blocks (the footnotes section) have no range of their own: stop at the last real one.
   while (last >= first && doc.blocks[last].derived) last--;
   while (first <= last && doc.blocks[first].derived) first++;
-  return first > last ? '' : doc.markdown.slice(doc.blocks[first].sourceStart, doc.blocks[last].sourceEnd);
+  return first > last ? null : [first, last];
 }
 
 /** The selection's HTML: block wrappers unwrapped, formulas as MathML. */

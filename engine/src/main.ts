@@ -19,6 +19,9 @@ import { finishExport, prepareExport, showExportDialog, standaloneHtml } from '.
 import { retryBlocked, showBlocked } from './images';
 import { applyReview, clearReview } from './review';
 import { bindChanges } from './changes';
+import { askComment, decorate, newNote, parseNotes, place, promptText, saveNotes, sourceOf, type Note } from './annotations';
+import { blockSpan } from './copy';
+import { goTo } from './changes';
 import { bindShortcuts } from './shortcuts';
 import { bindSpine } from './spine';
 import { wake } from './wake';
@@ -122,11 +125,86 @@ function toggleMath(): void {
 // Task 42: per file, the source last read (from the host). Reviewed once the complete document has painted.
 const baselines = new Map<string, string>();
 const changes = bindChanges(() => active()?.root);
-/** The active tab's changes: the related panel's list and the spine's marks (Task 43). */
+// Task 44: comments per file (from the host on open; saved back through it).
+const notes = new Map<string, Note[]>();
+
+/** The active tab's changes and comments: the related panel's lists, the spine's marks, the margin bars. */
 function showChanges(): void {
-  related.setChanges(changes.section());
+  related.setChanges(changes.section(), commentsSection());
   spine.refresh();
 }
+
+function commentsSection(): HTMLElement | null {
+  const tab = active();
+  const list = tab && notes.get(tab.path);
+  if (!tab || !list?.length) return null;
+  const placed = place(list, tab.blocks);
+  decorate(tab.root, placed);
+  const box = document.createElement('section');
+  box.className = 'rel-notes';
+  const head = document.createElement('div');
+  head.className = 'changes-head';
+  const h = document.createElement('h2');
+  h.textContent = `Comments · ${list.length}`;
+  const copy = Object.assign(document.createElement('button'), { type: 'button', className: 'follow-toggle', textContent: 'Copy as prompt' });
+  copy.title = 'Every comment with its lines and quoted source, for an agent';
+  copy.addEventListener('click', () => postEvent('copy-text', promptText(tab.path, tab.markdown, tab.blocks, placed)));
+  head.append(h, copy);
+  const ul = document.createElement('ul');
+  placed.sort((a, b) => (a.outdated === b.outdated ? a.first - b.first : a.outdated ? 1 : -1)).forEach((p) => {
+    const li = document.createElement('li');
+    li.className = 'note-entry';
+    const go = Object.assign(document.createElement('button'), { type: 'button', className: `rel note${p.outdated ? ' note-outdated' : ''}` });
+    const [a, b] = p.outdated ? p.note.lines : sourceOf(tab.markdown, tab.blocks, p.first, p.last).lines;
+    go.textContent = `${a === b ? `L${a}` : `L${a}–${b}`}${p.outdated ? ' (changed)' : ''} · ${p.note.comment}`;
+    if (!p.outdated) {
+      const blocks = [...tab.root.children].filter((c) => c.classList.contains('md-block'));
+      go.addEventListener('click', () => blocks[p.first] && goTo(blocks[p.first]));
+    }
+    go.title = p.note.comment;
+    const del = Object.assign(document.createElement('button'), { type: 'button', className: 'note-delete', textContent: '×' });
+    del.setAttribute('aria-label', `Delete comment: ${p.note.comment}`);
+    del.addEventListener('click', () => {
+      const next = list.filter((n) => n !== p.note);
+      notes.set(tab.path, next);
+      saveNotes(tab.path, next);
+      if (!next.length) decorate(tab.root, []);
+      showChanges();
+    });
+    li.append(go, del);
+    ul.append(li);
+  });
+  box.append(head, ul);
+  return box;
+}
+
+/** Ctrl+Shift+A: comment on the selected blocks (or the block at the reading line). */
+async function annotate(): Promise<void> {
+  const tab = active();
+  if (!tab || !tab.path) return;
+  const sel = getSelection();
+  let span = sel && sel.rangeCount && !sel.isCollapsed ? blockSpan(sel.getRangeAt(0), tab) : null;
+  if (!span) {
+    const blocks = [...tab.root.children].filter((c) => c.classList.contains('md-block'));
+    const i = blocks.findIndex((b) => b.getBoundingClientRect().bottom > innerHeight * 0.25);
+    if (i < 0 || tab.blocks[i]?.derived) return;
+    span = [i, i];
+  }
+  const draft = newNote(tab.markdown, tab.blocks, span[0], span[1], '');
+  const text = await askComment(draft.quote);
+  if (!text) return;
+  const list = [...(notes.get(tab.path) ?? []), { ...draft, comment: text }];
+  notes.set(tab.path, list);
+  saveNotes(tab.path, list);
+  related.reveal();
+  showChanges();
+}
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'a') {
+    e.preventDefault();
+    void annotate();
+  }
+});
 function review(path: string): void {
   const tab = tabs.get(path);
   const baseline = baselines.get(path);
@@ -147,6 +225,7 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
     // made while it's open (an agent writing to it) count from here. A live reload keeps the baseline it has.
     if (doc.baseline !== undefined) baselines.set(doc.path, doc.baseline);
     else if (!tabs.get(doc.path)) baselines.set(doc.path, doc.markdown);
+    if (!tabs.get(doc.path) && doc.notes !== undefined) notes.set(doc.path, parseNotes(doc.notes)); // Task 44
   }
   // After the frame that paints this document (rAF, then a task): measure load → painted (tools/e2e,
   // Task 20), then build the outline — built in the same frame it added ~0.3 s to a 1 MB first paint

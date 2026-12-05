@@ -53,6 +53,32 @@ public sealed class ReviewStore(string dir)
 		}
 	}
 
+	/// <summary>Task 44: a file's comments (JSON from the page — the engine validates it on load), beside its baseline.</summary>
+	public string? LoadNotes(string path)
+	{
+		try { return File.ReadAllText(Path.ChangeExtension(FileFor(path), ".notes.json")); }
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+	}
+
+	public const int MaxNotesBytes = 512 * 1024;
+
+	/// <summary>Store <paramref name="json"/> if it is a JSON array within the cap; an empty array removes the file.</summary>
+	public bool SaveNotes(string path, string json)
+	{
+		if (json.Length > MaxNotesBytes) return false;
+		try
+		{
+			using var d = System.Text.Json.JsonDocument.Parse(json);
+			if (d.RootElement.ValueKind != System.Text.Json.JsonValueKind.Array) return false;
+			var file = Path.ChangeExtension(FileFor(path), ".notes.json");
+			if (d.RootElement.GetArrayLength() == 0) { File.Delete(file); return true; }
+			Directory.CreateDirectory(dir);
+			File.WriteAllText(file, json, new UTF8Encoding(false));
+			return true;
+		}
+		catch (Exception e) when (e is System.Text.Json.JsonException or IOException or UnauthorizedAccessException) { return false; }
+	}
+
 	/// <summary>⋯ > Clear review history.</summary>
 	public void Clear()
 	{

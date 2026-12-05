@@ -582,6 +582,60 @@ Check 'change-list-43' {
   } finally { Stop-App $app }
 }
 
+Check 'annotate-44' {
+  # Task 44: comment on a block (Ctrl+Shift+A), never in the .md; "Copy as prompt" with exact (CRLF) lines; follows
+  # its text after edits above it, flagged outdated when its own text changes; kept across restarts.
+  # Uses the real clipboard: the user's text is saved first and put back afterwards.
+  $saved = Get-Clipboard -Raw -ErrorAction SilentlyContinue
+  $doc = "$Run\notes44.md"
+  $v1 = "# Spec`r`n`r`nIntro paragraph.`r`n`r`nThe API returns 200`r`non success.`r`n`r`nClosing words.`r`n"
+  [IO.File]::WriteAllText($doc, $v1, (New-Object Text.UTF8Encoding $false))
+  $hash = { (Get-FileHash $doc -Algorithm SHA256).Hash }
+  $before = & $hash
+  $clip = { param($was) $null = Wait-Until { (Get-Clipboard -Raw) -ne $was } 3000; Get-Clipboard -Raw }
+  $app = Start-App $Exe $Run $doc
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000) "document not rendered"
+    # Select the paragraph, Ctrl+Shift+A, type, Ctrl+Enter.
+    $null = Js $app '(() => { const p = [...document.querySelectorAll("#doc p")].find((e) => e.textContent.startsWith("The API")); const r = document.createRange(); r.selectNodeContents(p); getSelection().removeAllRanges(); getSelection().addRange(r); return true; })()'
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+a'
+    Assert (Wait-Until { Js $app '!!document.querySelector("dialog.note-dialog[open]")' } 3000) "Ctrl+Shift+A did not open the comment box"
+    $null = Js $app '(() => { const t = document.querySelector("dialog.note-dialog textarea"); t.value = "Say which status codes."; t.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true })); return true; })()'
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .md-block.annotated")' } 3000) "commented block not marked"
+    Assert (Wait-Until { @(Get-ChildItem "$Run\data\review" -Filter *.notes.json -ErrorAction SilentlyContinue).Count -eq 1 } 3000) "comment not stored (in the test's data folder)"
+    Assert ((& $hash) -eq $before) "the .md file was modified"
+    # Copy as prompt: path, lines 5-6 (CRLF counted once), quote, comment.
+    Set-Clipboard -Value 'mdv-before'
+    $null = Js $app 'document.querySelector("nav.related .rel-notes .follow-toggle").click(); true'
+    $text = & $clip 'mdv-before'
+    $expect = "Review comments on $doc`n`n1. Lines 5-6:`n   > The API returns 200`n   > on success.`n   Say which status codes.`n"
+    Assert ($text.Replace("`r`n", "`n") -eq $expect) "prompt:`n$text`n--- expected ---`n$expect"
+    # Lines above added: the comment follows its text (now lines 8-9).
+    [IO.File]::WriteAllText($doc, "# Spec`r`n`r`nA new paragraph,`r`nabove.`r`n`r`nIntro paragraph.`r`n`r`nThe API returns 200`r`non success.`r`n`r`nClosing words.`r`n", (New-Object Text.UTF8Encoding $false))
+    Assert (Wait-Until { (Js $app 'document.body.textContent.includes("A new paragraph")') } 5000) "edit not shown"
+    Start-Sleep -Milliseconds 500
+    Set-Clipboard -Value 'mdv-before'
+    $null = Js $app 'document.querySelector("nav.related .rel-notes .follow-toggle").click(); true'
+    $text = & $clip 'mdv-before'
+    Assert ($text -match '1\. Lines 8-9:' -and $text -notmatch 'changed since') "after an edit above: $text"
+    # Its own text changed: outdated (quoted as it was).
+    [IO.File]::WriteAllText($doc, $v1.Replace('returns 200', 'returns 201'), (New-Object Text.UTF8Encoding $false))
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll("nav.related .note-outdated").length') -eq 1 } 5000) "changed text not flagged outdated"
+    Assert (Js $app '!document.querySelector("#doc .md-block.annotated")') "an outdated comment still marks a block"
+  } finally { Stop-App $app }
+  $app = Start-App $Exe $Run $doc
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000) "document not rendered"
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+f'
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll("nav.related .note").length') -eq 1 } 5000) "comment not kept across a restart"
+    $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'   # leave the shared test profile as found
+    "comment stored beside the baseline (the .md untouched), prompt with exact CRLF lines, follows its text, outdated when changed, kept across restarts"
+  } finally {
+    Stop-App $app
+    if ($null -ne $saved) { Set-Clipboard -Value $saved } else { Set-Clipboard -Value $null }
+  }
+}
+
 Check 'copy-17' {
   # Uses the real clipboard: the user's text is saved first and put back afterwards.
   $saved = Get-Clipboard -Raw -ErrorAction SilentlyContinue
