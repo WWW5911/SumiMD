@@ -1496,7 +1496,7 @@ Check 'signoff-2-drag-drop' -SkipReason $mouseSkip -Body {
     Assert (Wait-Until { (Get-Title $app) -like 'picked.md*MdViewerr' } 5000) "drop did not open the file ($r)"
     # Task 26: the full-window overlay appeared during the drag, within 100 ms of the host's DragEnter.
     $lat = Js $app 'JSON.stringify(window.__mdvDrop ? window.__mdvDrop.latencies : null)'
-    $l = @($lat | ConvertFrom-Json)
+    $l = @($lat | ConvertFrom-Json | ForEach-Object { $_ }) # flattened: PS 5.1 hands a JSON array on as ONE object (broke with 2 readings)
     Assert ($l.Count -ge 1) "drop overlay never showed during the drag ($lat)"
     Assert ([int]$l[0] -lt 100) "drag-over feedback took $($l[0]) ms (target < 100)"
     Assert (Js $app 'document.querySelector(".drop-overlay").hidden') "overlay still showing after the drop"
