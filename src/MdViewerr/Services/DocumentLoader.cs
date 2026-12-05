@@ -14,6 +14,15 @@ public static class DocumentLoader
 	public static readonly (string Name, int CodePage)[] Choices =
 		[("UTF-8", 65001), ("Big5", 950), ("GB18030", 54936), ("Shift-JIS", 932), ("UTF-16 LE", 1200), ("UTF-16 BE", 1201)];
 
+	/// <summary>Why a file couldn't be opened, in words a beginner understands (Task 54) — never the runtime's own text alone.</summary>
+	public static string Explain(Exception e) => e switch
+	{
+		FileNotFoundException or DirectoryNotFoundException => "This file isn't there any more. It may have been moved, renamed or deleted.",
+		UnauthorizedAccessException => "Windows didn't let MdViewerr read this file.",
+		IOException io when (io.HResult & 0xFFFF) is 32 or 33 => "Another program is using this file. Try again in a moment.", // sharing / lock violation
+		_ => $"The file couldn't be read. ({e.Message})",
+	};
+
 	public static string NameOf(int codePage) =>
 		Choices.FirstOrDefault(c => c.CodePage == codePage).Name ?? (codePage == 12000 ? "UTF-32 LE" : codePage == 12001 ? "UTF-32 BE" : $"CP{codePage}");
 

@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderDocument } from '../src/core';
 import { Tabs } from '../src/tabs';
+import { errorScreen } from '../src/screens';
 
 const send = vi.fn();
 window.scrollTo = vi.fn() as typeof window.scrollTo;
@@ -30,6 +31,13 @@ beforeEach(() => {
 });
 
 describe('tabs', () => {
+  it('an error tab is labelled "Couldn’t open <file>", spaced (Task 54)', () => {
+    tabs.add(tab('C:/d/a.md'));
+    tabs.add({ path: '', markdown: '', blocks: [], root: errorScreen('C:/d/guide.md', 'gone') });
+    expect(names()).toEqual(['a.md', 'Couldn’t open guide.md']);
+    tabs.list.splice(0); tabs.active = undefined; // its document-level Ctrl+W listener outlives the test
+  });
+
   it('Ctrl+W never closes the welcome screen; the error screen closes (Task 53)', () => {
     tabs.add(tab(''));
     key('w'); key('w');

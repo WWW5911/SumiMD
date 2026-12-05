@@ -228,6 +228,8 @@ export function bindFind(root: () => Element | null, doc: Document = document): 
 
   const api: FindBar = {
     open() {
+      const el = root();
+      if (!el || el.classList.contains('screen')) return; // Task 54: welcome / error screens have nothing to find
       const wasHidden = bar.hidden;
       bar.hidden = false;
       dock(true);

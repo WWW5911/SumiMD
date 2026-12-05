@@ -53,9 +53,10 @@ public partial class MainPage : ContentPage
 		RebuildRecentMenu();
 		Loaded += (_, _) => InstallTitleBar();
 
-		// "Open with…" / a file dropped on the exe arrives as the first argument.
+		// "Open with…" / a file dropped on the exe arrives as the first argument. One that isn't there (a stale
+		// shortcut, a deleted file) shows the error screen instead of a silent welcome (Task 54); a folder is ignored.
 		var args = Environment.GetCommandLineArgs();
-		if (args.Length > 1 && File.Exists(args[1])) _ = OpenFileAsync(args[1]);
+		if (args.Length > 1 && !string.IsNullOrWhiteSpace(args[1]) && !Directory.Exists(args[1])) _ = OpenFileAsync(args[1]);
 	}
 
 	/// <summary>A file the USER chose (dialog, drop, command line, recent): its folder becomes the root.</summary>
@@ -175,7 +176,7 @@ public partial class MainPage : ContentPage
 		{
 			// ponytail: the error renders in the view itself (the placeholder tab) — works even before
 			// the window and engine are ready, so there's no second (dialog) error path.
-			_error = new ScreenMessage("error", Path: full, Message: ex.Message);
+			_error = new ScreenMessage("error", Path: full, Message: DocumentLoader.Explain(ex));
 			_active = "";
 			SendPlaceholder();
 			return;

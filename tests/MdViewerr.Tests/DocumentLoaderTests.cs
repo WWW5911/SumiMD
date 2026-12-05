@@ -119,4 +119,19 @@ public sealed class DocumentLoaderTests : IDisposable
 		File.WriteAllBytes(_path, Encoding.GetEncoding(950).GetBytes("# 二\n"));
 		Assert.Equal("# 二\n", await got.Task.WaitAsync(TimeSpan.FromSeconds(5)));
 	}
+
+	[Fact]
+	public async Task Failures_are_explained_in_plain_words_never_the_runtime_text_alone()
+	{
+		var missing = await Assert.ThrowsAnyAsync<IOException>(() => DocumentLoader.ReadAsync(Path.Combine(Path.GetTempPath(), $"mdv-{Guid.NewGuid():N}", "gone.md")));
+		Assert.Equal("This file isn't there any more. It may have been moved, renamed or deleted.", DocumentLoader.Explain(missing));
+		File.WriteAllText(_path, "# x");
+		using (new FileStream(_path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+		{
+			var locked = await Assert.ThrowsAnyAsync<IOException>(() => DocumentLoader.ReadAsync(_path));
+			Assert.Equal("Another program is using this file. Try again in a moment.", DocumentLoader.Explain(locked));
+		}
+		Assert.Equal("Windows didn't let MdViewerr read this file.", DocumentLoader.Explain(new UnauthorizedAccessException("Access denied.")));
+		Assert.Equal("The file couldn't be read. (disk on fire)", DocumentLoader.Explain(new IOException("disk on fire")));
+	}
 }

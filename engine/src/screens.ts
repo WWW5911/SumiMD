@@ -77,7 +77,7 @@ export function welcomeScreen(recent: RecentEntry[]): HTMLElement {
   return root;
 }
 
-/** Error: which file, why (the system's words, small), and the way out. */
+/** Error: which file, why (in plain words — the host's DocumentLoader.Explain), and the way out. */
 export function errorScreen(path: string, message: string): HTMLElement {
   const root = el('article', 'screen error-screen');
   root.setAttribute('role', 'alert');
@@ -85,7 +85,8 @@ export function errorScreen(path: string, message: string): HTMLElement {
   glyph.setAttribute('aria-hidden', 'true');
   const name = path.split(/[\\/]/).pop() || path;
   const title = el('h1', 'error-title');
-  title.append(el('span', 'error-verb', 'Couldn’t open'), el('span', 'error-file', name));
+  // The space: the tab label reads the heading's text ("Couldn’t open guide.md"); a flex column doesn't show it.
+  title.append(el('span', 'error-verb', 'Couldn’t open'), ' ', el('span', 'error-file', name));
   const again = el('button', 'error-again');
   again.type = 'button';
   again.append(el('span', undefined, 'Open another'), keys('Ctrl', 'O'));

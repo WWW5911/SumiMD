@@ -1479,12 +1479,29 @@ Check 'error-path' {
       Start-Sleep -Seconds 2
       Assert (-not $app.Process.HasExited) "app crashed on an unreadable file"
       $e = (Js $app 'JSON.stringify({ file: document.querySelector("#doc .error-screen .error-file")?.textContent, why: document.querySelector("#doc .error-why")?.textContent ?? "" })') | ConvertFrom-Json
-      Assert ($e.file -eq 'locked.md' -and $e.why.Length -gt 0) "no designed error screen: $($e | ConvertTo-Json -Compress)"
-      "locked file -> error screen (file + reason + Open another), app alive"
+      Assert ($e.file -eq 'locked.md' -and $e.why -eq 'Another program is using this file. Try again in a moment.') "no designed error screen: $($e | ConvertTo-Json -Compress)"
+      "locked file -> error screen (file + plain reason + Open another), app alive"
     } finally { Stop-App $app }
   } finally { $fs.Dispose() }
 }
 
+Check 'errors-54' {
+  # Task 54: a file named on the command line that isn't there (a stale shortcut) -> the error screen in plain words,
+  # not a silent welcome; no find bar on the error / welcome screens (nothing to search).
+  $app = Start-App $Exe $Run "$Run\gone\missing.md"
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .error-screen")' } 15000) "missing file: no error screen"
+    $why = Js $app 'document.querySelector("#doc .error-why").textContent'
+    Assert ($why -eq "This file isn't there any more. It may have been moved, renamed or deleted.") "reason: $why"
+    $null = Invoke-Cdp $app 'key' 'ctrl+f'; Start-Sleep -Milliseconds 400
+    Assert (Js $app 'document.querySelector(".find-bar")?.hidden !== false') "find bar opened on the error screen"
+    $null = Invoke-Cdp $app 'key' 'ctrl+w'
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .welcome")' } 5000) "closing the error screen did not show the welcome screen"
+    $null = Invoke-Cdp $app 'key' 'ctrl+f'; Start-Sleep -Milliseconds 400
+    Assert (Js $app 'document.querySelector(".find-bar")?.hidden !== false') "find bar opened on the welcome screen"
+    "missing argument -> plain error; Ctrl+W -> welcome; no find bar on either"
+  } finally { Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"
