@@ -238,11 +238,16 @@ dl dd { margin: 0.1em 0 0 1.4em; }
   border-bottom: 1px solid var(--rule); box-sizing: border-box; }
 .tabbar[hidden] { display: none; }
 .tab { position: relative; display: flex; align-items: center; height: 32px; max-width: 240px; padding-inline: 4px 2px;
+  flex: 0 0 auto; /* Task 58: inactive names are shortened in the middle (tabs.ts); beyond the window the strip scrolls */
   border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; font-size: 0.86rem; }
 .tab.active { background: var(--bg); border-color: var(--rule); margin-bottom: -1px; height: 33px; }
 .tab.active::before { content: ""; position: absolute; inset: -1px -1px auto; height: 2px; border-radius: 8px 8px 0 0; background: var(--accent); }
 .tab button { font: inherit; border: 0; background: none; cursor: pointer; color: var(--muted); padding: 4px 8px; border-radius: var(--radius); }
-.tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; text-align: left; }
+/* Task 58: a faded edge says there are more tabs that way (mask: only the alpha of currentColor counts). */
+.tabbar.more-right { mask-image: linear-gradient(to left, transparent, currentColor 40px); }
+.tabbar.more-left { mask-image: linear-gradient(to right, transparent, currentColor 40px); }
+.tabbar.more-left.more-right { mask-image: linear-gradient(to right, transparent, currentColor 40px, currentColor calc(100% - 40px), transparent); }
 .tab.active .tab-label { color: var(--fg); font-weight: 600; }
 .tab-close { width: 22px; height: 22px; padding: 0 !important; line-height: 1; opacity: 0; }
 .tab:hover .tab-close, .tab.active .tab-close, .tab-close:focus-visible { opacity: 1; }

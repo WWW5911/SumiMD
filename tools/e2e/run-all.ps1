@@ -1572,6 +1572,39 @@ Check 'links-57' {
     "guide.md marked + notice, no error tab; spec.pdf -> Show in folder -> host asked for its path"
   } finally { Stop-App $app }
 }
+Check 'tabs-58' {
+  # Task 58: 12 tabs at 1280 px. The front tab is fully in view after every open and every Ctrl+Tab; long names are
+  # ellipsised with the full path as tooltip; a faded edge marks hidden tabs; the wheel scrolls the strip.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  New-Item -ItemType Directory "$Run\t58" -Force | Out-Null
+  [IO.File]::WriteAllText("$Run\t58\start.md", "# Start`n", $utf8)
+  1..11 | ForEach-Object { [IO.File]::WriteAllText("$Run\t58\a-rather-long-meeting-notes-file-name-$_.md", "# Note $_`n", $utf8) }
+  $app = Start-App $Exe $Run "$Run\t58\start.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    $inView = '(() => { const b = document.querySelector(".tabbar").getBoundingClientRect(), a = document.querySelector(".tab.active")?.getBoundingClientRect(); return !!a && a.left >= b.left - 0.5 && a.right <= b.right + 0.5; })()'
+    foreach ($i in 1..11) {
+      $null = Js $app ("window.HybridWebView.SendRawMessage(JSON.stringify({ kind: 'doc-link', data: 'a-rather-long-meeting-notes-file-name-$i.md' })); true")
+      Assert (Wait-Until { (Js $app "document.querySelector('#doc h1')?.textContent === 'Note $i'") -eq $true } 5000) "note $i did not open"
+      Start-Sleep -Milliseconds 150
+      Assert ((Js $app $inView) -eq $true) "after opening note $i the front tab is not fully visible"
+    }
+    Assert ((Js $app 'document.querySelectorAll(".tab").length') -eq 12) "expected 12 tabs"
+    Assert ((Js $app 'document.querySelector(".tabbar").scrollWidth > document.querySelector(".tabbar").clientWidth') -eq $true) "12 tabs fit without overflow: test too weak"
+    foreach ($k in 1..12) {
+      $null = Invoke-Cdp $app 'key' 'ctrl+tab'; Start-Sleep -Milliseconds 150
+      Assert ((Js $app $inView) -eq $true) "after Ctrl+Tab #$k the front tab is not fully visible"
+    }
+    $e = (Js $app 'JSON.stringify((() => { const t = [...document.querySelectorAll(".tab:not(.active)")].find(x => /name-3\.md$/.test(x.dataset.path)); const l = t.querySelector(".tab-label"); return { text: l.textContent, whole: l.scrollWidth <= l.clientWidth, label: l.getAttribute("aria-label"), title: t.title }; })())') | ConvertFrom-Json
+    Assert ($e.text -like 'a-rathe*name-3.md' -and $e.text.Contains([string][char]0x2026) -and $e.whole) "inactive long name not shortened in the middle (or still cut): $($e | ConvertTo-Json -Compress)"
+    Assert ($e.label -eq 'a-rather-long-meeting-notes-file-name-3.md' -and $e.title -eq "$Run\t58\a-rather-long-meeting-notes-file-name-3.md") "no full name for screen readers / full-path tooltip: $($e | ConvertTo-Json -Compress)"
+    $fade = Js $app '(() => { const b = document.querySelector(".tabbar"); return b.classList.contains("more-left") || b.classList.contains("more-right"); })()'
+    Assert ($fade -eq $true) "no faded edge with hidden tabs"
+    $moved = Js $app '(() => { const b = document.querySelector(".tabbar"); b.scrollLeft = 0; const before = b.scrollLeft; b.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true })); return b.scrollLeft - before; })()'
+    Assert ($moved -gt 0) "the wheel did not scroll the strip"
+    "12 tabs: front tab visible after 11 opens + 12 Ctrl+Tab; names shortened in the middle + full name / path; edge fades; wheel scrolls"
+  } finally { Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

@@ -21,6 +21,9 @@ export interface Tab extends Rendered {
 const nameOf = (t: Tab) =>
   t.path ? t.path.split(/[\\/]/).pop()! : (t.root.querySelector('h1')?.textContent?.trim() || 'Untitled');
 
+/** Task 58: a long name loses its middle, not its end — "meeting…inal-v2.md" — so similar names stay apart. */
+export const shortName = (name: string) => (name.length > 18 ? `${name.slice(0, 7)}…${name.slice(-10)}` : name);
+
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
 /** The document's blocks — not the review's pill or removed-text ghosts (Task 42) — in order. */
@@ -61,6 +64,14 @@ export class Tabs {
         this.bar.querySelector<HTMLElement>('.tab-label[aria-selected="true"]')?.focus();
       }
     });
+    // Task 58: many tabs. The wheel scrolls the strip sideways; edges fade where tabs are hidden.
+    this.bar.addEventListener('wheel', (e) => {
+      if (!e.deltaY || e.deltaX || this.bar.scrollWidth <= this.bar.clientWidth) return;
+      e.preventDefault();
+      this.bar.scrollLeft += e.deltaY;
+    }, { passive: false });
+    this.bar.addEventListener('scroll', () => this.edges());
+    doc.defaultView?.addEventListener('resize', () => this.reveal());
     this.bar.addEventListener('auxclick', (e) => {
       const el = (e.target as Element).closest<HTMLElement>('[data-path]');
       if (e.button === 1 && el) this.close(el.dataset.path!);
@@ -171,12 +182,13 @@ export class Tabs {
       const label = document.createElement('button');
       label.type = 'button';
       label.className = 'tab-label';
-      label.textContent = nameOf(t);
+      const full = nameOf(t);
+      label.textContent = on ? full : shortName(full); // the front tab keeps its whole name
       label.setAttribute('role', 'tab');
       label.setAttribute('aria-selected', String(on));
       label.setAttribute('aria-controls', 'doc');
       label.tabIndex = on ? 0 : -1; // roving: Tab enters the strip once, arrows move inside it
-      if (t.updated) label.setAttribute('aria-label', `${nameOf(t)} (updated)`);
+      if (t.updated || label.textContent !== full) label.setAttribute('aria-label', `${full}${t.updated ? ' (updated)' : ''}`);
       const x = document.createElement('button');
       x.type = 'button';
       x.className = 'tab-close';
@@ -186,6 +198,26 @@ export class Tabs {
       el.append(label, x);
       return el;
     }));
+    this.reveal();
+  }
+
+  /** Task 58: the front tab is always in view (after an open, a switch, a close, a resize). */
+  private reveal(): void {
+    const a = this.bar.querySelector<HTMLElement>('.tab.active');
+    const b = this.bar;
+    if (a && !b.hidden) {
+      const pad = 12; // the strip's own padding
+      if (a.offsetLeft - pad < b.scrollLeft) b.scrollLeft = a.offsetLeft - pad;
+      else if (a.offsetLeft + a.offsetWidth + pad > b.scrollLeft + b.clientWidth) b.scrollLeft = a.offsetLeft + a.offsetWidth + pad - b.clientWidth;
+    }
+    this.edges();
+  }
+
+  /** Fade an edge that has tabs beyond it, so a hidden tab never looks like no tab. */
+  private edges(): void {
+    const b = this.bar;
+    b.classList.toggle('more-left', b.scrollLeft > 1);
+    b.classList.toggle('more-right', b.scrollLeft + b.clientWidth < b.scrollWidth - 1);
   }
 }
 

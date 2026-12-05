@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderDocument } from '../src/core';
-import { Tabs } from '../src/tabs';
+import { shortName, Tabs } from '../src/tabs';
 import { errorScreen } from '../src/screens';
 
 const send = vi.fn();
@@ -31,6 +31,16 @@ beforeEach(() => {
 });
 
 describe('tabs', () => {
+  it('long names lose their middle on inactive tabs; the full name stays for screen readers (Task 58)', () => {
+    expect(shortName('short-name.md')).toBe('short-name.md');
+    expect(shortName('meeting-notes-2024-12-final-v2.md')).toBe('meeting…inal-v2.md');
+    tabs.add(tab('C:/d/meeting-notes-2024-12-final-v1.md'));
+    tabs.add(tab('C:/d/meeting-notes-2024-12-final-v2.md'));
+    expect(names()).toEqual(['meeting…inal-v1.md', 'meeting-notes-2024-12-final-v2.md']);
+    expect(document.querySelector('.tab-label')!.getAttribute('aria-label')).toBe('meeting-notes-2024-12-final-v1.md');
+    tabs.list.splice(0); tabs.active = undefined;
+  });
+
   it('an error tab is labelled "Couldn’t open <file>", spaced (Task 54)', () => {
     tabs.add(tab('C:/d/a.md'));
     tabs.add({ path: '', markdown: '', blocks: [], root: errorScreen('C:/d/guide.md', 'gone') });
