@@ -35,7 +35,9 @@ const key = (src: string) => {
 export function showBlocked(m: ImageBlocked, doc: Document = document): void {
   const want = key(m.src);
   for (const img of doc.querySelectorAll<HTMLImageElement>('#doc img')) {
-    if (img.hidden || key(img.src) !== want) continue;
+    if (key(img.src) !== want) continue;
+    if (img.previousElementSibling?.classList.contains('img-missing')) img.previousElementSibling.remove(); // refused, not missing
+    else if (img.hidden) continue;
     const box = doc.createElement('span');
     box.className = 'img-blocked';
     box.setAttribute('role', 'group');
@@ -59,6 +61,37 @@ export function showBlocked(m: ImageBlocked, doc: Document = document): void {
     img.hidden = true;
     img.before(box);
   }
+}
+
+const OURS = /^mdv-[\w-]*\.example$/i; // the host's image origins (WebViewGuard): anything else is the web
+
+/**
+ * Task 56: an image that didn't load says what's missing instead of the browser's broken-image icon — a local file
+ * by its path as written, a web image as not fetched (the app never goes online). The alt text stays for screen
+ * readers. A refusal from the host (showBlocked) replaces this placeholder whichever arrives first. Shown in print and
+ * exports too: it is the document's content. Errors don't bubble, hence a capturing listener.
+ */
+export function bindMissingImages(doc: Document = document): void {
+  doc.addEventListener('error', (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || img.hidden || !img.closest('#doc')) return;
+    let url: URL | null = null;
+    try { url = new URL(img.src); } catch { /* no src */ }
+    const ours = !!url && OURS.test(url.hostname);
+    const name = !url ? img.getAttribute('src') ?? '' : url.searchParams.get('h') ?? (ours ? decodeURIComponent(url.pathname.slice(1)) : url.href);
+    const box = doc.createElement('span');
+    box.className = 'img-missing';
+    box.setAttribute('role', 'img');
+    const why = doc.createElement('span');
+    why.className = 'img-blocked-why';
+    why.textContent = ours ? 'Image not found' : 'Web image — not loaded (MdViewerr works offline)';
+    const path = doc.createElement('code');
+    path.textContent = name; // text, never markup
+    box.setAttribute('aria-label', `${img.alt ? `${img.alt}: ` : ''}${why.textContent} — ${name}`);
+    box.append(why, path);
+    img.hidden = true;
+    img.before(box);
+  }, true);
 }
 
 /** Trust changed: ask again for every refused image (each may come back refused, and get its placeholder back). */

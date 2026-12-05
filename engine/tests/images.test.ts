@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { parseImageMessage, retryBlocked, showBlocked } from '../src/images';
+import { bindMissingImages, parseImageMessage, retryBlocked, showBlocked } from '../src/images';
 
 // Task 30: refused images become a placeholder in place; local ones offer Load / Trust, network ones nothing.
 describe('blocked images', () => {
@@ -41,5 +41,40 @@ describe('blocked images', () => {
   it('malformed host messages are dropped', () => {
     expect(parseImageMessage({ type: 'image-blocked', src: 1, path: 'p' })).toBeNull();
     expect(parseImageMessage({ type: 'image-retry' })).toEqual({ type: 'image-retry' });
+  });
+});
+
+// Task 56: an image that fails to load names what's missing; a host refusal still wins.
+describe('missing images', () => {
+  bindMissingImages();
+  const fail = (src: string, alt = 'logo') => {
+    document.body.innerHTML = `<div id="doc"><p><img alt="${alt}" src="${src}"></p></div>`;
+    const img = document.querySelector('img')!;
+    img.dispatchEvent(new Event('error'));
+    return img;
+  };
+
+  it('a local file under the root: "Image not found" + its path as written; alt kept in the label', () => {
+    const img = fail('https://mdv-0123456789ab.example/proj/my%20logo.png');
+    const box = document.querySelector('.img-missing')!;
+    expect(box.textContent).toBe('Image not foundproj/my logo.png');
+    expect(box.getAttribute('aria-label')).toBe('logo: Image not found — proj/my logo.png');
+    expect(img.hidden).toBe(true);
+  });
+
+  it('a local image by href (outside-root channel) shows the href; a web image says it is not fetched', () => {
+    fail('https://mdv-local.example/i?b=x&h=..%2Fpics%2Fa.png');
+    expect(document.querySelector('.img-missing code')!.textContent).toBe('../pics/a.png');
+    fail('https://example.com/<b>x</b>.png');
+    expect(document.querySelector('.img-missing .img-blocked-why')!.textContent).toBe('Web image — not loaded (MdViewerr works offline)');
+    expect(document.querySelector('.img-missing b')).toBeNull();
+  });
+
+  it('a refusal reported by the host replaces the "not found" placeholder', () => {
+    const src = 'https://mdv-local.example/i?b=x&h=..%2Fout.png';
+    fail(src);
+    showBlocked({ type: 'image-blocked', src, path: 'C:\\out.png', canAllow: true });
+    expect(document.querySelector('.img-missing')).toBeNull();
+    expect(document.querySelectorAll('.img-blocked')).toHaveLength(1);
   });
 });

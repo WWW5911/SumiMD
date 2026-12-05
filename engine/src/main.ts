@@ -16,7 +16,7 @@ import { bindRelated } from './related';
 import { docxModel } from './docx';
 import { bindDropOverlay, errorScreen, showNotice, welcomeScreen, type ScreenMessage } from './screens';
 import { finishExport, prepareExport, showExportDialog, standaloneHtml } from './exporter';
-import { retryBlocked, showBlocked } from './images';
+import { retryBlocked, showBlocked, bindMissingImages } from './images';
 import { applyReview, clearReview } from './review';
 import { bindChanges } from './changes';
 import { numberXrefs } from './core/crossref';
@@ -48,6 +48,7 @@ const tabs = new Tabs(document.getElementById('doc')!, (fresh) => {
 });
 const active = () => tabs.active;
 const find = bindFind(() => active()?.root ?? null);
+bindMissingImages(); // Task 56
 const outline = bindOutline(() => active()?.root ?? null);
 const copy = bindCopy();
 const related = bindRelated();

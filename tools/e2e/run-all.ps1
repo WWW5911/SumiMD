@@ -1532,6 +1532,21 @@ Check 'files-55' {
     "empty -> note; PNG renamed .md -> plain error; .txt -> 3 lines kept; notice shown"
   } finally { Stop-App $app }
 }
+Check 'images-56' {
+  # Task 56: a missing local image names the file (no broken-image icon); a web image says it isn't fetched.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  New-Item -ItemType Directory "$Run\img56" -Force | Out-Null
+  [IO.File]::WriteAllText("$Run\img56\readme.md", "# Images`n`n![logo](logo.png)`n`n![chart](https://example.com/chart.png)`n", $utf8)
+  $app = Start-App $Exe $Run "$Run\img56\readme.md"
+  try {
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll("#doc .img-missing").length') -eq 2 } 15000) "missing-image placeholders not shown"
+    $r = (Js $app 'JSON.stringify([...document.querySelectorAll("#doc .img-missing")].map(b => [b.querySelector(".img-blocked-why").textContent, b.querySelector("code").textContent, b.getBoundingClientRect().height > 0]))') | ConvertFrom-Json
+    Assert ($r[0][0] -eq 'Image not found' -and $r[0][1] -like '*logo.png' -and $r[0][2]) "local: $($r[0] -join ' | ')"
+    Assert ($r[1][0] -like 'Web image*' -and $r[1][1] -eq 'https://example.com/chart.png') "web: $($r[1] -join ' | ')"
+    Assert ((Js $app '[...document.querySelectorAll("#doc img")].every(i => i.hidden)') -eq $true) "a broken <img> is still visible"
+    "logo.png -> 'Image not found $($r[0][1])'; web image -> not loaded (offline)"
+  } finally { Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"
