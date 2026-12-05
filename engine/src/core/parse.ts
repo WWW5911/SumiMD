@@ -88,6 +88,31 @@ function strictPlaceholders(md: Parser): void {
   for (const name of ['math_block', 'math_inline_block', 'math_inline_bare_block']) wrap(name, true);
 }
 
+// Task 49: a soft line break between two CJK characters is no space (CSS Text 3 segment-break rule, which Chromium
+// doesn't implement): "右括號，\n這是" reads "右括號，這是". Han, kana, bopomofo, CJK / fullwidth punctuation; not Hangul.
+const CJK = /[⺀-⿟　-〿぀-ㇿ㐀-䶿一-鿿豈-﫿︰-﹏＀-｠￠-￦]/;
+function cjkBreaks(md: Parser): void {
+  md.core.ruler.push('cjk-breaks', (state) => {
+    for (const t of state.tokens) {
+      const c = t.children;
+      if (!c) continue;
+      const edge = (i: number, step: number) => { // nearest character across markup like ** / _
+        for (; i >= 0 && i < c.length; i += step) {
+          if (c[i].type === 'softbreak' || c[i].type === 'hardbreak') return '';
+          if (c[i].content) return step < 0 ? c[i].content.slice(-1) : c[i].content[0];
+        }
+        return '';
+      };
+      for (let i = 0; i < c.length; i++) {
+        if (c[i].type === 'softbreak' && CJK.test(edge(i - 1, -1)) && CJK.test(edge(i + 1, 1))) {
+          c[i].type = 'text';
+          c[i].content = '';
+        }
+      }
+    }
+  });
+}
+
 // CommonMark + GFM: the 'default' preset adds tables and strikethrough on top of CommonMark.
 // html: GFM allows raw HTML; blocks containing it are sanitized (core/sanitize.ts).
 // linkify: GFM autolinks (bare URLs).
@@ -107,6 +132,7 @@ export function createParser(): Parser {
     .use(katexPlugin, katexOptions)
     .use(strictPlaceholders)
     .use(crossrefs) // after the math and image renderers it wraps
+    .use(cjkBreaks)
     // file:///C:/… images reach the host's image server (Task 30), which decides; markdown-it would drop them.
     // (A file: LINK still goes nowhere: the host's link policy refuses it, and the sanitizer strips the href.)
     .use((md: Parser) => {

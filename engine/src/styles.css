@@ -9,7 +9,14 @@ body {
   font-variant-numeric: lining-nums; /* technical text: "A100", not old-style "A1oo"; matches the tables */
   text-rendering: optimizeLegibility;
   overflow-wrap: break-word;
+  /* CJK (Task 49; WebView2 ≥ 140 — older runtimes ignore these and lay out as before): a 1/8 em gap between CJK and
+     Latin / digits where the source has none; collapsed fullwidth punctuation runs and line starts; strict kinsoku. */
+  text-autospace: normal;
+  text-spacing-trim: trim-start;
+  line-break: strict;
 }
+/* Code keeps its columns: no autospace, no punctuation trimming. */
+code, pre, kbd, samp { text-autospace: no-autospace; text-spacing-trim: space-all; }
 /* Layout (Task 25, round 6–7). The reading column is centred on the window and NEVER moves: panels dock at the
    window's edges (outline left, related right) where they fit beside it, and open over the text (pop-overs) where
    they don't. The column is per block, not the page, so a wide table can grow between the panels (Task 19a).
