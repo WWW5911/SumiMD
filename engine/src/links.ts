@@ -35,6 +35,31 @@ export function bindLinks(doc: Document = document): void {
   });
 }
 
+/**
+ * Task 57: links whose target the host found missing (its related-files scan; `missing` = full paths) get a dotted
+ * underline and a "not found" tooltip — before the click, not after. Relative links only: "/x.md" (root-relative)
+ * isn't resolved here, and [[wikilinks]] have their own resolution.
+ */
+export function markMissingLinks(root: Element, docPath: string, missing: readonly string[]): void {
+  const norm = (p: string) => p.replace(/\\/g, '/').toLowerCase();
+  const gone = new Set(missing.map(norm));
+  if (!gone.size) { // the usual case, and every first paint (a 5 MB file: no walk over its links — bigfile-20)
+    for (const a of root.querySelectorAll<HTMLAnchorElement>('a.link-missing')) { a.classList.remove('link-missing'); a.removeAttribute('title'); }
+    return;
+  }
+  const dir = 'file:///' + norm(docPath).replace(/[^/]*$/, '');
+  for (const a of root.querySelectorAll<HTMLAnchorElement>('a[href]:not([data-wiki])')) {
+    const href = (a.getAttribute('href') ?? '').trim();
+    let off = false;
+    if (href && !href.startsWith('#') && !href.startsWith('/') && !SCHEME.test(href)) {
+      try { off = gone.has(norm(decodeURIComponent(new URL(href, dir).pathname).replace(/^\//, ''))); } catch { /* not a path */ }
+    }
+    a.classList.toggle('link-missing', off);
+    if (off) a.title = 'Not found — this file isn’t there';
+    else if (a.title.startsWith('Not found')) a.removeAttribute('title');
+  }
+}
+
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
 /**

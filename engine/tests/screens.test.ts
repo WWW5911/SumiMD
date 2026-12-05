@@ -85,3 +85,18 @@ describe('notice (Task 55)', () => {
     vi.useRealTimers();
   });
 });
+
+describe('notice with an action (Task 57)', () => {
+  it('one button runs the action and closes the notice', () => {
+    const run = vi.fn();
+    expect(parseHostMessage(JSON.stringify({ type: 'notice', text: 't', action: 'Show in folder', path: 'C:\\a.pdf' })))
+      .toEqual({ type: 'notice', text: 't', action: 'Show in folder', path: 'C:\\a.pdf' });
+    const box = showNotice('spec.pdf isn’t a Markdown file', { label: 'Show in folder', run });
+    const b = box.querySelector('button')!;
+    expect(b.textContent).toBe('Show in folder');
+    b.click();
+    expect(run).toHaveBeenCalledOnce();
+    expect(box.hidden).toBe(true);
+    expect(showNotice('plain').querySelector('button')).toBeNull(); // the next notice has no stale button
+  });
+});

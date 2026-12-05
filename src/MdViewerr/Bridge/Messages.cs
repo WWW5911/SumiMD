@@ -60,8 +60,11 @@ public sealed record CloseRequest
 	public string Type => "close";
 }
 
-/// <summary>C# → JS: {"type":"notice","text"} — a short message shown for a few seconds (Task 55), as text.</summary>
-public sealed record Notice(string Text)
+/// <summary>C# → JS: {"type":"notice","text"[,"action","path"]} — a short message (Task 55), as text; with an action
+/// (Task 57: "Show in folder") its button answers "show-in-folder" with the path.</summary>
+public sealed record Notice(string Text,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Action = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Path = null)
 {
 	public string Type => "notice";
 }

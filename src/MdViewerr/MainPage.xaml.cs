@@ -122,6 +122,7 @@ public partial class MainPage : ContentPage
 	}
 	readonly HashSet<string> _sessionImages = new(StringComparer.OrdinalIgnoreCase);
 	readonly HashSet<string> _blockedImages = new(StringComparer.OrdinalIgnoreCase);
+	readonly HashSet<string> _offeredFolders = new(StringComparer.OrdinalIgnoreCase); // Task 57: what "Show in folder" may show
 
 	bool ImageAllowed(string canonical)
 	{
@@ -320,7 +321,10 @@ public partial class MainPage : ContentPage
 	}
 
 	/// <summary>A short message in the page (Task 55): for things that happened without a document changing.</summary>
-	void Notify(string text) { if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new Notice(text))); }
+	void Notify(string text, string? action = null, string? path = null)
+	{
+		if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new Notice(text, action, path)));
+	}
 
 	void CloseTab(string path)
 	{
@@ -535,11 +539,30 @@ public partial class MainPage : ContentPage
 				if (LinkPolicy.ExternalLink(ev.Data) is { } uri)
 					MainThread.BeginInvokeOnMainThread(() => _ = Launcher.Default.OpenAsync(uri));
 				break;
-			case "doc-link": // relative link: Markdown under the tab's root opens in a tab; anything else is ignored
+			case "doc-link": // relative link under the tab's root (Task 57): Markdown opens in a tab; else a notice, never silence
 				MainThread.BeginInvokeOnMainThread(() =>
 				{
-					if (Active is { } from && LinkPolicy.DocumentLink(from.Root, from.Doc.Path, ev.Data) is { } target)
-						_ = OpenInTabAsync(target, from.Root);
+					if (Active is not { } from || LinkPolicy.LocalLink(from.Root, from.Doc.Path, ev.Data) is not { } t) return;
+					var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(t.Path));
+					if (t.Kind == LinkPolicy.LinkTarget.Markdown) _ = OpenInTabAsync(t.Path, from.Root);
+					else if (t.Kind == LinkPolicy.LinkTarget.Missing) Notify($"{name} isn't there. It may have been moved, renamed or deleted.");
+					else
+					{
+						lock (_offeredFolders) _offeredFolders.Add(t.Path);
+						Notify($"{name} isn't a Markdown file, so MdViewerr doesn't open it.", "Show in folder", t.Path);
+					}
+				});
+				break;
+			case "show-in-folder": // the notice's button: only a path a link notice offered; Explorer selects it, nothing runs
+				MainThread.BeginInvokeOnMainThread(() =>
+				{
+					bool offered; lock (_offeredFolders) offered = ev.Data is { } p && _offeredFolders.Contains(p);
+					if (!offered || EditorLauncher.ShowInFolder(ev.Data!) is not { } info) return;
+					try { System.Diagnostics.Process.Start(info)?.Dispose(); }
+					catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+					{
+						System.Diagnostics.Debug.WriteLine($"[show-in-folder] {ex.Message}");
+					}
 				});
 				break;
 			case "wiki-link": // Task 51: [[name]] → the note under the tab's root (Obsidian's resolution); else nothing

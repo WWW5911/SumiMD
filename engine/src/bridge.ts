@@ -41,6 +41,8 @@ export interface CloseRequest {
 export interface NoticeMessage {
   type: 'notice';
   text: string;
+  action?: string; // Task 57: a button ("Show in folder") that answers 'show-in-folder' with `path`
+  path?: string;
 }
 
 /** The host's View > Strict math menu item. */
@@ -50,7 +52,7 @@ export interface MathToggle {
 
 export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | CloseRequest | NoticeMessage | MathToggle | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage | Transclusion;
 
-export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save' | 'copy-office' | 'wiki-link' | 'transclude';
+export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save' | 'copy-office' | 'wiki-link' | 'transclude' | 'show-in-folder';
 
 declare global {
   interface Window {
@@ -69,7 +71,11 @@ export function parseHostMessage(raw: string): HostMessage | null {
     if (m?.type === 'related') return parseRelated(m);
     if (m?.type === 'editor') return { type: 'editor' };
     if (m?.type === 'close') return { type: 'close' };
-    if (m?.type === 'notice' && typeof m.text === 'string') return { type: 'notice', text: m.text };
+    if (m?.type === 'notice' && typeof m.text === 'string') {
+      return typeof m.action === 'string' && typeof m.path === 'string'
+        ? { type: 'notice', text: m.text, action: m.action, path: m.path }
+        : { type: 'notice', text: m.text };
+    }
     if (m?.type === 'transclusion') return parseTransclusion(m);
     if (m?.type === 'math-toggle') return { type: 'math-toggle' };
     if (m?.type === 'screen') return parseScreen(m);

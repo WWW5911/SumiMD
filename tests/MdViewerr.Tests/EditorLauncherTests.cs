@@ -35,4 +35,16 @@ public class EditorLauncherTests
 		Assert.Equal(user, EditorLauncher.FindVsCode(_ => true));
 		Assert.Null(EditorLauncher.FindVsCode(_ => false));
 	}
+
+	[Fact]
+	public void Show_in_folder_selects_the_file_in_explorer_without_a_shell()
+	{
+		var info = EditorLauncher.ShowInFolder(@"C:\proj\a b & c\spec.pdf")!;
+		Assert.Equal("explorer.exe", info.FileName);
+		Assert.Equal("/select,\"C:\\proj\\a b & c\\spec.pdf\"", info.Arguments);
+		Assert.False(info.UseShellExecute);
+		Assert.Equal("/select,\"C:\\proj\\assets\"", EditorLauncher.ShowInFolder(@"C:\proj\assets\")!.Arguments);
+		Assert.Null(EditorLauncher.ShowInFolder("relative\\x.pdf"));
+		Assert.Null(EditorLauncher.ShowInFolder("C:\\a\" /c calc"));
+	}
 }

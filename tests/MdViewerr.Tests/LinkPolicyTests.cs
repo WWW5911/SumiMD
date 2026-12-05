@@ -40,4 +40,20 @@ public class LinkPolicyTests
 	[Fact]
 	public void Drop_without_markdown_files_opens_nothing() =>
 		Assert.Empty(LinkPolicy.MarkdownFiles([@"C:\Windows\System32\calc.exe", @"C:\pics\a.png", null, ""]));
+
+	[Fact]
+	public void A_relative_link_is_markdown_missing_or_another_local_file_never_outside_the_root()
+	{
+		string root = @"C:\proj", doc = @"C:\proj\docs\a.md";
+		var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { @"C:\proj\docs\b.md", @"C:\proj\docs\spec.pdf" };
+		var dirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { @"C:\proj\assets" };
+		(LinkPolicy.LinkTarget, string)? Link(string href) => LinkPolicy.LocalLink(root, doc, href, files.Contains, d => dirs.Contains(d.TrimEnd('\\')));
+
+		Assert.Equal((LinkPolicy.LinkTarget.Markdown, @"C:\proj\docs\b.md"), Link("b.md#intro"));
+		Assert.Equal((LinkPolicy.LinkTarget.Missing, @"C:\proj\docs\guide.md"), Link("guide.md"));
+		Assert.Equal(LinkPolicy.LinkTarget.Other, Link("spec.pdf")!.Value.Item1);
+		Assert.Equal(LinkPolicy.LinkTarget.Other, Link("../assets/")!.Value.Item1);
+		Assert.Null(Link(@"..\..\Windows\notepad.exe")); // outside the root: nothing at all
+		Assert.Null(Link(@"\\server\share\x.pdf"));
+	}
 }

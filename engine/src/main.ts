@@ -10,7 +10,7 @@ import { patchBlocks } from './core/patch';
 import { hasLateDefinitions, PROGRESSIVE_MIN, safePrefixEnd } from './core/progressive';
 import { topLine } from './editor';
 import { bindFind } from './find';
-import { bindLinks } from './links';
+import { bindLinks, markMissingLinks } from './links';
 import { bindOutline } from './outline';
 import { bindRelated } from './related';
 import { docxModel } from './docx';
@@ -26,7 +26,9 @@ import { fillEmbed, requestEmbeds } from './embeds';
 /** Task 47: number figures / tables / equations and fill references — only documents that use them pay for it. */
 const XREF_HINT = /\{#(?:fig|tbl|eq):|@(?:fig|tbl|eq):/;
 // After every render / patch: figure numbers, and the host asked for embeds not asked for yet (Task 51).
+const missingLinks = new Map<string, string[]>(); // Task 57: per document, the link targets the host found missing
 const numbered = (root: Element, markdown: string, path = '') => {
+  if (missingLinks.get(path)?.length) markMissingLinks(root, path, missingLinks.get(path)!); // a fresh root has no marks to clear
   root.classList.toggle('plain-text', /\.txt$/i.test(path)); // Task 55: a .txt keeps its line breaks (CSS)
   if (XREF_HINT.test(markdown)) numberXrefs(root);
   if (path && markdown.includes('![[')) requestEmbeds(root, path);
@@ -331,7 +333,7 @@ bindLinks();
 const hosted = connect((m: HostMessage) => {
   if (m.type === 'math-toggle') return toggleMath();
   if (m.type === 'close') return tabs.closeActive();
-  if (m.type === 'notice') return showNotice(m.text);
+  if (m.type === 'notice') return void showNotice(m.text, m.action && m.path ? { label: m.action, run: () => postEvent('show-in-folder', m.path) } : undefined);
   if (m.type === 'screen') return showScreen(m);
   if (m.type === 'drag') return drop.drag(m);
   if (m.type === 'image-blocked') return showBlocked(m);
@@ -359,7 +361,12 @@ const hosted = connect((m: HostMessage) => {
   if (m.type === 'load') show(m);
   else if (m.type === 'copy') copyAs(m.format);
   else if (m.type === 'editor') openInEditor();
-  else related.show(m);
+  else {
+    related.show(m);
+    missingLinks.set(m.path, m.links.filter((e) => e.missing).map((e) => e.path));
+    const root = tabs.get(m.path)?.root;
+    if (root) markMissingLinks(root, m.path, missingLinks.get(m.path)!);
+  }
 });
 if (hosted) postEvent('math-mode', mode); // the host's View menu shows the current channel
 if (!hosted) {

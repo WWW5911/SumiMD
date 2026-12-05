@@ -1547,6 +1547,31 @@ Check 'images-56' {
     "logo.png -> 'Image not found $($r[0][1])'; web image -> not loaded (offline)"
   } finally { Stop-App $app }
 }
+Check 'links-57' {
+  # Task 57: a link to a missing file is marked before the click and, clicked, leaves you on the page with a notice
+  # (no error tab); a link to a local PDF offers "Show in folder" (the click is intercepted here: no Explorer window
+  # on the desktop -- the launch itself is EditorLauncher.ShowInFolder, unit-tested).
+  $utf8 = New-Object Text.UTF8Encoding $false
+  New-Item -ItemType Directory "$Run\l57" -Force | Out-Null
+  [IO.File]::WriteAllText("$Run\l57\a.md", "# A`n`nSee [the guide](guide.md), [the spec](spec.pdf) and [b](b.md).`n", $utf8)
+  [IO.File]::WriteAllText("$Run\l57\b.md", "# B`n", $utf8)
+  [IO.File]::WriteAllText("$Run\l57\spec.pdf", "%PDF-1.4", $utf8)
+  $app = Start-App $Exe $Run "$Run\l57\a.md"
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc a.link-missing[href=\"guide.md\"]")' } 15000) "missing-target link not marked"
+    Assert (-not (Js $app '!!document.querySelector("#doc a.link-missing[href=\"b.md\"]")')) "an existing link is marked missing"
+    $null = Invoke-Cdp $app 'click' 'a[href="guide.md"]'
+    Assert (Wait-Until { Js $app '(() => { const n = document.querySelector(".notice"); return !!n && !n.hidden && n.textContent.startsWith("guide.md isn") })()' } 5000) "no notice for the missing link"
+    Start-Sleep -Milliseconds 500
+    Assert ((Js $app '!document.querySelector("#doc .error-screen") && document.querySelector("#doc h1")?.textContent === "A"') -eq $true) "the missing link left the page / opened an error tab"
+    $null = Invoke-Cdp $app 'click' 'a[href="spec.pdf"]'
+    Assert (Wait-Until { Js $app '(() => { const b = document.querySelector(".notice:not([hidden]) .notice-action"); return !!b && b.textContent === "Show in folder" })()' } 5000) "no Show in folder for the PDF link"
+    $null = Js $app 'window.__sent = []; window.HybridWebView.SendRawMessage = (m) => window.__sent.push(JSON.parse(m)); document.querySelector(".notice-action").click(); true'
+    $sent = @((Js $app 'JSON.stringify(window.__sent)') | ConvertFrom-Json | ForEach-Object { $_ })
+    Assert ($sent.Count -eq 1 -and $sent[0].kind -eq 'show-in-folder' -and $sent[0].data -eq "$Run\l57\spec.pdf") "show-in-folder not asked for the PDF: $($sent | ConvertTo-Json -Compress)"
+    "guide.md marked + notice, no error tab; spec.pdf -> Show in folder -> host asked for its path"
+  } finally { Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderDocument } from '../src/core';
-import { bindLinks } from '../src/links';
+import { bindLinks, markMissingLinks } from '../src/links';
 
 const send = vi.fn();
 bindLinks(document);
@@ -80,5 +80,18 @@ describe('links never navigate the web view', () => {
     const e = click('just text', 'p');
     expect(e.defaultPrevented).toBe(false);
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('missing link targets (Task 57)', () => {
+  it('relative links to a missing file get a class and a tooltip; others are untouched; the mark clears', () => {
+    const root = renderDocument('[a](nope.md) [b](../x/My%20File.md) [c](ok.md) [d](https://e.com) [e](#h) [f](/root.md)').root;
+    markMissingLinks(root, 'C:\\d\\sub\\doc.md', ['C:\\d\\sub\\nope.md', 'C:\\D\\x\\my file.md', 'C:\\d\\root.md']);
+    const marked = () => [...root.querySelectorAll('a.link-missing')].map((a) => a.textContent);
+    expect(marked()).toEqual(['a', 'b']);
+    expect(root.querySelector('a.link-missing')!.getAttribute('title')).toMatch(/^Not found/);
+    markMissingLinks(root, 'C:\\d\\sub\\doc.md', []);
+    expect(marked()).toEqual([]);
+    expect(root.querySelector('a[title]')).toBeNull();
   });
 });

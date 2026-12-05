@@ -25,6 +25,14 @@ public static class EditorLauncher
 		}.FirstOrDefault(exists);
 	}
 
+	/// <summary>
+	/// Task 57: Explorer with the file (or folder) selected — it shows the file, never runs it. Explorer parses its own
+	/// command line, so the path is quoted by hand; a path with a quote (impossible on Windows) gets nothing.
+	/// </summary>
+	public static ProcessStartInfo? ShowInFolder(string path) =>
+		path.Contains('"') || !Path.IsPathFullyQualified(path) ? null
+			: new ProcessStartInfo("explorer.exe", $"/select,\"{Path.TrimEndingDirectorySeparator(path)}\"") { UseShellExecute = false };
+
 	/// <summary>"code -g file:line" without a shell. Null for a line that isn't a positive number.</summary>
 	public static ProcessStartInfo? StartInfo(string exe, string file, string? line)
 	{

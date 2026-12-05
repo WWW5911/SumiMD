@@ -99,17 +99,23 @@ export function errorScreen(path: string, message: string): HTMLElement {
  * A short message at the bottom of the window (Task 55): something happened that changed no document — a drop
  * with no Markdown file. Text only; a polite live region, so screen readers say it too. One at a time.
  */
-export function showNotice(text: string, doc: Document = document, ms = 5000): HTMLElement {
+export function showNotice(text: string, action?: { label: string; run: () => void }, doc: Document = document): HTMLElement {
   let box = doc.querySelector<HTMLElement>('.notice');
   if (!box) {
     box = el('div', 'notice');
     box.setAttribute('role', 'status');
     doc.body.append(box);
   }
-  box.textContent = text;
+  box.replaceChildren(el('span', undefined, text));
+  if (action) { // Task 57: one button, e.g. "Show in folder"; it closes the notice
+    const b = el('button', 'notice-action', action.label);
+    b.type = 'button';
+    b.addEventListener('click', () => { box!.hidden = true; action.run(); });
+    box.append(b);
+  }
   box.hidden = false;
   clearTimeout(Number(box.dataset.timer));
-  box.dataset.timer = String(setTimeout(() => { box!.hidden = true; }, ms));
+  box.dataset.timer = String(setTimeout(() => { box!.hidden = true; }, action ? 10000 : 5000));
   return box;
 }
 

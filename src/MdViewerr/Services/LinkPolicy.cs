@@ -31,6 +31,22 @@ public static class LinkPolicy
 		Resolve(root, Path.GetDirectoryName(current) ?? root, href) is { } full &&
 		DocumentLoader.Extensions.Contains(Path.GetExtension(full), StringComparer.OrdinalIgnoreCase) ? full : null;
 
+	/// <summary>Task 57: what a relative link in a document points at.</summary>
+	public enum LinkTarget { Markdown, Missing, Other }
+
+	/// <summary>
+	/// Task 57, for the beginner's sake: a relative link under the root is a Markdown file (open it), not there (say so),
+	/// or another local file / folder (offer Explorer — shown, never run). Null: outside the root, or not a local path.
+	/// </summary>
+	public static (LinkTarget Kind, string Path)? LocalLink(string root, string current, string? href,
+		Func<string, bool>? fileExists = null, Func<string, bool>? dirExists = null)
+	{
+		if (Resolve(root, Path.GetDirectoryName(current) ?? root, href) is not { } full) return null;
+		if ((fileExists ?? File.Exists)(full))
+			return (DocumentLoader.Extensions.Contains(Path.GetExtension(full), StringComparer.OrdinalIgnoreCase) ? LinkTarget.Markdown : LinkTarget.Other, full);
+		return ((dirExists ?? Directory.Exists)(full) ? LinkTarget.Other : LinkTarget.Missing, full);
+	}
+
 	/// <summary>Image types served to the web view from the document root (the allowlist doubles as Content-Type).</summary>
 	public static readonly IReadOnlyDictionary<string, string> ImageTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
 	{
