@@ -42,6 +42,7 @@ public partial class MainPage
 		export.Add(Command("PNG…", (_, _) => _ = ExportPngAsync()));
 		export.Add(Command("Word…", (_, _) => _ = ExportDocxAsync()));
 		_menu.Add(export);
+		_menu.Add(Command("Copy for Office", (_, _) => { if (_engineReady) Web.SendRawMessage(Bridge.BridgeJson.Serialize(new Bridge.CopyRequest("office"))); }));
 		_menu.Add(new MenuFlyoutSeparator());
 		StrictMathItem.Clicked += OnStrictMathClicked;
 		StrictMathItem.KeyboardAccelerators.Add(new KeyboardAccelerator { Modifiers = ctrlShift, Key = "M" });

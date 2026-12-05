@@ -279,6 +279,20 @@ static class WebViewGuard
 		return pictures;
 	}
 
+	/// <summary>
+	/// Copy for Office (Task 48): the page's inline-styled HTML with its local images inlined (same decision as the
+	/// preview), on the clipboard as CF_HTML ("HTML Format", what Word / Outlook / Teams paste) plus plain text.
+	/// </summary>
+	public static async Task CopyForOfficeAsync(string html, string text)
+	{
+		var inlined = await InlineAsync(html);
+		var package = new global::Windows.ApplicationModel.DataTransfer.DataPackage();
+		package.SetHtmlFormat(global::Windows.ApplicationModel.DataTransfer.HtmlFormatHelper.CreateHtmlFormat(inlined));
+		package.SetText(text);
+		global::Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+		global::Windows.ApplicationModel.DataTransfer.Clipboard.Flush(); // stays after the app closes
+	}
+
 	/// <summary>Chromium's print dialog (preview, printer, Save as PDF) for the rendered document.</summary>
 	public static void Print() => _core?.ShowPrintUI(CoreWebView2PrintDialogKind.Browser);
 
@@ -330,7 +344,7 @@ static class WebViewGuard
 		var at = 0;
 		for (var i = 0; i < items.Count; i++) if (items[i].Name == "copy") at = i + 1;
 		var selection = e.ContextMenuTarget.HasSelection;
-		foreach (var (label, format, enabled) in new[] { ("Copy as Markdown", "markdown", selection), ("Copy as HTML", "html", selection), ("Copy TeX", "tex", true) })
+		foreach (var (label, format, enabled) in new[] { ("Copy as Markdown", "markdown", selection), ("Copy as HTML", "html", selection), ("Copy for Office", "office", true), ("Copy TeX", "tex", true) })
 		{
 			var item = core.Environment.CreateContextMenuItem(label, null, CoreWebView2ContextMenuItemKind.Command);
 			item.IsEnabled = enabled;

@@ -667,6 +667,41 @@ Check 'crossref-47' {
   } finally { Stop-App $app }
 }
 
+Check 'copy-office-48' {
+  # Task 48: Copy for Office puts CF_HTML ("HTML Format") + text on the clipboard: inline styles, MathML, coloured
+  # code, bordered tables, the image inlined; nothing external. Uses the real clipboard; the user's text is put back.
+  Add-Type -AssemblyName System.Windows.Forms
+  $saved = Get-Clipboard -Raw -ErrorAction SilentlyContinue
+  New-Item -ItemType Directory "$Run\o48" -Force | Out-Null
+  [IO.File]::WriteAllBytes("$Run\o48\dot.png", [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='))
+  $md = "# Office`n`nInline `$x^2`$ and a [link](https://example.com).`n`n`$`$`n\frac{a}{b}`n`$`$`n`n" + '```ts' + "`nconst answer: number = 42;`n" + '```' + "`n`n| a | b |`n|---|--:|`n| 1 | 2 |`n`n![dot](dot.png)`n"
+  [IO.File]::WriteAllText("$Run\o48\doc.md", $md, (New-Object Text.UTF8Encoding $false))
+  $app = Start-App $Exe $Run "$Run\o48\doc.md"
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .katex") && !!document.querySelector("#doc .tok-keyword") && document.querySelector("#doc img").naturalWidth > 0' } 15000) "document not rendered (math, highlighting, image)"
+    Set-Clipboard -Value 'mdv-before'
+    (Open-AppMenu $app 'Copy for Office').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert (Wait-Until { [Windows.Forms.Clipboard]::ContainsData('HTML Format') } 5000) "no HTML on the clipboard"
+    $cf = [string][Windows.Forms.Clipboard]::GetData('HTML Format')
+    $text = [Windows.Forms.Clipboard]::GetText()
+    # WinRT's HtmlFormatHelper writes "<!--StartFragment -->" (with a space)
+    $m = [regex]::Match($cf, '<!--StartFragment\s*-->')
+    Assert ($cf -match 'StartFragment:\d+' -and $m.Success) "not CF_HTML: $($cf.Substring(0, [math]::Min(200, $cf.Length)))"
+    $frag = $cf.Substring($m.Index)
+    Assert (([regex]::Matches($frag, '<math')).Count -eq 2 -and $frag -notmatch '<annotation') "math: $(([regex]::Matches($frag, '<math')).Count) MathML elements"
+    Assert ($frag -notmatch '\sclass=' -and $frag -notmatch '<script') "classes or script in the Office HTML"
+    Assert ($frag -notmatch 'src="https?:' -and $frag -notmatch 'mdv-local') "an external / app resource is referenced"
+    Assert ($frag -match 'src="data:image/png;base64,') "image not inlined"
+    Assert ($frag -match '<span style="color:#[0-9a-fA-F]{6}">const</span>') "code not coloured inline"
+    Assert ($frag -match '<td style="border:1px solid') "table without borders"
+    Assert ($text -match 'Office' -and $text -match '42') "plain text missing: $text"
+    "CF_HTML: 2 MathML formulas (no TeX annotation), inline-coloured code, bordered table, image as data:, no class / script / external resource, plain text alongside"
+  } finally {
+    Stop-App $app
+    if ($null -ne $saved) { Set-Clipboard -Value $saved } else { Set-Clipboard -Value $null }
+  }
+}
+
 Check 'copy-17' {
   # Uses the real clipboard: the user's text is saved first and put back afterwards.
   $saved = Get-Clipboard -Raw -ErrorAction SilentlyContinue

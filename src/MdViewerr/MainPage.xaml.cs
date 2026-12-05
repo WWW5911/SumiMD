@@ -551,6 +551,24 @@ public partial class MainPage : ContentPage
 			case "open-requested": // Ctrl+O while the web view has focus (WebView2 swallows it from MAUI)
 				MainThread.BeginInvokeOnMainThread(() => _ = OpenAsync());
 				break;
+			case "copy-office": // Copy for Office (Task 48): {html, text}; images inlined by the host, then CF_HTML + text
+#if WINDOWS
+				MainThread.BeginInvokeOnMainThread(async () =>
+				{
+					try
+					{
+						using var d = System.Text.Json.JsonDocument.Parse(ev.Data ?? "");
+						var html = d.RootElement.GetProperty("html").GetString() ?? "";
+						var text = d.RootElement.GetProperty("text").GetString() ?? "";
+						if (html.Length > 0) await Platforms.Windows.WebViewGuard.CopyForOfficeAsync(html, text);
+					}
+					catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+					{
+						System.Diagnostics.Debug.WriteLine($"[office] {ex.Message}");
+					}
+				});
+#endif
+				break;
 			case "copy-text": // Copy as Markdown / HTML / TeX: the host owns the clipboard (no web permission prompt)
 				if (!string.IsNullOrEmpty(ev.Data))
 					MainThread.BeginInvokeOnMainThread(() => _ = Clipboard.Default.SetTextAsync(ev.Data));

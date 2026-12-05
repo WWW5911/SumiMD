@@ -23,7 +23,7 @@ export interface LoadDocument {
 
 export interface CopyRequest {
   type: 'copy';
-  format: 'markdown' | 'html' | 'tex';
+  format: 'markdown' | 'html' | 'tex' | 'office';
 }
 
 /** The host's "Open in VS Code" menu item: answer with 'open-in-editor' and the top line. */
@@ -38,7 +38,7 @@ export interface MathToggle {
 
 export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | MathToggle | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage;
 
-export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save';
+export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save' | 'copy-office';
 
 declare global {
   interface Window {
@@ -47,7 +47,7 @@ declare global {
   }
 }
 
-const FORMATS = ['markdown', 'html', 'tex'];
+const FORMATS = ['markdown', 'html', 'tex', 'office'];
 
 /** Parse a raw host message. Anything not a well-formed load / copy request → null. */
 export function parseHostMessage(raw: string): HostMessage | null {

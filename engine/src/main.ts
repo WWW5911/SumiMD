@@ -20,6 +20,7 @@ import { retryBlocked, showBlocked } from './images';
 import { applyReview, clearReview } from './review';
 import { bindChanges } from './changes';
 import { numberXrefs } from './core/crossref';
+import { officeHtml } from './office';
 
 /** Task 47: number figures / tables / equations and fill references — only documents that use them pay for it. */
 const XREF_HINT = /\{#(?:fig|tbl|eq):|@(?:fig|tbl|eq):/;
@@ -55,7 +56,13 @@ function showScreen(m: ScreenMessage): void {
 }
 
 /** Copy via the host's clipboard (the page may not write it without a permission prompt). */
-function copyAs(format: CopyFormat): void {
+function copyAs(format: CopyFormat | 'office'): void {
+  if (format === 'office') { // Task 48: inline-styled HTML + plain text; the host inlines images and sets CF_HTML
+    const tab = active();
+    const sel = getSelection();
+    if (tab?.path) postEvent('copy-office', JSON.stringify(officeHtml(tab, sel && sel.rangeCount ? sel.getRangeAt(0) : null)));
+    return;
+  }
   const text = copyText(format, active(), copy.target());
   if (text) postEvent('copy-text', text);
 }
