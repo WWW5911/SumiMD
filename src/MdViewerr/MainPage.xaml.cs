@@ -38,7 +38,11 @@ public partial class MainPage : ContentPage
 		Web.RawMessageReceived += OnWebMessage;
 #if WINDOWS
 		Platforms.Windows.WebViewGuard.Attach(Web,
-			path => MainThread.BeginInvokeOnMainThread(() => _ = OpenFileAsync(path)),
+			files => MainThread.BeginInvokeOnMainThread(async () =>
+			{
+				if (files.Count == 0) Notify("MdViewerr opens Markdown files (.md, .markdown, .txt)."); // Task 55: never a silent drop
+				foreach (var f in files) await OpenFileAsync(f); // each in its own tab; the last one in front
+			}),
 			state => { if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new DragMessage(state, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))); },
 			format => MainThread.BeginInvokeOnMainThread(() => Web.SendRawMessage(BridgeJson.Serialize(new CopyRequest(format)))),
 			ImageAllowed,
@@ -314,6 +318,9 @@ public partial class MainPage : ContentPage
 		if (await DisplayAlertAsync("Clear review history?", "MdViewerr forgets what you last read in every file (kept only on this computer). Changes will show again from the next time you read a file.", "Clear", "Cancel"))
 			_review.Clear();
 	}
+
+	/// <summary>A short message in the page (Task 55): for things that happened without a document changing.</summary>
+	void Notify(string text) { if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new Notice(text))); }
 
 	void CloseTab(string path)
 	{

@@ -128,8 +128,8 @@ public static class LinkPolicy
 		return $"https://{HostFor(root)}/{path}";
 	}
 
-	/// <summary>Of the files dropped on the window, the first Markdown one (by extension), else null.</summary>
-	public static string? FirstMarkdownFile(IEnumerable<string?> paths) =>
-		paths.FirstOrDefault(p => !string.IsNullOrEmpty(p) &&
-			DocumentLoader.Extensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase));
+	/// <summary>Of the files dropped on the window, the Markdown ones (by extension), in order: each opens in a tab (Task 55).</summary>
+	public static List<string> MarkdownFiles(IEnumerable<string?> paths) =>
+		[.. paths.Where(p => !string.IsNullOrEmpty(p) &&
+			DocumentLoader.Extensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase)).Select(p => p!)];
 }

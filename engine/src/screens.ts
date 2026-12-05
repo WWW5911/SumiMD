@@ -96,6 +96,24 @@ export function errorScreen(path: string, message: string): HTMLElement {
 }
 
 /**
+ * A short message at the bottom of the window (Task 55): something happened that changed no document — a drop
+ * with no Markdown file. Text only; a polite live region, so screen readers say it too. One at a time.
+ */
+export function showNotice(text: string, doc: Document = document, ms = 5000): HTMLElement {
+  let box = doc.querySelector<HTMLElement>('.notice');
+  if (!box) {
+    box = el('div', 'notice');
+    box.setAttribute('role', 'status');
+    doc.body.append(box);
+  }
+  box.textContent = text;
+  box.hidden = false;
+  clearTimeout(Number(box.dataset.timer));
+  box.dataset.timer = String(setTimeout(() => { box!.hidden = true; }, ms));
+  return box;
+}
+
+/**
  * Full-window drop overlay, driven by the host (the web view never sees external drags). The host stamps
  * each message, so the time from its DragEnter to the overlay showing is measurable (Task 26: < 100 ms).
  */

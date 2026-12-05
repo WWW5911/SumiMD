@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseHostMessage } from '../src/bridge';
-import { bindDropOverlay, errorScreen, welcomeScreen } from '../src/screens';
+import { bindDropOverlay, errorScreen, showNotice, welcomeScreen } from '../src/screens';
 
 const send = vi.fn();
 const sent = () => send.mock.calls.map(([m]) => JSON.parse(m));
@@ -66,5 +66,22 @@ describe('host messages', () => {
     expect(parseHostMessage('{"type":"screen","screen":"evil"}')).toBeNull();
     expect(parseHostMessage('{"type":"drag","state":"over","sentAt":5}')).toEqual({ type: 'drag', state: 'over', sentAt: 5 });
     expect(parseHostMessage('{"type":"drag","state":"over"}')).toBeNull();
+  });
+});
+
+describe('notice (Task 55)', () => {
+  it('shows text (never markup) in one polite status box, then hides', () => {
+    vi.useFakeTimers();
+    expect(parseHostMessage(JSON.stringify({ type: 'notice', text: '<b>x</b>' }))).toEqual({ type: 'notice', text: '<b>x</b>' });
+    expect(parseHostMessage(JSON.stringify({ type: 'notice', text: 3 }))).toBeNull();
+    showNotice('<b>x</b>');
+    const box = showNotice('MdViewerr opens Markdown files');
+    expect(document.querySelectorAll('.notice').length).toBe(1);
+    expect(box.getAttribute('role')).toBe('status');
+    expect(box.textContent).toBe('MdViewerr opens Markdown files');
+    expect(box.querySelector('b')).toBeNull();
+    vi.advanceTimersByTime(5001);
+    expect(box.hidden).toBe(true);
+    vi.useRealTimers();
   });
 });

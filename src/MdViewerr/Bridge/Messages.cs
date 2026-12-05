@@ -60,6 +60,12 @@ public sealed record CloseRequest
 	public string Type => "close";
 }
 
+/// <summary>C# → JS: {"type":"notice","text"} — a short message shown for a few seconds (Task 55), as text.</summary>
+public sealed record Notice(string Text)
+{
+	public string Type => "notice";
+}
+
 /// <summary>C# → JS: {"type":"math-toggle"} — switch fast (KaTeX) / strict (MathJax); the engine answers "math-mode".</summary>
 public sealed record MathToggle
 {
@@ -149,6 +155,8 @@ public static class BridgeJson
 	public static string Serialize(RelatedMessage related) => JsonSerializer.Serialize(related, Options);
 
 	public static string Serialize(EditorRequest request) => JsonSerializer.Serialize(request, Options);
+
+	public static string Serialize(Notice notice) => JsonSerializer.Serialize(notice, Options);
 
 	public static string Serialize(CloseRequest request) => JsonSerializer.Serialize(request, Options);
 

@@ -1502,6 +1502,36 @@ Check 'errors-54' {
     "missing argument -> plain error; Ctrl+W -> welcome; no find bar on either"
   } finally { Stop-App $app }
 }
+Check 'files-55' {
+  # Task 55: files that aren't Markdown. Empty -> "This file is empty"; an image renamed .md -> the error screen in
+  # plain words (not garbage); a .txt keeps its line breaks; the host's notice (a drop with no Markdown file) shows as
+  # text and goes away. (The drop itself is a real OLE drag: the mouse checkpoint; the file filter has C# tests.)
+  $utf8 = New-Object Text.UTF8Encoding $false
+  [IO.File]::WriteAllText("$Run\empty55.md", "", $utf8)
+  Copy-Item "$Run\secret.png" "$Run\photo55.md"
+  [IO.File]::WriteAllText("$Run\notes55.txt", "first line`nsecond line`nthird line`n", $utf8)
+  $app = Start-App $Exe $Run "$Run\empty55.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc .md-doc")' } 15000
+    $c = Js $app 'getComputedStyle(document.querySelector("#doc .md-doc"), "::before").content'
+    Assert ($c -eq '"This file is empty."') "empty file: $c"
+  } finally { Stop-App $app }
+  $app = Start-App $Exe $Run "$Run\photo55.md"
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .error-screen")' } 15000) "binary file: no error screen"
+    $why = Js $app 'document.querySelector("#doc .error-why").textContent'
+    Assert ($why -like "This doesn't look like a text file.*") "binary reason: $why"
+  } finally { Stop-App $app }
+  $app = Start-App $Exe $Run "$Run\notes55.txt"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc .md-doc p")' } 15000
+    $lines = Js $app '(() => { const p = document.querySelector("#doc .md-doc p"); return Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)); })()'
+    Assert ($lines -eq 3) ".txt: $lines visual lines, expected 3"
+    $box = Js $app '(() => { dispatchEvent(new CustomEvent("HybridWebViewMessageReceived", { detail: { message: JSON.stringify({ type: "notice", text: "MdViewerr opens Markdown files (.md, .markdown, .txt)." }) } })); const b = document.querySelector(".notice"); return b && !b.hidden && b.getBoundingClientRect().height > 0 ? b.textContent : ""; })()'
+    Assert ($box -like 'MdViewerr opens Markdown files*') "notice not shown: $box"
+    "empty -> note; PNG renamed .md -> plain error; .txt -> 3 lines kept; notice shown"
+  } finally { Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

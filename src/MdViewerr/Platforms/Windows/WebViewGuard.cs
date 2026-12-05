@@ -18,7 +18,7 @@ static class WebViewGuard
 	/// <param name="dragState">"over" / "leave" / "drop" while a file is dragged over the window (drop overlay).</param>
 	/// <param name="imageAllowed">A canonical image path outside the root the user allowed (trusted folder / this session).</param>
 	/// <param name="imageBlocked">An image request that was refused (placeholder in the engine).</param>
-	public static void Attach(HybridWebView web, Action<string> openFile, Action<string> dragState, Action<string> copyAs,
+	public static void Attach(HybridWebView web, Action<IReadOnlyList<string>> openFiles, Action<string> dragState, Action<string> copyAs,
 		Func<string, bool> imageAllowed, Action<Bridge.ImageBlocked> imageBlocked)
 	{
 		_copyAs = copyAs;
@@ -27,13 +27,13 @@ static class WebViewGuard
 		web.HandlerChanged += (_, _) =>
 		{
 			if (web.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.WebView2 view) return;
-			AcceptFileDrops(view, openFile, dragState);
+			AcceptFileDrops(view, openFiles, dragState);
 			if (view.CoreWebView2 is not null) Hook(view.CoreWebView2);
 			else view.CoreWebView2Initialized += (sender, _) => Hook(sender.CoreWebView2);
 		};
 	}
 
-	static void AcceptFileDrops(Microsoft.UI.Xaml.Controls.WebView2 view, Action<string> openFile, Action<string> dragState)
+	static void AcceptFileDrops(Microsoft.UI.Xaml.Controls.WebView2 view, Action<IReadOnlyList<string>> openFiles, Action<string> dragState)
 	{
 		view.AllowDrop = true;
 		// The page never sees an external drag (WebView2 rejects it), so the host tells it: the overlay follows.
@@ -55,7 +55,7 @@ static class WebViewGuard
 			try
 			{
 				var items = await e.DataView.GetStorageItemsAsync();
-				if (LinkPolicy.FirstMarkdownFile(items.Select(i => i.Path)) is { } path) openFile(path);
+				openFiles(LinkPolicy.MarkdownFiles(items.Select(i => i.Path))); // none: the host says why (Task 55)
 			}
 			catch (Exception ex)
 			{

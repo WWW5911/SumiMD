@@ -134,4 +134,27 @@ public sealed class DocumentLoaderTests : IDisposable
 		Assert.Equal("Windows didn't let MdViewerr read this file.", DocumentLoader.Explain(new UnauthorizedAccessException("Access denied.")));
 		Assert.Equal("The file couldn't be read. (disk on fire)", DocumentLoader.Explain(new IOException("disk on fire")));
 	}
+
+	[Fact]
+	public async Task A_binary_file_renamed_md_is_refused_as_not_text_never_shown_as_garbage()
+	{
+		var png = new byte[4096];
+		new Random(7).NextBytes(png); // compressed image data: random bytes
+		((byte[])[0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D]).CopyTo(png, 0);
+		File.WriteAllBytes(_path, png);
+
+		var e = await Assert.ThrowsAsync<NotTextException>(() => DocumentLoader.ReadAsync(_path));
+		Assert.StartsWith("This doesn't look like a text file.", DocumentLoader.Explain(e));
+		await DocumentLoader.ReadAsync(_path, 1201); // a forced encoding is the user's call: no refusal
+	}
+
+	[Theory]
+	[InlineData("# Title\n\nPlain prose with a tab\tand a form feed\f.\n")]
+	[InlineData("# 標題\n\n一二三，中文段落。\n")]
+	[InlineData("# \uF120 Nerd Font icons \uE0A0 in a README\n")] // private-use characters, a few
+	public void Real_text_is_not_binary(string text)
+	{
+		Assert.False(DocumentLoader.LooksBinary(text));
+		Assert.False(DocumentLoader.LooksBinary(Encoding.Unicode.GetString(Encoding.Unicode.GetBytes(text))));
+	}
 }

@@ -14,7 +14,7 @@ import { bindLinks } from './links';
 import { bindOutline } from './outline';
 import { bindRelated } from './related';
 import { docxModel } from './docx';
-import { bindDropOverlay, errorScreen, welcomeScreen, type ScreenMessage } from './screens';
+import { bindDropOverlay, errorScreen, showNotice, welcomeScreen, type ScreenMessage } from './screens';
 import { finishExport, prepareExport, showExportDialog, standaloneHtml } from './exporter';
 import { retryBlocked, showBlocked } from './images';
 import { applyReview, clearReview } from './review';
@@ -27,6 +27,7 @@ import { fillEmbed, requestEmbeds } from './embeds';
 const XREF_HINT = /\{#(?:fig|tbl|eq):|@(?:fig|tbl|eq):/;
 // After every render / patch: figure numbers, and the host asked for embeds not asked for yet (Task 51).
 const numbered = (root: Element, markdown: string, path = '') => {
+  root.classList.toggle('plain-text', /\.txt$/i.test(path)); // Task 55: a .txt keeps its line breaks (CSS)
   if (XREF_HINT.test(markdown)) numberXrefs(root);
   if (path && markdown.includes('![[')) requestEmbeds(root, path);
 };
@@ -329,6 +330,7 @@ bindLinks();
 const hosted = connect((m: HostMessage) => {
   if (m.type === 'math-toggle') return toggleMath();
   if (m.type === 'close') return tabs.closeActive();
+  if (m.type === 'notice') return showNotice(m.text);
   if (m.type === 'screen') return showScreen(m);
   if (m.type === 'drag') return drop.drag(m);
   if (m.type === 'image-blocked') return showBlocked(m);

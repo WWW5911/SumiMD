@@ -28,16 +28,16 @@ public class LinkPolicyTests
 	public void Everything_else_is_refused(string? link) => Assert.Null(LinkPolicy.ExternalLink(link));
 
 	[Fact]
-	public void Drop_opens_the_first_markdown_file_among_the_dropped_files() =>
-		Assert.Equal(@"C:\notes\筆記.MD", LinkPolicy.FirstMarkdownFile([@"C:\pics\a.png", @"C:\notes\筆記.MD", @"C:\b.md"]));
+	public void Drop_opens_every_markdown_file_among_the_dropped_files_in_order() =>
+		Assert.Equal([@"C:\notes\筆記.MD", @"C:\b.md"], LinkPolicy.MarkdownFiles([@"C:\pics\a.png", @"C:\notes\筆記.MD", @"C:\b.md"]));
 
 	[Theory]
 	[InlineData(@"C:\notes\README.markdown")]
 	[InlineData(@"C:\notes\notes.txt")]
 	public void Every_supported_extension_counts(string path) =>
-		Assert.Equal(path, LinkPolicy.FirstMarkdownFile([path]));
+		Assert.Equal([path], LinkPolicy.MarkdownFiles([path]));
 
 	[Fact]
 	public void Drop_without_markdown_files_opens_nothing() =>
-		Assert.Null(LinkPolicy.FirstMarkdownFile([@"C:\Windows\System32\calc.exe", @"C:\pics\a.png", null, ""]));
+		Assert.Empty(LinkPolicy.MarkdownFiles([@"C:\Windows\System32\calc.exe", @"C:\pics\a.png", null, ""]));
 }

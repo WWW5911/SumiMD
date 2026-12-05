@@ -17,6 +17,7 @@ public static class DocumentLoader
 	/// <summary>Why a file couldn't be opened, in words a beginner understands (Task 54) — never the runtime's own text alone.</summary>
 	public static string Explain(Exception e) => e switch
 	{
+		NotTextException => "This doesn't look like a text file. MdViewerr opens Markdown and plain text files.",
 		FileNotFoundException or DirectoryNotFoundException => "This file isn't there any more. It may have been moved, renamed or deleted.",
 		UnauthorizedAccessException => "Windows didn't let MdViewerr read this file.",
 		IOException io when (io.HResult & 0xFFFF) is 32 or 33 => "Another program is using this file. Try again in a moment.", // sharing / lock violation
@@ -40,6 +41,7 @@ public static class DocumentLoader
 		using var buffer = new MemoryStream();
 		await stream.CopyToAsync(buffer, ct);
 		var (text, cp) = Decode(buffer.GetBuffer().AsSpan(0, (int)buffer.Length), codePage);
+		if (codePage is null && LooksBinary(text)) throw new NotTextException(path);
 		return new(path, text, Encoding: cp == 65001 ? null : NameOf(cp));
 	}
 
@@ -65,6 +67,26 @@ public static class DocumentLoader
 			if (best is null || score > best.Value.Score) best = (text, cp, score);
 		}
 		return best is { } w ? (w.Text, w.CodePage) : (Encoding.GetEncoding(950).GetString(b), 950);
+	}
+
+	/// <summary>
+	/// Task 55: an image, archive or program renamed .md decodes (always as UTF-16: compressed bytes hold NULs) to
+	/// control characters, U+FFFD, lone surrogates and private-use characters — 13–24 % of the text for PNG / ZIP /
+	/// EXE / WOFF2 samples, 0 % for real text. Over 5 % of the first 64K characters (and more than 16): not text.
+	/// </summary>
+	public static bool LooksBinary(string text)
+	{
+		var n = Math.Min(text.Length, 65536);
+		int hard = 0, icons = 0;
+		for (var i = 0; i < n; i++)
+		{
+			var c = text[i];
+			if ((c < ' ' && c is not ('\t' or '\n' or '\r' or '\f' or '\u001B')) || c == '\uFFFD' || char.IsSurrogate(c)) hard++;
+			else if (c is >= '\uE000' and <= '\uF8FF') icons++; // private use: icon fonts in real notes, ~10 % of binary
+		}
+		// Control characters (bar ESC: coloured logs) / U+FFFD are near zero in any text, so a few in a tiny file count (a 69-byte PNG: 11 of 35);
+		// private-use characters only in bulk.
+		return (hard > 2 && hard * 20 > n) || (hard + icons > 16 && (hard + icons) * 20 > n);
 	}
 
 	static string? Strict(int codePage, ReadOnlySpan<byte> b)
@@ -131,3 +153,7 @@ public sealed class EncodingChoices(string file)
 		File.WriteAllLines(file, map.Select(kv => $"{kv.Value}\t{kv.Key}"));
 	}
 }
+
+/// <summary>Task 55: the file's bytes aren't text (<see cref="DocumentLoader.LooksBinary"/>). An IOException, so every
+/// read path that already handles unreadable files (open, live reload, embeds) handles this one too.</summary>
+public sealed class NotTextException(string path) : IOException($"{Path.GetFileName(path)} isn't a text file.");
