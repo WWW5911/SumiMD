@@ -702,6 +702,39 @@ Check 'copy-office-48' {
   }
 }
 
+Check 'vault-51' {
+  # Task 51: an Obsidian vault, read-only. Wikilinks open by name (Obsidian's resolution), ![[note#heading]] embeds the
+  # section, ![[pic.png]] finds the attachment, a cycle and an embed reaching outside the vault render nothing of the
+  # target, tags and folded callouts render, and the related panel lists wikilink targets and backlinks.
+  $v = "$Run\v51\vault"
+  New-Item -ItemType Directory "$v\.obsidian", "$v\attachments" -Force | Out-Null
+  $utf8 = New-Object Text.UTF8Encoding $false
+  [IO.File]::WriteAllText("$v\index.md", "# Index`n`nLinks: [[Other]], [[Other#Part|the part]] and a #project tag.`n`n![[Other#Part]]`n`n![[pic.png]]`n`n![[Loop]]`n`n![[../secret]]`n`n> [!tip]- Folded`n> Hidden text.`n", $utf8)
+  [IO.File]::WriteAllText("$v\Other.md", "# Other`n`nIntro.`n`n## Part`n`nPart text here.`n`n## Next`n`nAfter the part.`n", $utf8)
+  [IO.File]::WriteAllText("$v\Loop.md", "Loop body.`n`n![[index]]`n", $utf8)
+  [IO.File]::WriteAllText("$Run\v51\secret.md", "# Secret`n`nTOP SECRET`n", $utf8)
+  [IO.File]::WriteAllBytes("$v\attachments\pic.png", [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='))
+  $app = Start-App $Exe $Run "$v\index.md"
+  try {
+    Assert (Wait-Until { Js $app '(() => { const e = [...document.querySelectorAll("#doc .wiki-embed:not(.wiki-embed .wiki-embed)")]; return e.length === 3 && e.every((x) => x.dataset.path || x.classList.contains("wiki-embed-missing")) && document.querySelector("#doc img")?.naturalWidth > 0; })()' } 15000) "embeds / image not filled: $(Js $app '[...document.querySelectorAll("#doc .wiki-embed")].map((e) => e.className + ":" + e.textContent.slice(0, 40)).join(" | ")')"
+    $s = (Js $app 'JSON.stringify({ text: document.querySelector("#doc").textContent, links: document.querySelectorAll("#doc a.wikilink").length, tag: document.querySelector("#doc .tag")?.textContent, folded: !!document.querySelector("#doc details.markdown-alert-tip:not([open]) > summary"), part: [...document.querySelectorAll("#doc .wiki-embed[data-path]")].map((e) => e.textContent).join(" | ") })') | ConvertFrom-Json
+    Assert ($s.links -eq 2 -and $s.tag -eq '#project' -and $s.folded) "links $($s.links), tag '$($s.tag)', folded $($s.folded)"
+    Assert ($s.part -match 'Part text here' -and $s.part -notmatch 'After the part' -and $s.part -notmatch 'Intro') "section embed: '$($s.part)'"
+    Assert ($s.text -match 'Loop body' -and $s.text -match 'cycle') "cycle not stopped: $($s.text)"
+    Assert ($s.text -notmatch 'TOP SECRET' -and $s.text -match 'secret \(not found\)') "an embed reached outside the vault: $($s.text)"
+    # Related panel: wikilink targets (the note, the attachment); then open Other by its wikilink: index.md is a backlink.
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+f'
+    Assert (Wait-Until { (Js $app '(() => { const t = document.querySelector("nav.related")?.textContent ?? ""; return t.includes("Other.md") && t.includes("attachments/pic.png") && t.includes("Loop.md"); })()') } 8000) "related links: $(Js $app 'document.querySelector("nav.related")?.textContent')"
+    $null = Js $app 'document.querySelector("#doc a.wikilink[data-wiki=\"Other\"]").click(); true'
+    Assert (Wait-Until { (Get-Title $app) -like 'Other.md*' } 5000) "[[Other]] did not open Other.md: '$(Get-Title $app)'"
+    Assert (Wait-Until { (Js $app '(() => { const t = document.querySelector("nav.related")?.textContent ?? ""; return !t.includes("Scanning") && t.includes("index.md"); })()') } 8000) "backlinks: $(Js $app 'document.querySelector("nav.related")?.textContent')"
+    "2 wikilinks, [[Other]] opens by name, section embed only, attachment by name, cycle stopped, ../secret not embedded, #tag, folded callout, related: targets + backlink"
+  } finally {
+    $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'   # leave the shared test profile as found (related-18c opens it)
+    Stop-App $app
+  }
+}
+
 Check 'encoding-50' {
   # Task 50: legacy encodings are detected (Big5 / GB18030 / Shift-JIS / UTF-16 without BOM), named in the title, and
   # the decoded text is what find and Copy as Markdown see; a forced encoding is remembered per file and survives a

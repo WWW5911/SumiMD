@@ -67,6 +67,36 @@ public partial class MainPage : ContentPage
 	readonly TrustedFolders _trusted = new(TrustedFolders.DefaultFile());
 	readonly EncodingChoices _encodings = new(EncodingChoices.DefaultFile());
 
+	/// <summary>
+	/// Task 51: an embed's text. The tab names the root (a tab the host opened); "from" is only where relative names
+	/// start — whatever it says, the result stays inside that root (WikiLinks → LinkPolicy). Markdown only, ≤ 2 MB.
+	/// </summary>
+	async Task<Transclusion?> TranscludeAsync(string? json)
+	{
+		int id;
+		string tab, from, name;
+		try
+		{
+			using var d = System.Text.Json.JsonDocument.Parse(json ?? "");
+			var r = d.RootElement;
+			(id, tab, from, name) = (r.GetProperty("id").GetInt32(), r.GetProperty("tab").GetString() ?? "", r.GetProperty("from").GetString() ?? "", r.GetProperty("name").GetString() ?? "");
+		}
+		catch (Exception e) when (e is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { return null; }
+		if (!_docs.TryGetValue(tab, out var od)) return null;
+		if (!PathGuard.Inside(od.Root, from)) from = od.Doc.Path;
+		var target = WikiLinks.Resolve(od.Root, from, name);
+		if (target is null || !DocumentLoader.Extensions.Contains(Path.GetExtension(target), StringComparer.OrdinalIgnoreCase))
+			return new Transclusion(id, Error: "not found");
+		try
+		{
+			if (new FileInfo(target).Length > RelatedFiles.MaxScanBytes) return new Transclusion(id, target, Error: "too large");
+			var doc = await DocumentLoader.ReadAsync(target);
+			var embedded = new OpenDoc(doc, od.Root);
+			return new Transclusion(id, target, doc.Markdown, BaseUrl(embedded));
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new Transclusion(id, target, Error: "can't read"); }
+	}
+
 	/// <summary>⋯ > Reopen with encoding… (Task 50): decode the front file again as chosen; remembered per file.</summary>
 	async Task ReopenWithEncodingAsync()
 	{
@@ -496,6 +526,21 @@ public partial class MainPage : ContentPage
 				{
 					if (Active is { } from && LinkPolicy.DocumentLink(from.Root, from.Doc.Path, ev.Data) is { } target)
 						_ = OpenInTabAsync(target, from.Root);
+				});
+				break;
+			case "wiki-link": // Task 51: [[name]] → the note under the tab's root (Obsidian's resolution); else nothing
+				MainThread.BeginInvokeOnMainThread(() =>
+				{
+					if (Active is { } from && ev.Data is { Length: > 0 } name && WikiLinks.Resolve(from.Root, from.Doc.Path, name) is { } target &&
+						DocumentLoader.Extensions.Contains(Path.GetExtension(target), StringComparer.OrdinalIgnoreCase))
+						_ = OpenInTabAsync(target, from.Root);
+				});
+				break;
+			case "transclude": // Task 51: ![[name]] → {id, tab, from, name}; the text of a note under THAT tab's root, or an error
+				MainThread.BeginInvokeOnMainThread(async () =>
+				{
+					var reply = await TranscludeAsync(ev.Data);
+					if (reply is not null && _engineReady) Web.SendRawMessage(BridgeJson.Serialize(reply));
 				});
 				break;
 			case "tab-activated": // the engine switched tabs (click, Ctrl+Tab, a close)

@@ -88,6 +88,9 @@ public static class LinkPolicy
 	public static string? DocumentImage(string root, string current, string? href) =>
 		Resolve(root, Path.GetDirectoryName(current) ?? root, href) is { } full && ImageTypes.ContainsKey(Path.GetExtension(full)) ? full : null;
 
+	/// <summary>A relative reference from <paramref name="fromDir"/> → its canonical path, only if inside the root (Task 51's wikilinks).</summary>
+	public static string? ResolveInside(string root, string fromDir, string? href) => Resolve(root, fromDir, href);
+
 	static string? Resolve(string root, string fromDir, string? href)
 	{
 		if (string.IsNullOrWhiteSpace(href) || Scheme.IsMatch(href.Trim())) return null;

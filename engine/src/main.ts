@@ -21,10 +21,15 @@ import { applyReview, clearReview } from './review';
 import { bindChanges } from './changes';
 import { numberXrefs } from './core/crossref';
 import { officeHtml } from './office';
+import { fillEmbed, requestEmbeds } from './embeds';
 
 /** Task 47: number figures / tables / equations and fill references — only documents that use them pay for it. */
 const XREF_HINT = /\{#(?:fig|tbl|eq):|@(?:fig|tbl|eq):/;
-const numbered = (root: Element, markdown: string) => { if (XREF_HINT.test(markdown)) numberXrefs(root); };
+// After every render / patch: figure numbers, and the host asked for embeds not asked for yet (Task 51).
+const numbered = (root: Element, markdown: string, path = '') => {
+  if (XREF_HINT.test(markdown)) numberXrefs(root);
+  if (path && markdown.includes('![[')) requestEmbeds(root, path);
+};
 import { askComment, decorate, newNote, parseNotes, place, promptText, saveNotes, sourceOf, type Note } from './annotations';
 import { blockSpan } from './copy';
 import { goTo } from './changes';
@@ -115,7 +120,7 @@ function toggleMath(): void {
   setMathMode(mode);
   for (const tab of tabs.list) {
     const view = renderDocument(tab.markdown, mode, tab.base);
-    numbered(view.root, tab.markdown);
+    numbered(view.root, tab.markdown, tab.path);
     const at = tabs.replaceRoot(tab, view.root, view.blocks);
     if (baselines.has(tab.path)) review(tab.path);
     if (mode === 'strict') {
@@ -261,7 +266,7 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
     if (cut < doc.markdown.length) {
       const prefix = doc.markdown.slice(0, cut);
       const first = renderDocument(prefix, mode, doc.base);
-      numbered(first.root, prefix);
+      numbered(first.root, prefix, doc.path);
       // Definitions further down can change how prefix links/footnotes render: then keep nothing.
       const late = hasLateDefinitions(doc.markdown, cut);
       const blocks = late ? first.blocks.map((b) => ({ ...b, key: `partial:${b.key}` })) : first.blocks;
@@ -274,7 +279,7 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
     }
   }
   const view = renderDocument(doc.markdown, mode, doc.base);
-  numbered(view.root, doc.markdown);
+  numbered(view.root, doc.markdown, doc.path);
 
   if (!tab || doc.path === '') {
     // A document not open yet (or the welcome / error page): a new tab, from the top.
@@ -289,7 +294,7 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
   const anchor = isActive ? topAnchor(tab.root) : undefined;
   const prev: Rendered = { markdown: tab.markdown, blocks: tab.blocks };
   const { changed } = patchBlocks(tab.root, prev, view, doc.markdown);
-  numbered(tab.root, doc.markdown); // kept blocks may hold stale numbers (a figure inserted above)
+  numbered(tab.root, doc.markdown, doc.path); // kept blocks may hold stale numbers (a figure inserted above)
   if (!quiet) markChanged(changed); // in a background tab the fade plays when the tab is shown again
   if (!quiet && !isActive) { tab.updated = true; tabs.paint(); } // Task 43: a dot until it's viewed
   const followed = isActive && !quiet && changes.followed(changed); // Task 43 follow mode
@@ -327,6 +332,11 @@ const hosted = connect((m: HostMessage) => {
   if (m.type === 'drag') return drop.drag(m);
   if (m.type === 'image-blocked') return showBlocked(m);
   if (m.type === 'image-retry') return retryBlocked();
+  if (m.type === 'transclusion') {
+    const el = fillEmbed(m, mode);
+    if (el?.dataset.tab) { requestEmbeds(el, el.dataset.tab); typeset(el); if (active()?.root.contains(el)) find.refresh(); }
+    return;
+  }
   if (m.type === 'export-dialog') return void showExportDialog(m.settings);
   if (m.type === 'export-prepare') return prepareExport(m, active()?.root ?? null, active()?.path ?? '');
   if (m.type === 'export-done') return finishExport();

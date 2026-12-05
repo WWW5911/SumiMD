@@ -25,10 +25,17 @@ public sealed class ReviewStoreTests : IDisposable
 	{
 		var dir = Path.Combine(_dir, "review");
 		var store = new ReviewStore(dir);
+		var dated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 		for (var i = 0; i < ReviewStore.MaxFiles + 5; i++)
 		{
 			store.Save($@"C:\n\{i}.md", "x");
-			File.SetLastWriteTimeUtc(Directory.GetFiles(dir).OrderBy(File.GetLastWriteTimeUtc).Last(), DateTime.UtcNow.AddMinutes(i)); // a clear order
+			// A clear order: date the file just written (the one not dated yet), in the past, oldest first — so the next
+			// save (now) is still the newest. (Picking "the newest" file to date was flaky: it depended on timestamp
+			// resolution once earlier files carried later times.)
+			var fresh = Directory.GetFiles(dir, "*.md").Single(f => !dated.Contains(f));
+			File.SetLastWriteTimeUtc(fresh, DateTime.UtcNow.AddMinutes(i - 1000));
+			dated.Add(fresh);
+			dated.IntersectWith(Directory.GetFiles(dir, "*.md")); // pruned ones are gone
 		}
 		Assert.Equal(ReviewStore.MaxFiles, Directory.GetFiles(dir, "*.md").Length);
 		Assert.Null(store.Load(@"C:\n\0.md"));

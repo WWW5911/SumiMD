@@ -55,10 +55,19 @@ export function frontMatterCard(yaml: string, esc: (s: string) => string, h1?: s
 }
 const unquote = (s: string) => s.trim().replace(/^(['"])(.*)\1$/, '$2');
 
-const ALERT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*(?:\n|$)/i;
+// GitHub's five, and Obsidian callouts (Task 51): any [!type], an optional title after it, "-" folded / "+" open.
+const ALERT = /^\[!([A-Za-z][\w-]*)\]([+-]?)[ \t]*([^\n]*)(?:\n|$)/;
 const ALERT_TITLE: Record<string, string> = { note: 'Note', tip: 'Tip', important: 'Important', warning: 'Warning', caution: 'Caution' };
+/** Obsidian's callout types onto the five alert colours (unknown types are notes, as in Obsidian). */
+const CALLOUT_KIND: Record<string, string> = {
+  info: 'note', todo: 'note', abstract: 'note', summary: 'note', tldr: 'note', quote: 'note', cite: 'note', example: 'note',
+  hint: 'tip', success: 'tip', check: 'tip', done: 'tip',
+  question: 'important', help: 'important', faq: 'important',
+  attention: 'warning',
+  danger: 'caution', error: 'caution', failure: 'caution', fail: 'caution', missing: 'caution', bug: 'caution',
+};
 
-/** GitHub alerts: `> [!NOTE]` as the first line of a blockquote. */
+/** GitHub alerts: `> [!NOTE]` as the first line of a blockquote; Obsidian callouts `> [!info]- Title` too. */
 export function githubAlerts(md: Parser): void {
   md.core.ruler.after('inline', 'github_alerts', (state) => {
     const t = state.tokens;
@@ -66,15 +75,20 @@ export function githubAlerts(md: Parser): void {
       if (t[i].type !== 'blockquote_open' || t[i + 1].type !== 'paragraph_open' || t[i + 2].type !== 'inline') continue;
       const inline = t[i + 2];
       const m = ALERT.exec(inline.content);
-      if (!m) continue;
-      const kind = m[1].toLowerCase();
+      // GitHub's own spelling ([!NOTE], capitals) with text on the marker line stays a quote, as on GitHub; any other
+      // spelling / type follows Obsidian, where that text is the callout's title ([!note] Title).
+      if (!m || (/^(NOTE|TIP|IMPORTANT|WARNING|CAUTION)$/.test(m[1]) && (m[2] || m[3].trim()))) continue;
+      const type = m[1].toLowerCase();
+      const kind = ALERT_TITLE[type] ? type : CALLOUT_KIND[type] ?? 'note';
+      const caption = m[3].trim() || ALERT_TITLE[type] || type[0].toUpperCase() + type.slice(1);
 
       let j = i + 1; // the matching blockquote_close
       for (let depth = 1; ; j++) {
         if (t[j].type === 'blockquote_open') depth++;
         else if (t[j].type === 'blockquote_close' && --depth === 0) break;
       }
-      t[i].tag = t[j].tag = 'div';
+      t[i].tag = t[j].tag = m[2] ? 'details' : 'div'; // foldable: a native disclosure, no script
+      if (m[2] === '+') t[i].attrSet('open', '');
       t[i].attrJoin('class', `markdown-alert markdown-alert-${kind}`);
 
       // Drop the marker and re-tokenize what's left of the first paragraph.
@@ -86,12 +100,15 @@ export function githubAlerts(md: Parser): void {
       const title = new state.Token('alert_title', '', 0);
       title.block = true;
       title.level = t[i].level + 1;
-      title.meta = { kind };
+      title.meta = { title: caption, fold: !!m[2] };
       t.splice(i + 1, 0, title);
     }
   });
-  md.renderer.rules.alert_title = (tokens, idx) =>
-    `<p class="markdown-alert-title">${ALERT_TITLE[tokens[idx].meta?.kind as string] ?? 'Note'}</p>\n`;
+  md.renderer.rules.alert_title = (tokens, idx) => {
+    const { title, fold } = tokens[idx].meta as { title: string; fold: boolean };
+    const tag = fold ? 'summary' : 'p';
+    return `<${tag} class="markdown-alert-title">${md.utils.escapeHtml(title)}</${tag}>\n`;
+  };
 }
 
 /** GitHub's heading slug (github-slugger): lowercase, drop punctuation/symbols, spaces → "-". */

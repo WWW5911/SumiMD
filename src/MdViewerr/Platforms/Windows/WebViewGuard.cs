@@ -104,6 +104,10 @@ static class WebViewGuard
 			return (LinkPolicy.ImageVerdict.NotImage, null, null, null);
 		var folder = Path.Combine(root, Uri.UnescapeDataString(b.AbsolutePath).TrimStart('/').Replace('/', '\\'));
 		var (verdict, path) = LinkPolicy.Image(root, folder, href, _imageAllowed);
+		// Task 51: a bare name not beside the note ("![[pic.png]]", the picture in attachments/) → that file under the root.
+		if (verdict == LinkPolicy.ImageVerdict.Serve && !File.Exists(path) && href.IndexOfAny(['/', '\\', ':']) < 0 &&
+			WikiLinks.Resolve(root, Path.Combine(folder, "_"), Uri.UnescapeDataString(href)) is { } found && LinkPolicy.ImageTypes.ContainsKey(Path.GetExtension(found)))
+			path = found;
 		if (verdict != LinkPolicy.ImageVerdict.Serve || !File.Exists(path)) return (verdict, path ?? href, null, null);
 		var bytes = await File.ReadAllBytesAsync(path!);
 		return (verdict, path, bytes, PathGuard.SniffImage(bytes)); // what the bytes are, not what the name says

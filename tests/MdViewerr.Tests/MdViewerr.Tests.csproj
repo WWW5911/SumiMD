@@ -33,6 +33,7 @@
     <Compile Include="..\..\src\MdViewerr\Services\Omml.cs" Link="Services\Omml.cs" />
     <Compile Include="..\..\src\MdViewerr\Services\DocxWriter.cs" Link="Services\DocxWriter.cs" />
     <Compile Include="..\..\src\MdViewerr\Services\ReviewStore.cs" Link="Services\ReviewStore.cs" />
+    <Compile Include="..\..\src\MdViewerr\Services\WikiLinks.cs" Link="Services\WikiLinks.cs" />
   </ItemGroup>
 
 </Project>

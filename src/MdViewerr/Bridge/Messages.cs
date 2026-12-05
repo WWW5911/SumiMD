@@ -19,6 +19,19 @@ public sealed record LoadDocument(string Path, string Markdown,
 	public string Type => "load";
 }
 
+/// <summary>
+/// C# → JS (Task 51): the answer to a "transclude" request — the embedded note's text (decoded, inside the tab's root),
+/// its own image base, or Error ("not found", "too large") for the placeholder.
+/// </summary>
+public sealed record Transclusion(int Id,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Path = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Markdown = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Base = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Error = null)
+{
+	public string Type => "transclusion";
+}
+
 /// <summary>C# → JS: {"type":"copy","format":"markdown"|"html"|"tex"} — the engine answers with "copy-text".</summary>
 public sealed record CopyRequest(string Format)
 {
@@ -124,6 +137,8 @@ public static class BridgeJson
 	public static string Serialize(LoadDocument doc) => JsonSerializer.Serialize(doc, Options);
 
 	public static string Serialize(CopyRequest request) => JsonSerializer.Serialize(request, Options);
+
+	public static string Serialize(Transclusion t) => JsonSerializer.Serialize(t, Options);
 
 	public static string Serialize(RelatedMessage related) => JsonSerializer.Serialize(related, Options);
 

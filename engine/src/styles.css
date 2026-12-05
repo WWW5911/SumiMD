@@ -589,3 +589,16 @@ html.export-shot .md-block.annotated { box-shadow: none; }
 .xref-eq > .xref-no { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font: 0.95em var(--font-read); font-weight: 400; color: var(--muted); }
 a.xref { text-decoration: none; border-bottom: 1px dotted color-mix(in srgb, var(--accent) 50%, transparent); }
 a.xref.xref-missing { color: var(--alert-caution); border-bottom-color: var(--alert-caution); }
+
+/* Obsidian (Task 51). Tags: a quiet chip. Embeds: the other note inline, set off by a rule on the left (no box, no
+   header: it reads as part of the page, as in Obsidian). A missing / refused embed stays as its muted name. */
+.tag { padding: 0 0.35em; border-radius: 4px; font: 0.86em var(--font-ui); color: var(--accent); background: var(--accent-soft); white-space: nowrap; }
+.wiki-embed[data-path] { display: block; margin: 0.6em 0; padding: 0.1em 0 0.1em 1em; border-left: 2px solid var(--rule); }
+/* ponytail: no first/last-child margin trims inside embeds — a selector ending in a bare :first-child is tested against every
+   element at each style recalc; not worth it on a 5 MB page for a few pixels. */
+.wiki-embed-body, .wiki-embed-block { display: block; }
+.wiki-embed:not([data-path]) { color: var(--muted); font-style: italic; }
+.wiki-embed-missing { border-bottom: 1px dashed var(--rule); }
+/* Foldable callouts ([!type]- / +): a native <details>; the title is the summary. */
+details.markdown-alert > summary.markdown-alert-title { float: none; display: list-item; cursor: pointer; margin: 0; }
+details.markdown-alert[open] > summary.markdown-alert-title { margin-bottom: 0.45em; }

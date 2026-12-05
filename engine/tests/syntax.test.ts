@@ -93,6 +93,17 @@ describe('GitHub alerts', () => {
     expect(html('> just a quote').querySelector('blockquote')).not.toBeNull();
     expect(html('> [!NOTE] same line').querySelector('.markdown-alert')).toBeNull();
   });
+
+  it('Obsidian callouts: any type, a title, folding (Task 51)', () => {
+    const titled = html('> [!note] My title\n> body');
+    expect(titled.querySelector('.markdown-alert-note .markdown-alert-title')?.textContent).toBe('My title');
+    expect(html('> [!bug]\n> x').querySelector('.markdown-alert-caution .markdown-alert-title')?.textContent).toBe('Bug');
+    expect(html('> [!whatever]\n> x').querySelector('.markdown-alert-note')).not.toBeNull();
+    const folded = html('> [!tip]- Closed\n> hidden');
+    expect(folded.querySelector('details.markdown-alert-tip:not([open]) > summary')?.textContent).toBe('Closed');
+    expect(html('> [!warning]+ Open\n> shown').querySelector('details[open].markdown-alert-warning')).not.toBeNull();
+    expect(html('> [!info] <b>x</b>\n> y').querySelector('.markdown-alert-title b')).toBeNull(); // the title is text
+  });
 });
 
 describe('inline extensions', () => {

@@ -9,6 +9,7 @@ import subModule from 'markdown-it-sub';
 import supModule from 'markdown-it-sup';
 import { frontMatter, githubAlerts, headingIds, relativeImages } from './syntax';
 import { crossrefs } from './crossref';
+import { wikilinks } from './wikilinks';
 
 // CommonJS interop: Vitest unwraps a module's default export, Vite's production bundle may not
 // (the KaTeX plugin once arrived as { default: fn } and the app rendered blank). Unwrap always.
@@ -133,6 +134,7 @@ export function createParser(): Parser {
     .use(strictPlaceholders)
     .use(crossrefs) // after the math and image renderers it wraps
     .use(cjkBreaks)
+    .use(wikilinks) // Task 51: [[links]], ![[embeds]], #tags, ^block ids
     // file:///C:/… images reach the host's image server (Task 30), which decides; markdown-it would drop them.
     // (A file: LINK still goes nowhere: the host's link policy refuses it, and the sanitizer strips the href.)
     .use((md: Parser) => {

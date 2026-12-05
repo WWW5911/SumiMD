@@ -20,7 +20,10 @@ export function bindLinks(doc: Document = document): void {
     if (!link) return;
     e.preventDefault();
     const href = (link.getAttribute('href') ?? '').trim();
-    if (href.startsWith('#')) {
+    const wiki = link.getAttribute('data-wiki'); // Task 51: [[name]] — the host resolves the name (Obsidian's rules)
+    if (wiki) {
+      postEvent('wiki-link', wiki);
+    } else if (href.startsWith('#')) {
       const id = decodeURIComponent(href.slice(1));
       const target = doc.getElementById(id) ?? doc.getElementById(`user-content-${id}`);
       if (target) void jumpTo(target);

@@ -5,6 +5,7 @@
 import { parseExportMessage, type ExportMessage } from './exporter';
 import { parseImageMessage, type ImageBlocked, type ImageRetry } from './images';
 import { parseRelated, type RelatedMessage } from './related';
+import { parseTransclusion, type Transclusion } from './embeds';
 import { parseDrag, parseScreen, type DragMessage, type ScreenMessage } from './screens';
 
 export interface LoadDocument {
@@ -36,9 +37,9 @@ export interface MathToggle {
   type: 'math-toggle';
 }
 
-export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | MathToggle | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage;
+export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | MathToggle | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage | Transclusion;
 
-export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save' | 'copy-office';
+export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save' | 'copy-office' | 'wiki-link' | 'transclude';
 
 declare global {
   interface Window {
@@ -56,6 +57,7 @@ export function parseHostMessage(raw: string): HostMessage | null {
     if (m?.type === 'copy') return FORMATS.includes(m.format) ? { type: 'copy', format: m.format } : null;
     if (m?.type === 'related') return parseRelated(m);
     if (m?.type === 'editor') return { type: 'editor' };
+    if (m?.type === 'transclusion') return parseTransclusion(m);
     if (m?.type === 'math-toggle') return { type: 'math-toggle' };
     if (m?.type === 'screen') return parseScreen(m);
     if (m?.type === 'drag') return parseDrag(m);
