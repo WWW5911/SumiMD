@@ -13,6 +13,7 @@ public sealed class DocumentWatcher : IDisposable
 {
 	readonly string _path;
 	readonly Action<LoadDocument> _onChanged;
+	readonly Func<int?>? _codePage; // the file's forced encoding (Task 50), read at each reload
 	readonly int _debounceMs;
 	readonly FileSystemWatcher _fsw;
 	readonly Timer _debounce;
@@ -20,11 +21,12 @@ public sealed class DocumentWatcher : IDisposable
 	string _lastText;
 	bool _disposed;
 
-	public DocumentWatcher(LoadDocument doc, Action<LoadDocument> onChanged, int debounceMs = 150)
+	public DocumentWatcher(LoadDocument doc, Action<LoadDocument> onChanged, int debounceMs = 150, Func<int?>? codePage = null)
 	{
 		_path = Path.GetFullPath(doc.Path);
 		_lastText = doc.Markdown;
 		_onChanged = onChanged;
+		_codePage = codePage;
 		_debounceMs = debounceMs;
 		_debounce = new Timer(_ => Reload());
 
@@ -48,7 +50,7 @@ public sealed class DocumentWatcher : IDisposable
 			{
 				try
 				{
-					var doc = DocumentLoader.ReadAsync(_path).GetAwaiter().GetResult();
+					var doc = DocumentLoader.ReadAsync(_path, _codePage?.Invoke()).GetAwaiter().GetResult();
 					if (doc.Markdown == _lastText) return; // touched, not changed
 					_lastText = doc.Markdown;
 					_onChanged(doc);

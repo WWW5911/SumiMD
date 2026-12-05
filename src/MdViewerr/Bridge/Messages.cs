@@ -13,7 +13,8 @@ public sealed record LoadDocument(string Path, string Markdown,
 	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Base = null,
 	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Focus = false,
 	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Baseline = null,
-	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Notes = null)
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Notes = null,
+	[property: JsonIgnore] string? Encoding = null) // host only (Task 50): the decoded encoding when not UTF-8
 {
 	public string Type => "load";
 }

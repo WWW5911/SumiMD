@@ -15,6 +15,8 @@ public partial class MainPage : ContentPage
 		public string? Baseline;
 		/// <summary>Task 44: the file's comments (JSON), as last saved.</summary>
 		public string? Notes;
+		/// <summary>Task 50: the encoding the user forced for this file (null = auto-detect).</summary>
+		public int? CodePage;
 		public DocumentWatcher? Watcher;
 	}
 
@@ -63,6 +65,26 @@ public partial class MainPage : ContentPage
 	// Task 30: images outside the root. Trusted folders persist (data folder); "Load this image" lasts the session;
 	// the engine may only ask about paths the host itself reported as blocked.
 	readonly TrustedFolders _trusted = new(TrustedFolders.DefaultFile());
+	readonly EncodingChoices _encodings = new(EncodingChoices.DefaultFile());
+
+	/// <summary>⋯ > Reopen with encoding… (Task 50): decode the front file again as chosen; remembered per file.</summary>
+	async Task ReopenWithEncodingAsync()
+	{
+		if (Active is not { } od) return;
+		const string auto = "Auto-detect";
+		var pick = await DisplayActionSheetAsync($"Reopen with encoding — now {od.Doc.Encoding ?? "UTF-8"}", "Cancel", null,
+			[auto, .. DocumentLoader.Choices.Select(c => c.Name)]);
+		if (pick is null || pick == "Cancel") return;
+		int? codePage = pick == auto ? null : DocumentLoader.Choices.First(c => c.Name == pick).CodePage;
+		LoadDocument doc;
+		try { doc = await DocumentLoader.ReadAsync(od.Doc.Path, codePage); }
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { await DisplayAlertAsync("Couldn't reopen", ex.Message, "OK"); return; }
+		_encodings.Set(od.Doc.Path, codePage);
+		od.CodePage = codePage;
+		od.Doc = doc;
+		Send(od, focus: true);
+		UpdateRelated();
+	}
 	readonly HashSet<string> _sessionImages = new(StringComparer.OrdinalIgnoreCase);
 	readonly HashSet<string> _blockedImages = new(StringComparer.OrdinalIgnoreCase);
 
@@ -114,9 +136,10 @@ public partial class MainPage : ContentPage
 			return;
 		}
 		LoadDocument doc;
+		var codePage = _encodings.Get(full);
 		try
 		{
-			doc = await DocumentLoader.ReadAsync(full);
+			doc = await DocumentLoader.ReadAsync(full, codePage);
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 		{
@@ -129,7 +152,7 @@ public partial class MainPage : ContentPage
 		}
 		if (_docs.TryGetValue(full, out open)) { _active = full; Send(open, focus: true); return; } // opened twice at once
 		_error = null;
-		var od = new OpenDoc(doc, root);
+		var od = new OpenDoc(doc, root) { CodePage = codePage };
 		od.Baseline = _review.Load(full) is { } last && last != doc.Markdown ? last : null;
 		od.Notes = _review.LoadNotes(full);
 		_docs[full] = od;
@@ -138,8 +161,8 @@ public partial class MainPage : ContentPage
 			if (!_docs.TryGetValue(full, out var still) || still != od) return; // closed meanwhile
 			od.Doc = changed;
 			Send(od, focus: false); // background tabs update too; the engine keeps the front tab
-			if (od == Active) UpdateRelated(); // links may have changed
-		}));
+			if (od == Active) { UpdateRelated(); UpdateTitle(); } // links may have changed; so may the encoding
+		}), codePage: () => od.CodePage);
 		_active = full;
 		Send(od, focus: true);
 		Remember(full);

@@ -47,6 +47,7 @@ public partial class MainPage
 		StrictMathItem.Clicked += OnStrictMathClicked;
 		StrictMathItem.KeyboardAccelerators.Add(new KeyboardAccelerator { Modifiers = ctrlShift, Key = "M" });
 		_menu.Add(StrictMathItem);
+		_menu.Add(Command("Reopen with encoding…", (_, _) => _ = ReopenWithEncodingAsync()));
 		_menu.Add(Command("Trusted folders…", (_, _) => _ = ManageTrustedFoldersAsync()));
 		_menu.Add(Command("Clear review history…", (_, _) => _ = ClearReviewHistoryAsync()));
 	}
@@ -98,7 +99,8 @@ public partial class MainPage
 	void UpdateTitle()
 	{
 		if (Window is null) return;
-		var name = Active is { } a ? Path.GetFileName(a.Doc.Path) : "";
+		// Task 50: the encoding shows only when it isn't UTF-8 ("notes.md · Big5"); there's no status bar since Task 25b.
+		var name = Active is { } a ? Path.GetFileName(a.Doc.Path) + (a.Doc.Encoding is { } enc ? $" · {enc}" : "") : "";
 		Window.Title = name.Length > 0 ? $"{name} — MdViewerr" : "MdViewerr";
 		if (_titleBar is not null) _titleBar.Subtitle = name;
 	}

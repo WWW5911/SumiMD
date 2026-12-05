@@ -5,6 +5,7 @@ namespace MdViewerr.Tests;
 
 public sealed class DocumentLoaderTests : IDisposable
 {
+	static DocumentLoaderTests() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance); // the fixtures' own encoders
 	readonly string _path = Path.Combine(Path.GetTempPath(), $"mdv-{Guid.NewGuid():N}.md");
 
 	public void Dispose() => File.Delete(_path);
@@ -53,4 +54,69 @@ public sealed class DocumentLoaderTests : IDisposable
 	[Fact]
 	public async Task Missing_file_throws_IOException_which_the_page_renders_as_an_error() =>
 		await Assert.ThrowsAnyAsync<IOException>(() => DocumentLoader.ReadAsync(_path + ".missing"));
+
+	// Task 50: legacy encodings. Realistic prose (a short sample is what the frequency score sees in practice).
+	const string Tc = "# 會議紀錄\n\n這是一份用 Big5 存檔的文件，我們在會議中決定了下一步的工作。\r\n請大家看完後回覆。\n";
+	const string Sc = "# 会议记录\n\n这是一份用 GB18030 存档的文件，我们在会议中决定了下一步的工作。\n请大家看完后回复。\n";
+	const string Ja = "# 議事録\n\nこれは Shift-JIS で保存された文書です。次の作業について話し合いました。\n";
+
+	static (string, int) Decode(string text, int codePage) => DocumentLoader.Decode(Encoding.GetEncoding(codePage).GetBytes(text));
+
+	[Fact]
+	public void Legacy_code_pages_are_detected_and_decoded_exactly()
+	{
+		Assert.Equal((Tc, 950), Decode(Tc, 950)); // CRLF kept: source ranges and the editor line stay exact
+		Assert.Equal((Sc, 54936), Decode(Sc, 54936));
+		Assert.Equal((Ja, 932), Decode(Ja, 932));
+	}
+
+	[Fact]
+	public void Utf8_wins_when_valid_and_utf16_without_bom_is_recognised()
+	{
+		Assert.Equal((Tc, 65001), DocumentLoader.Decode(Encoding.UTF8.GetBytes(Tc)));
+		Assert.Equal(("# Notes\n", 65001), DocumentLoader.Decode("# Notes\n"u8)); // ASCII is UTF-8
+		Assert.Equal((Tc, 1200), DocumentLoader.Decode(Encoding.Unicode.GetBytes(Tc)));
+		Assert.Equal((Tc, 1201), DocumentLoader.Decode(Encoding.BigEndianUnicode.GetBytes(Tc)));
+	}
+
+	[Fact]
+	public async Task A_forced_encoding_wins_and_names_itself()
+	{
+		File.WriteAllBytes(_path, Encoding.GetEncoding(54936).GetBytes(Sc));
+		var auto = await DocumentLoader.ReadAsync(_path);
+		Assert.Equal(("GB18030", Sc), (auto.Encoding, auto.Markdown));
+		var forced = await DocumentLoader.ReadAsync(_path, 950);
+		Assert.Equal("Big5", forced.Encoding);
+		Assert.NotEqual(Sc, forced.Markdown);
+		Assert.Null((await DocumentLoader.ReadAsync(_path, 65001)).Encoding); // UTF-8 isn't announced
+	}
+
+	[Fact]
+	public void Encoding_choices_are_remembered_per_file_and_forgotten()
+	{
+		var file = Path.Combine(Path.GetTempPath(), $"mdv-enc-{Guid.NewGuid():N}", "encodings.txt");
+		try
+		{
+			var store = new EncodingChoices(file);
+			Assert.Null(store.Get(_path));
+			store.Set(_path, 932);
+			store.Set(_path + "2", 950);
+			Assert.Equal(932, new EncodingChoices(file).Get(_path.ToUpperInvariant()));
+			store.Set(_path, null);
+			Assert.Null(store.Get(_path));
+			Assert.Equal(950, store.Get(_path + "2"));
+		}
+		finally { Directory.Delete(Path.GetDirectoryName(file)!, true); }
+	}
+
+	[Fact]
+	public async Task Live_reload_keeps_the_forced_encoding()
+	{
+		File.WriteAllBytes(_path, Encoding.GetEncoding(950).GetBytes("# 一\n"));
+		var first = await DocumentLoader.ReadAsync(_path, 950);
+		var got = new TaskCompletionSource<string>();
+		using var watcher = new DocumentWatcher(first, d => got.TrySetResult(d.Markdown), 50, () => 950);
+		File.WriteAllBytes(_path, Encoding.GetEncoding(950).GetBytes("# 二\n"));
+		Assert.Equal("# 二\n", await got.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+	}
 }

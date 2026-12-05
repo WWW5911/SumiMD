@@ -702,6 +702,61 @@ Check 'copy-office-48' {
   }
 }
 
+Check 'encoding-50' {
+  # Task 50: legacy encodings are detected (Big5 / GB18030 / Shift-JIS / UTF-16 without BOM), named in the title, and
+  # the decoded text is what find and Copy as Markdown see; a forced encoding is remembered per file and survives a
+  # live reload. CJK strings are code-point lists (this script stays ASCII). Uses the real clipboard; the user's is restored.
+  $U = { param([int[]]$c) -join ($c | ForEach-Object { [char]$_ }) }
+  $tc = @((& $U 0x6703,0x8b70,0x7d00,0x9304), (& $U 0x9019,0x662f,0x6211,0x5011,0x7684,0x6703,0x8b70,0x6587,0x4ef6,0xff0c,0x8acb,0x5927,0x5bb6,0x770b,0x5b8c,0x5f8c,0x56de,0x8986,0x3002))
+  $sc = @((& $U 0x4f1a,0x8bae,0x8bb0,0x5f55), (& $U 0x8fd9,0x662f,0x6211,0x4eec,0x7684,0x4f1a,0x8bae,0x6587,0x4ef6,0xff0c,0x8bf7,0x5927,0x5bb6,0x770b,0x5b8c,0x540e,0x56de,0x590d,0x3002))
+  $ja = @((& $U 0x8b70,0x4e8b,0x9332), (& $U 0x3053,0x308c,0x306f,0x79c1,0x305f,0x3061,0x306e,0x6587,0x66f8,0x3067,0x3059,0x3002))
+  New-Item -ItemType Directory "$Run\e50", "$Run\data" -Force | Out-Null
+  $cases = @(
+    @{ File = 'big5.md'; Cp = 950; Name = 'Big5'; T = $tc },
+    @{ File = 'gb.md'; Cp = 54936; Name = 'GB18030'; T = $sc },
+    @{ File = 'sjis.md'; Cp = 932; Name = 'Shift-JIS'; T = $ja },
+    @{ File = 'utf16.md'; Cp = 1200; Name = 'UTF-16 LE'; T = $tc }   # GetBytes: no BOM, the harder case
+  )
+  foreach ($c in $cases) { [IO.File]::WriteAllBytes("$Run\e50\$($c.File)", [Text.Encoding]::GetEncoding($c.Cp).GetBytes("# $($c.T[0])`r`n`r`n$($c.T[1])`r`n")) }
+  $saved = Get-Clipboard -Raw -ErrorAction SilentlyContinue
+  $selectPara = '(() => { const b = document.querySelector("#doc article").children[1]; const r = document.createRange(); r.selectNodeContents(b); getSelection().removeAllRanges(); getSelection().addRange(r); return true; })()'
+  try {
+    foreach ($c in $cases) {
+      $app = Start-App $Exe $Run "$Run\e50\$($c.File)"
+      try {
+        Assert (Wait-Until { (Js $app 'document.querySelector("#doc h1")?.textContent ?? ""') -ceq $c.T[0] } 15000) "$($c.File): heading '$(Js $app 'document.querySelector("#doc h1")?.textContent')'"
+        Assert ((Get-Title $app) -like "$($c.File)*$($c.Name)*MdViewerr") "$($c.File): title '$(Get-Title $app)'"
+        $null = Invoke-Cdp $app 'key' 'ctrl+f'
+        $null = Js $app "(() => { const i = document.querySelector('.find-bar input'); i.value = '$($c.T[1].Substring(0, 4))'; i.dispatchEvent(new Event('input')); return true; })()"
+        Assert (Wait-Until { (Js $app 'document.querySelector(".find-bar output").textContent') -eq '1/1' } 3000) "$($c.File): find '$(Js $app 'document.querySelector(".find-bar output").textContent')'"
+        $null = Invoke-Cdp $app 'key' 'Escape'
+        Set-Clipboard -Value 'sentinel-50'
+        $null = Js $app $selectPara
+        $null = Invoke-Cdp $app 'key' 'ctrl+shift+c'
+        $null = Wait-Until { (Get-Clipboard -Raw) -ne 'sentinel-50' } 3000
+        Assert ((Get-Clipboard -Raw) -ceq $c.T[1]) "$($c.File): Copy as Markdown '$(Get-Clipboard -Raw)'"
+      } finally { Stop-App $app }
+    }
+    # A forced encoding (as "Reopen with encoding..." stores it) wins over detection and survives a live reload.
+    $forced = "$Run\e50\forced.md"
+    [IO.File]::WriteAllBytes($forced, [Text.Encoding]::GetEncoding(950).GetBytes("# $($tc[0])`r`n"))
+    [IO.File]::AppendAllText("$Run\data\encodings.txt", "54936`t$forced`r`n")
+    $app = Start-App $Exe $Run $forced
+    try {
+      Assert (Wait-Until { (Get-Title $app) -like 'forced.md*GB18030*' } 15000) "forced: title '$(Get-Title $app)'"
+      $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 5000
+      $before = Js $app 'document.querySelector("#doc h1").textContent'
+      Assert ($before -cne $tc[0]) "forced GB18030 still shows the Big5 text"
+      [IO.File]::WriteAllBytes($forced, [Text.Encoding]::GetEncoding(950).GetBytes("# $($tc[1])`r`n"))
+      Assert (Wait-Until { (Js $app 'document.querySelector("#doc h1").textContent') -cne $before } 5000) "no live reload"
+      Assert ((Get-Title $app) -like 'forced.md*GB18030*') "reload dropped the forced encoding: '$(Get-Title $app)'"
+    } finally { Stop-App $app }
+    "Big5 / GB18030 / Shift-JIS / UTF-16 (no BOM): heading exact, title names it, find 1/1, Copy as Markdown exact; forced GB18030 kept across a live reload"
+  } finally {
+    if ($null -ne $saved) { Set-Clipboard -Value $saved } else { Set-Clipboard -Value $null }
+  }
+}
+
 Check 'copy-17' {
   # Uses the real clipboard: the user's text is saved first and put back afterwards.
   $saved = Get-Clipboard -Raw -ErrorAction SilentlyContinue
