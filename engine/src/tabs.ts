@@ -73,7 +73,7 @@ export class Tabs {
         this.step(k === 'PageUp' || (k === 'Tab' && e.shiftKey) ? -1 : 1);
       } else if (!e.shiftKey && k.toLowerCase() === 'w') {
         e.preventDefault();
-        if (this.active) this.close(this.active.path);
+        this.closeActive();
       }
     });
   }
@@ -111,9 +111,16 @@ export class Tabs {
     this.paint();
   }
 
+  /** Ctrl+W, ⋯ > Close. */
+  closeActive(): void {
+    if (this.active) this.close(this.active.path);
+  }
+
   close(path: string): void {
     const i = this.list.findIndex((t) => t.path === path);
     if (i < 0) return;
+    // Task 53: the welcome screen is what's left when nothing is open; closing it would leave an empty window.
+    if (path === '' && this.list.length === 1 && !this.list[0].root.classList.contains('error-screen')) return;
     const [gone] = this.list.splice(i, 1);
     postEvent('tab-closed', path);
     if (gone === this.active) {

@@ -328,6 +328,7 @@ bindShortcuts();
 bindLinks();
 const hosted = connect((m: HostMessage) => {
   if (m.type === 'math-toggle') return toggleMath();
+  if (m.type === 'close') return tabs.closeActive();
   if (m.type === 'screen') return showScreen(m);
   if (m.type === 'drag') return drop.drag(m);
   if (m.type === 'image-blocked') return showBlocked(m);

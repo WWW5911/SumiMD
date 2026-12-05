@@ -1,4 +1,4 @@
-using MdViewerr.Bridge;
+﻿using MdViewerr.Bridge;
 using MdViewerr.Services;
 
 namespace MdViewerr;
@@ -316,6 +316,12 @@ public partial class MainPage : ContentPage
 
 	void CloseTab(string path)
 	{
+		if (path == "") // the error screen closed (Task 53): back to the welcome screen if nothing else is open
+		{
+			_error = null;
+			if (_docs.Count == 0) SendPlaceholder();
+			return;
+		}
 		if (!_docs.Remove(path, out var od)) return;
 		MarkRead(od);
 		od.Watcher?.Dispose();

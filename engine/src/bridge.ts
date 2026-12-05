@@ -32,12 +32,17 @@ export interface EditorRequest {
   type: 'editor';
 }
 
+/** The host's ⋯ > Close (Task 53): close the front tab, as Ctrl+W does. */
+export interface CloseRequest {
+  type: 'close';
+}
+
 /** The host's View > Strict math menu item. */
 export interface MathToggle {
   type: 'math-toggle';
 }
 
-export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | MathToggle | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage | Transclusion;
+export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | CloseRequest | MathToggle | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage | Transclusion;
 
 export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save' | 'copy-office' | 'wiki-link' | 'transclude';
 
@@ -57,6 +62,7 @@ export function parseHostMessage(raw: string): HostMessage | null {
     if (m?.type === 'copy') return FORMATS.includes(m.format) ? { type: 'copy', format: m.format } : null;
     if (m?.type === 'related') return parseRelated(m);
     if (m?.type === 'editor') return { type: 'editor' };
+    if (m?.type === 'close') return { type: 'close' };
     if (m?.type === 'transclusion') return parseTransclusion(m);
     if (m?.type === 'math-toggle') return { type: 'math-toggle' };
     if (m?.type === 'screen') return parseScreen(m);

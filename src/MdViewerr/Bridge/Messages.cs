@@ -54,6 +54,12 @@ public sealed record EditorRequest
 	public string Type => "editor";
 }
 
+/// <summary>C# → JS: {"type":"close"} — ⋯ > Close (Task 53): the engine closes its front tab, as on Ctrl+W.</summary>
+public sealed record CloseRequest
+{
+	public string Type => "close";
+}
+
 /// <summary>C# → JS: {"type":"math-toggle"} — switch fast (KaTeX) / strict (MathJax); the engine answers "math-mode".</summary>
 public sealed record MathToggle
 {
@@ -143,6 +149,8 @@ public static class BridgeJson
 	public static string Serialize(RelatedMessage related) => JsonSerializer.Serialize(related, Options);
 
 	public static string Serialize(EditorRequest request) => JsonSerializer.Serialize(request, Options);
+
+	public static string Serialize(CloseRequest request) => JsonSerializer.Serialize(request, Options);
 
 	public static string Serialize(MathToggle toggle) => JsonSerializer.Serialize(toggle, Options);
 

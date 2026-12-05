@@ -32,6 +32,8 @@ public partial class MainPage
 		var ctrlShift = KeyboardAcceleratorModifiers.Ctrl | KeyboardAcceleratorModifiers.Shift;
 		_menu.Add(Command("Open…", OnOpenClicked, ctrl, "O"));
 		_menu.Add(RecentMenu);
+		// Task 53: the standard File > Close — with one document the tab strip (and its ×) is hidden.
+		_menu.Add(Command("Close", (_, _) => { if (_engineReady) Web.SendRawMessage(Bridge.BridgeJson.Serialize(new Bridge.CloseRequest())); }, ctrl, "W"));
 		if (_editor is not null) // only when VS Code is installed
 			_menu.Add(Command("Open in VS Code", (_, _) => { if (_engineReady) Web.SendRawMessage(Bridge.BridgeJson.Serialize(new Bridge.EditorRequest())); }, ctrl, "E"));
 		_menu.Add(new MenuFlyoutSeparator());

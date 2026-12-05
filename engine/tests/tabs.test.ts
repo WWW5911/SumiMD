@@ -30,6 +30,18 @@ beforeEach(() => {
 });
 
 describe('tabs', () => {
+  it('Ctrl+W never closes the welcome screen; the error screen closes (Task 53)', () => {
+    tabs.add(tab(''));
+    key('w'); key('w');
+    expect(tabs.list.map((t) => t.path)).toEqual(['']);
+    expect(host.children.length).toBe(1);
+    expect(sent().filter((m) => m.kind === 'tab-closed')).toEqual([]);
+    tabs.list[0].root.classList.add('error-screen');
+    tabs.closeActive();
+    expect(tabs.list).toEqual([]);
+    expect(sent().filter((m) => m.kind === 'tab-closed')).toEqual([{ kind: 'tab-closed', data: '' }]);
+  });
+
   it('the ARIA tab pattern: the label is the tab, one tab stop, arrows / Home / End switch, Delete closes (Task 52)', () => {
     for (const p of ['C:\\d\\a.md', 'C:\\d\\b.md', 'C:\\d\\c.md']) tabs.add(tab(p));
     const labels = () => [...document.querySelectorAll<HTMLElement>('.tabbar .tab-label')];

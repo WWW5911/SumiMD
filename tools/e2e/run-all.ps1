@@ -769,6 +769,27 @@ Check 'a11y-52' {
   }
 }
 
+Check 'close-53' {
+  # Task 53: never an empty window. Ctrl+W on the welcome screen leaves it there; Menu > Close closes the front
+  # document (one document: no tab strip, so the menu is the visible way), back to the welcome screen.
+  $app = Start-App $Exe $Run "$Run\syntax.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    $isItem = New-Object System.Windows.Automation.AndCondition((ByName 'Close'),
+      (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuItem)))
+    $null = Open-AppMenu $app 'Open Recent'
+    $deadline = (Get-Date).AddSeconds(3)
+    do { $item = Find-InApp $app $isItem; if (-not $item) { Start-Sleep -Milliseconds 200 } } until ($item -or (Get-Date) -gt $deadline)
+    Assert ([bool]$item) "no Close item in the menu"
+    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .welcome")' } 5000) "Menu > Close did not return to the welcome screen"
+    $null = Js $app 'document.querySelector("#doc .drop-target").blur(); true'
+    foreach ($n in 1..3) { $null = Invoke-Cdp $app 'key' 'ctrl+w'; Start-Sleep -Milliseconds 300 }
+    Assert (Js $app '!!document.querySelector("#doc .welcome .drop-target")') "Ctrl+W emptied the welcome screen"
+    "Menu > Close -> welcome; Ctrl+W x3 on welcome -> still there"
+  } finally { Stop-App $app }
+}
+
 Check 'vault-51' {
   # Task 51: an Obsidian vault, read-only. Wikilinks open by name (Obsidian's resolution), ![[note#heading]] embeds the
   # section, ![[pic.png]] finds the attachment, a cycle and an embed reaching outside the vault render nothing of the
