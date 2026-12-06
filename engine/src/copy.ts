@@ -82,7 +82,8 @@ export function blockSpan(range: Range, doc: Doc): [number, number] | null {
 export function htmlOf(range: Range): string {
   const box = document.createElement('div');
   box.append(wholeFormulas(range).cloneContents());
-  box.querySelectorAll('.code-head, .review-bar, .review-deleted').forEach((h) => h.remove()); // UI, not content
+  box.querySelectorAll('.code-head, .review-bar, .review-deleted, .rv-del').forEach((h) => h.remove()); // UI, not content
+  box.querySelectorAll('ins.rv-ins').forEach((i) => i.replaceWith(...i.childNodes));
   for (const f of box.querySelectorAll(FORMULA)) {
     if (!box.contains(f)) continue; // inner .katex of an already replaced display
     const math = f.querySelector('math') ?? f.querySelector('svg'); // KaTeX's MathML, or MathJax's SVG
@@ -97,7 +98,7 @@ export function plainOf(range: Range): string {
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;left:-99999px;top:0;white-space:pre-wrap'; // innerText needs layout
   box.append(wholeFormulas(range).cloneContents());
-  box.querySelectorAll('.code-head, .review-bar, .review-deleted').forEach((h) => h.remove()); // UI, not content
+  box.querySelectorAll('.code-head, .review-bar, .review-deleted, .rv-del').forEach((h) => h.remove()); // UI, not content
   for (const f of box.querySelectorAll(FORMULA)) {
     if (!box.contains(f)) continue;
     const tex = texOf(f);

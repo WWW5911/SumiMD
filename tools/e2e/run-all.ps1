@@ -933,7 +933,7 @@ Check 'reload-mark-19' {
     $before = Js $app $rects
     [IO.File]::WriteAllText($doc, $orig.Replace('Second paragraph.', 'Second paragraph!'), $utf8)   # same length: same layout
     Assert (Wait-Until { (Js $app 'document.querySelectorAll(".md-changed").length') -gt 0 } 5000) "no block marked after the save"
-    $marked = Js $app 'JSON.stringify([...document.querySelectorAll(".md-changed")].map((b) => b.textContent.trim()))'
+    $marked = Js $app 'JSON.stringify([...document.querySelectorAll(".md-changed")].map((b) => { const c = b.cloneNode(true); c.querySelectorAll(".rv-del").forEach((d) => d.remove()); return c.textContent.trim(); }))'   # Task 63: without the struck old words
     Assert ($marked -eq '["Second paragraph!"]') "marked: $marked (expected only the edited block)"
     $during = Js $app $rects
     Assert ($during -eq $before) "layout moved while marked: $before -> $during"
@@ -1742,6 +1742,53 @@ Check 'recent-62' {
     Assert (Wait-Until { Js $app '!!document.querySelector("#doc .welcome") && !document.querySelector("#doc .recent-item")' } 5000) "Clear list did not empty the list"
     "'$fa' vs '$fb' for two README.md; x removes one (kept after restart); Clear list empties it"
   } finally { Stop-App $app }
+}
+Check 'words-63' {
+  # Task 63: an agent rewrites one word of a paragraph, one list item and one table cell while the file is open: only
+  # those words are marked (new underlined, old struck beside it), no ghost for them; find doesn't see the old words;
+  # "Hide removed words" hides them.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $v1 = "# Plan`n`nMove the nightly export to the job queue without changing its output.`n`n- freeze the format`n- port the job`n`n| Step | Owner |`n|---|---|`n| port | Ana |`n"
+  $v2 = "# Plan`n`nMove the nightly export to the job queue without changing its format.`n`n- freeze the format`n- port the job carefully`n`n| Step | Owner |`n|---|---|`n| port | Ben |`n"
+  [IO.File]::WriteAllText("$Run\words63.md", $v1, $utf8)
+  $app = Start-App $Exe $Run "$Run\words63.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    Start-Sleep -Milliseconds 800
+    [IO.File]::WriteAllText("$Run\words63.md", $v2, $utf8)
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc ins.rv-ins")' } 10000) "no word marks after the rewrite"
+    Start-Sleep -Milliseconds 500
+    $m = (Js $app 'JSON.stringify({ ins: [...document.querySelectorAll("#doc ins.rv-ins")].map(e => e.textContent), del: [...document.querySelectorAll("#doc .rv-del")].map(e => e.textContent), ghosts: document.querySelectorAll("#doc .review-deleted").length })') | ConvertFrom-Json
+    Assert ((@($m.ins) -join '|') -eq 'format|carefully|Ben' -and (@($m.del) -join '|') -eq 'output|Ana' -and $m.ghosts -eq 0) "marks: $($m | ConvertTo-Json -Compress)"
+    $null = Invoke-Cdp $app 'key' 'ctrl+f'
+    $hits = { param($q) Js $app ('(() => { const i = document.querySelector(".find-bar input"); i.value = ' + (ConvertTo-Json $q) + '; i.dispatchEvent(new Event("input")); return CSS.highlights.get("find")?.size ?? 0; })()') }
+    $old = & $hits 'output'; $new = & $hits 'format'
+    Assert ($old -eq 0 -and $new -eq 2) "find: 'output' (struck) $old hits, 'format' $new hits (expected 0 and 2)"
+    $null = Invoke-Cdp $app 'key' 'escape'
+    $shots = Join-Path $Repo 'tools\design\out\task63'; New-Item -ItemType Directory $shots -Force | Out-Null
+    $null = Invoke-Cdp $app 'shot' "$shots\words-light.png|1280x800 light"
+    $null = Invoke-Cdp $app 'shot' "$shots\words-dark.png|1280x800 dark"
+    $null = Js $app 'document.querySelector(".review-words").click(); true'
+    Assert ((Js $app '[...document.querySelectorAll("#doc .rv-del")].every(e => e.getClientRects().length === 0)') -eq $true) "Hide removed words did not hide them"
+  } finally { Stop-App $app }
+  # Struck words take room: a paragraph above the screen that grows must not move what the reader is looking at.
+  $paras = (1..40 | ForEach-Object { "Paragraph $_ says something ordinary about the migration and its schedule for the team." }) -join "`n`n"
+  [IO.File]::WriteAllText("$Run\words63b.md", "# Long`n`n$paras`n", $utf8)
+  $app = Start-App $Exe $Run "$Run\words63b.md"
+  try {
+    $null = Wait-Until { (Js $app 'document.querySelectorAll("#doc .md-block").length') -gt 40 } 15000
+    $null = Js $app '(() => { [...document.querySelectorAll("#doc .md-block")][30].scrollIntoView(); scrollBy(0, -40); return true; })()'
+    Start-Sleep -Milliseconds 600
+    $pos = '(() => { const b = [...document.querySelectorAll("#doc .md-block")].find((x) => x.textContent.includes("Paragraph 31 ")); return Math.round(b.getBoundingClientRect().top); })()'
+    $before = Js $app $pos
+    $grown = "Paragraph 2 says something quite unusual and rather extraordinary about the migration and its schedule for everyone."
+    [IO.File]::WriteAllText("$Run\words63b.md", "# Long`n`n" + $paras.Replace("Paragraph 2 says something ordinary about the migration and its schedule for the team.", $grown) + "`n", $utf8)
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc ins.rv-ins")' } 10000) "no word marks in the long document"
+    Start-Sleep -Milliseconds 600
+    $after = Js $app $pos
+    Assert ([math]::Abs($after - $before) -le 2) "the reader's place moved when a paragraph above got word marks: $before -> $after"
+  } finally { Stop-App $app }
+  "format / carefully / Ben marked, output / Ana struck, no ghost; find skips struck words; hide toggle works; place held when a paragraph above grows"
 }
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {

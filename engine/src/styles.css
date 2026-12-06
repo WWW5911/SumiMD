@@ -568,6 +568,19 @@ html.export-shot body.with-outline, html.export-shot body.with-related { --side:
 .review-deleted[open] { position: relative; height: auto; margin: 0.6em auto; box-shadow: -9px 0 0 0 var(--bg), -12px 0 0 0 var(--alert-caution); }
 .review-deleted .review-old { opacity: 0.6; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--alert-caution) 60%, transparent); }
 .review-deleted .ghost-block { margin-block: 0.6em; }
+/* Task 63: changed words. Added = underline + tint, removed = struck + muted; shape, not only colour. */
+ins.rv-ins { text-decoration: underline 2px; text-decoration-color: var(--alert-tip); text-underline-offset: 0.2em;
+  background: color-mix(in srgb, var(--alert-tip) 14%, transparent); border-radius: 2px; }
+del.rv-del, .rv-del { text-decoration: line-through 1.5px; text-decoration-color: var(--alert-caution); color: var(--muted);
+  background: color-mix(in srgb, var(--alert-caution) 10%, transparent); border-radius: 2px; user-select: none; }
+li.rv-del-item { list-style-type: "−  "; }
+del.rv-del { margin-inline-end: 0.25em; } /* struck old words, then the new ones: never glued together */
+li.rv-ins-item, td.rv-ins-cell, th.rv-ins-cell { background: color-mix(in srgb, var(--alert-tip) 10%, transparent); }
+.rv-hide-del .rv-del { display: none; }
+@media print { .rv-del { display: none !important; } ins.rv-ins { text-decoration: none; background: none; } }
+html.export-shot .rv-del { display: none !important; }
+html.export-shot ins.rv-ins { text-decoration: none; background: none; }
+@media (forced-colors: active) { ins.rv-ins { text-decoration-color: CanvasText; } del.rv-del { text-decoration-color: CanvasText; } }
 @media print { .review-bar, .review-deleted { display: none !important; } .md-block.review-added, .md-block.review-changed { box-shadow: none; background: none; } }
 html.export-shot :is(.review-bar, .review-deleted) { display: none !important; }
 html.export-shot .md-block:is(.review-added, .review-changed) { box-shadow: none; background: none; }

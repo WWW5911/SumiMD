@@ -197,7 +197,8 @@ export function finishExport(_doc: Document = document): void {
 export async function standaloneHtml(root: Element, title: string, doc: Document = document): Promise<string> {
   const clone = root.cloneNode(true) as Element;
   // Not the reader's content: code Copy buttons, placeholders (and the images they stand for), an export TOC.
-  for (const e of clone.querySelectorAll('.code-copy, .img-blocked, img[hidden], .export-toc, .review-bar, .review-deleted')) e.remove();
+  for (const e of clone.querySelectorAll('.code-copy, .img-blocked, img[hidden], .export-toc, .review-bar, .review-deleted, .rv-del')) e.remove();
+  for (const i of clone.querySelectorAll('ins.rv-ins')) i.replaceWith(...i.childNodes); // Task 63: word marks aren't content
   for (const e of clone.querySelectorAll('.md-block')) e.classList.remove('changed', 'md-changed', 'review-added', 'review-changed');
   clone.classList.remove('enter', 'switch');
 

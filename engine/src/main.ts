@@ -243,11 +243,16 @@ function review(path: string): void {
   const tab = tabs.get(path);
   const baseline = baselines.get(path);
   if (!tab) return;
+  // Task 63: struck old words take room, so a changed paragraph above the screen can grow — hold the first visible block.
+  const top = tab === tabs.active && !changes.follow ? [...tab.root.children].find((c) => c.classList.contains('md-block') && c.getBoundingClientRect().bottom > 0) : undefined;
+  const was = top?.getBoundingClientRect().top;
   if (baseline === undefined || baseline === tab.markdown) clearReview(tab.root);
   else applyReview(tab.root, tab.blocks, baseline, path, tab.base, {
     read: () => { baselines.set(path, tab.markdown); showChanges(); }, // this version is now "read"
     list: () => related.reveal(),
   });
+  const moved = top?.isConnected && was !== undefined ? top.getBoundingClientRect().top - was : 0;
+  if (Math.abs(moved) >= 1) window.scrollBy(0, moved); // only when something grew: a scroll would stop a smooth one in flight
   if (tab === tabs.active) { showChanges(); changes.refollow(); }
 }
 

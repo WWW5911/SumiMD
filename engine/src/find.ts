@@ -6,7 +6,7 @@
  * text — offsets never shift (toLowerCase can change string length, e.g. "İ").
  */
 
-const SKIP = '.katex-mathml, mjx-assistive-mml, .code-head, .review-bar, .review-deleted, script, style'; // KaTeX's hidden MathML copy; code blocks' UI labels (TS, Copy)
+const SKIP = '.katex-mathml, mjx-assistive-mml, .code-head, .review-bar, .review-deleted, .rv-del, script, style'; // KaTeX's hidden MathML copy; code blocks' UI labels (TS, Copy)
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

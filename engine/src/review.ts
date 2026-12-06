@@ -2,6 +2,7 @@ import { postEvent } from './bridge';
 import { parseBlocks, renderBlocks } from './core';
 import type { Block } from './core/blocks';
 import { commonBlocks } from './core/patch';
+import { clearWords, markWords } from './worddiff';
 
 /**
  * "Changes since last read" (Task 42). The host keeps, per file, the source the reader last saw (on this machine
@@ -17,6 +18,8 @@ export interface ReviewSummary { changed: number; added: number; removed: number
 export const REVIEW_UI = '.review-bar, .review-deleted'; // not content: find, copy, exports skip it
 
 export function clearReview(root: Element): void {
+  clearWords(root); // Task 63
+  root.classList.remove('rv-hide-del');
   for (const e of root.querySelectorAll(':scope > .review-bar, :scope > .review-deleted')) e.remove();
   for (const e of root.querySelectorAll(':scope > .review-added, :scope > .review-changed')) e.classList.remove('review-added', 'review-changed');
 }
@@ -38,7 +41,13 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
     for (let k = pj; k < j; k++) els[k]?.classList.add(replaced ? 'review-changed' : 'review-added');
     if (replaced) sum.changed += j - pj;
     else sum.added += j - pj;
-    if (gone.length) {
+    // Task 63: a replacement block for block gets its words marked; then the old text needs no ghost of its own.
+    let inline = false;
+    if (replaced && gone.length === j - pj) {
+      const olds = [...renderBlocks(gone, 'fast', base).children];
+      inline = olds.map((o, k) => markWords(o, els[pj + k])).every(Boolean);
+    }
+    if (gone.length && !inline) {
       if (!replaced) sum.removed += gone.length; // a replacement is one change (its old text shown, not counted twice)
       const ghost = doc.createElement('details');
       ghost.className = 'review-deleted';
@@ -67,12 +76,12 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
     pj = j + 1;
   }
   // The pill is fixed (no layout) and last, so the first block stays :first-of-type and indexes stay put.
-  if (sum.changed + sum.added + sum.removed) root.append(bar(doc, sum, path, () => { clearReview(root); on.read?.(); }, on.list));
+  if (sum.changed + sum.added + sum.removed) root.append(bar(doc, sum, path, () => { clearReview(root); on.read?.(); }, on.list, root));
   performance.measure('mdv:review', { start });
   return sum;
 }
 
-function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, list?: () => void): HTMLElement {
+function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, list?: () => void, root?: Element): HTMLElement {
   const el = doc.createElement('div');
   el.className = 'review-bar';
   el.setAttribute('role', 'status');
@@ -93,6 +102,20 @@ function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, li
     show.title = 'List the changes (F7 / Shift+F7 to step through them)';
     show.addEventListener('click', list);
     el.append(show);
+  }
+  if (root?.querySelector('.rv-del')) { // Task 63: the struck old words can be hidden to read the new text alone
+    const hide = doc.createElement('button');
+    hide.type = 'button';
+    hide.className = 'review-words';
+    const paint = () => {
+      const on = root.classList.contains('rv-hide-del');
+      hide.textContent = on ? 'Show removed words' : 'Hide removed words';
+      hide.setAttribute('aria-pressed', String(on));
+    };
+    hide.title = 'Struck words are what the agent took out; hide them to read the new text alone';
+    hide.addEventListener('click', () => { root.classList.toggle('rv-hide-del'); paint(); });
+    paint();
+    el.append(hide);
   }
   el.append(button);
   return el;

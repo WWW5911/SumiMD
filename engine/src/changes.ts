@@ -18,7 +18,9 @@ export function changesIn(root: Element | null | undefined): Change[] {
   return [...root.querySelectorAll(MARKS)].filter((el) => !(el.matches('.review-deleted') && el.nextElementSibling?.matches('.review-changed'))).map((el) => {
     const kind: ChangeKind = el.matches('.review-deleted') ? 'removed' : el.matches('.review-added') ? 'added' : 'changed';
     const source = el.matches('.review-deleted') ? el.querySelector('.review-old') ?? el : el;
-    const text = (source.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const plain = source.cloneNode(true) as Element;
+    for (const d of plain.querySelectorAll('.rv-del')) d.remove(); // Task 63: the new text, not the struck old words
+    const text = (plain.textContent ?? '').replace(/\s+/g, ' ').trim();
     return { kind, text: text.length > 60 ? `${text.slice(0, 59)}…` : text || '(empty)', el };
   });
 }
