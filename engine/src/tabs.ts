@@ -66,7 +66,7 @@ export class Tabs {
     });
     // Task 58: many tabs. The wheel scrolls the strip sideways; edges fade where tabs are hidden.
     this.bar.addEventListener('wheel', (e) => {
-      if (!e.deltaY || e.deltaX || this.bar.scrollWidth <= this.bar.clientWidth) return;
+      if (!e.deltaY || e.deltaX || e.ctrlKey || this.bar.scrollWidth <= this.bar.clientWidth) return; // Ctrl+wheel: zoom
       e.preventDefault();
       this.bar.scrollLeft += e.deltaY;
     }, { passive: false });

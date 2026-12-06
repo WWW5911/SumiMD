@@ -41,7 +41,10 @@ supports ↑/↓ and ←/→ (fold). Focus is shown by a tint in the normal them
   is their accessible equivalent).
 - Reduced motion: every animation and transition is off under `prefers-reduced-motion` (e2e `motion-28`).
 - The reading column reflows with the window (wide tables and code scroll inside their block, the page doesn't).
-  Zoom (Ctrl+wheel / Ctrl+±) and Windows text scaling at 200% have not been checked yet.
+- Zoom (Task 59): ⋯ > Text size, Ctrl+= / Ctrl+- / Ctrl+0 and Ctrl+wheel, 50–300 %, remembered between runs; the reader
+  keeps their place. At 200 % (1440 px window) the side panels open over the text instead of squeezing it and nothing
+  scrolls sideways (e2e `zoom-59`, screenshot `tools/design/out/task59/`). Windows text scaling at 200 % (a display
+  setting) hasn't been checked on a real display.
 
 ## Not verified yet (needs a person)
 

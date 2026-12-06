@@ -46,6 +46,14 @@ public partial class MainPage
 		_menu.Add(export);
 		_menu.Add(Command("Copy for Office", (_, _) => { if (_engineReady) Web.SendRawMessage(Bridge.BridgeJson.Serialize(new Bridge.CopyRequest("office"))); }));
 		_menu.Add(new MenuFlyoutSeparator());
+		// Task 59: text size. The keys (Ctrl+= / Ctrl+- / Ctrl+0, Ctrl+wheel) are the page's own; named here so they're found.
+		void Zoom(int step) { if (_engineReady) Web.SendRawMessage(Bridge.BridgeJson.Serialize(new Bridge.ZoomRequest(step))); }
+		var zoom = new MenuFlyoutSubItem { Text = "Text size" };
+		zoom.Add(Command("Bigger  (Ctrl+=)", (_, _) => Zoom(1)));
+		zoom.Add(Command("Smaller  (Ctrl+-)", (_, _) => Zoom(-1)));
+		zoom.Add(Command("Actual size  (Ctrl+0)", (_, _) => Zoom(0)));
+		_menu.Add(zoom);
+		_menu.Add(new MenuFlyoutSeparator());
 		StrictMathItem.Clicked += OnStrictMathClicked;
 		StrictMathItem.KeyboardAccelerators.Add(new KeyboardAccelerator { Modifiers = ctrlShift, Key = "M" });
 		_menu.Add(StrictMathItem);

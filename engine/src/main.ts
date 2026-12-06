@@ -39,7 +39,8 @@ import { goTo } from './changes';
 import { bindShortcuts } from './shortcuts';
 import { bindSpine } from './spine';
 import { wake } from './wake';
-import { restore, Tabs } from './tabs';
+import { restore, Tabs, topOf } from './tabs';
+import { bindZoom, currentZoom, setZoom, stepZoom } from './zoom';
 
 const tabs = new Tabs(document.getElementById('doc')!, (fresh) => {
   find.refresh();
@@ -49,6 +50,14 @@ const tabs = new Tabs(document.getElementById('doc')!, (fresh) => {
   showChanges(); // the new tab's change list (Task 43)
 });
 const active = () => tabs.active;
+// Task 59: zoom first (panels read html.narrow); a change keeps the block at the top where it was.
+const keepPlace = (apply: () => void) => {
+  const root = active()?.root;
+  const at = root?.isConnected ? topOf(root) : undefined;
+  apply();
+  if (root && at) void restore(root, at);
+};
+bindZoom(keepPlace);
 const find = bindFind(() => active()?.root ?? null);
 bindMissingImages(); // Task 56
 const outline = bindOutline(() => active()?.root ?? null);
@@ -333,6 +342,7 @@ bindLinks();
 const hosted = connect((m: HostMessage) => {
   if (m.type === 'math-toggle') return toggleMath();
   if (m.type === 'close') return tabs.closeActive();
+  if (m.type === 'zoom') return setZoom(stepZoom(currentZoom(), m.step), keepPlace);
   if (m.type === 'notice') return void showNotice(m.text, m.action && m.path ? { label: m.action, run: () => postEvent('show-in-folder', m.path) } : undefined);
   if (m.type === 'screen') return showScreen(m);
   if (m.type === 'drag') return drop.drag(m);

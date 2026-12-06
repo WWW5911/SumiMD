@@ -287,13 +287,12 @@ dl dd { margin: 0.1em 0 0 1.4em; }
 mjx-container[display="true"] { display: block; margin: 0 !important; }
 
 /* Where a docked panel won't fit beside the centred column AND its spine gutter (< 1352 px), panels open over the
-   text instead (pop-overs); the column never squeezes or moves. Keep in step with PANEL_QUERY (peek.ts). */
-@media (max-width: 1351px) {
-  body.with-outline, body.with-related { --side: 64px; --spine-l: 16px; --toggle-r: 16px; }
-  .outline:not(.peek), .related:not(.peek) { display: none; }
-  .outline.peek { left: 0; box-shadow: var(--shadow-pop); border-right: 1px solid var(--rule); }
-  .related.peek { box-shadow: var(--shadow-pop); }
-}
+   text instead (pop-overs); the column never squeezes or moves. html.narrow is set by zoom.ts (the zoomed width;
+   Task 59) — keep its DOCKED_MIN in step. */
+html.narrow body.with-outline, html.narrow body.with-related { --side: 64px; --spine-l: 16px; --toggle-r: 16px; }
+html.narrow .outline:not(.peek), html.narrow .related:not(.peek) { display: none; }
+html.narrow .outline.peek { left: 0; box-shadow: var(--shadow-pop); border-right: 1px solid var(--rule); }
+html.narrow .related.peek { box-shadow: var(--shadow-pop); }
 
 /* Thin scrollbars that match the theme (no arrow steppers poking out beside the tab strip). */
 html { scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }

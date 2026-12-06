@@ -364,6 +364,7 @@ static class WebViewGuard
 		if (Environment.GetEnvironmentVariable("MDV_COLOR_SCHEME") is "dark" or "light")
 			_ = core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia",
 				"{\"features\":[{\"name\":\"prefers-color-scheme\",\"value\":\"" + Environment.GetEnvironmentVariable("MDV_COLOR_SCHEME") + "\"}]}");
+		core.Settings.IsZoomControlEnabled = false; // Task 59: the page zooms itself (zoom.ts: remembered, panels follow); never both
 		core.ContextMenuRequested += (sender, e) => AddCopyItems(sender, e);
 		core.AddWebResourceRequestedFilter("https://mdv-*.example/*", CoreWebView2WebResourceContext.Image);
 		core.WebResourceRequested += (sender, e) => ServeRootImage(sender, e);

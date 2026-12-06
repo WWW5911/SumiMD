@@ -1605,6 +1605,55 @@ Check 'tabs-58' {
     "12 tabs: front tab visible after 11 opens + 12 Ctrl+Tab; names shortened in the middle + full name / path; edge fades; wheel scrolls"
   } finally { Stop-App $app }
 }
+Check 'zoom-59' {
+  # Task 59: text size. Ctrl+= / Ctrl+- / Ctrl+0 and Ctrl+wheel zoom the page (keeping the block at the top), the menu's
+  # Text size items do too, the level survives a restart, and at 200 % the side panels become pop-overs instead of
+  # squeezing the text (html.narrow follows the zoomed width). Resets the shared profile's zoom at the end.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $long = "# Zoom`n`n" + ((1..40 | ForEach-Object { "## Section $_`n`nSome text for section $_, long enough to wrap across the column at the default size.`n" }) -join "`n")
+  [IO.File]::WriteAllText("$Run\zoom59.md", $long, $utf8)
+  $app = Start-App $Exe $Run "$Run\zoom59.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    $null = Js $app 'localStorage.removeItem("mdv.zoom"); true'
+    $null = Js $app '(() => { const h = [...document.querySelectorAll("#doc h2")][19]; h.scrollIntoView(); return true; })()'; Start-Sleep -Milliseconds 400
+    $top = '(() => { const hs = [...document.querySelectorAll("#doc .md-block")]; return hs.findIndex(b => b.getBoundingClientRect().bottom > 0); })()'
+    $before = Js $app $top
+    $null = Invoke-Cdp $app 'key' 'ctrl+='; $null = Invoke-Cdp $app 'key' 'ctrl+='; Start-Sleep -Milliseconds 600
+    $z = Js $app 'document.documentElement.style.zoom'
+    Assert ($z -eq '1.25') "Ctrl+= x2 -> zoom $z (expected 1.25)"
+    $after = Js $app $top
+    Assert ([math]::Abs($after - $before) -le 1) "zoom lost the reading place: top block $before -> $after"
+    Assert ((Js $app 'document.querySelector(".notice:not([hidden])")?.textContent') -eq 'Zoom 125 %') "no zoom notice"
+    $null = Invoke-Cdp $app 'key' 'ctrl+-'; Start-Sleep -Milliseconds 300
+    Assert ((Js $app 'document.documentElement.style.zoom') -eq '1.1') "Ctrl+- did not step down"
+    $null = Js $app 'document.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true })); true'
+    Assert ((Js $app 'document.documentElement.style.zoom') -eq '1.25') "Ctrl+wheel did not zoom"
+    $sub = Open-AppMenu $app 'Text size'
+    $sub.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $bigger = 'Bigger  (Ctrl+=)'
+    Assert (Wait-Until { [bool](Find-InApp $app (ByName $bigger)) } 4000) "Text size > Bigger missing"
+    (Find-InApp $app (ByName $bigger)).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert (Wait-Until { (Js $app 'document.documentElement.style.zoom') -eq '1.5' } 4000) "menu Bigger did not zoom"
+  } finally { Stop-App $app }
+  $app = Start-App $Exe $Run "$Run\zoom59.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    Assert ((Js $app 'document.documentElement.style.zoom') -eq '1.5') "zoom not remembered across a restart"
+    # 200 % at 1440 px: the related panel must open over the text (pop-over), and nothing scrolls sideways.
+    $null = Invoke-Cdp $app 'key' 'ctrl+0'
+    foreach ($i in 1..5) { $null = Invoke-Cdp $app 'key' 'ctrl+=' }   # 1.1 1.25 1.5 1.75 2
+    Assert ((Js $app 'document.documentElement.style.zoom') -eq '2') "could not reach 200 %"
+    Assert ((Js $app 'document.documentElement.classList.contains("narrow")') -eq $true) "200 %: layout not narrow (panels would squeeze the text)"
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+f'; Start-Sleep -Milliseconds 500
+    $lay = (Js $app 'JSON.stringify({ peek: document.querySelector("nav.related").classList.contains("peek"), sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth })') | ConvertFrom-Json
+    Assert ($lay.peek -and $lay.sideways -le 1) "200 %: related panel not a pop-over or page scrolls sideways: $($lay | ConvertTo-Json -Compress)"
+    $shots = Join-Path $Repo 'tools\design\out\task59'; New-Item -ItemType Directory $shots -Force | Out-Null
+    $null = Invoke-Cdp $app 'shot' "$shots\zoom200-related.png"
+    $null = Invoke-Cdp $app 'key' 'escape'
+    "Ctrl+= / - / wheel / menu step through levels, place kept, notice; remembered after restart; 200 %: narrow, related as pop-over, no sideways scroll"
+  } finally { $null = Js $app 'localStorage.removeItem("mdv.zoom"); localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

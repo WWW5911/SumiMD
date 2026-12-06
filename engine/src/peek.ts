@@ -10,13 +10,12 @@ export interface Peek {
   close(): void;
 }
 
-/** Narrower than the centred column + a docked panel each side: panels become pop-overs (styles.css). */
-export const PANEL_QUERY = '(max-width: 1351px)';
+/** Narrower than the centred column + a docked panel each side: panels become pop-overs (styles.css html.narrow).
+ *  Task 59: a class set by zoom.ts (zoom-aware) rather than a media query (which CSS zoom doesn't affect). */
+export const PANEL_QUERY = 'html.narrow';
 
 export function peekable(nav: HTMLElement, query: string, onChange: () => void, doc: Document = document): Peek {
-  // (no matchMedia in some environments, e.g. jsdom: treat as wide)
-  const mq = typeof matchMedia === 'function' ? matchMedia(query) : undefined;
-  const narrow = () => mq?.matches ?? false;
+  const narrow = () => doc.documentElement.matches(query); // jsdom: no zoom.ts → never narrow (wide)
   const isOpen = () => nav.classList.contains('peek');
   const close = () => {
     if (!isOpen()) return;
@@ -33,7 +32,7 @@ export function peekable(nav: HTMLElement, query: string, onChange: () => void, 
     if ((e.target as Element).closest('a[href], button[data-path]')) close();
   });
   // Widening the window past the breakpoint turns a pop-over back into the docked panel (or nothing).
-  mq?.addEventListener?.('change', () => { close(); onChange(); }); // docked ↔ pop-over: re-derive what's on screen
+  doc.addEventListener('mdv-narrow', () => { close(); onChange(); }); // docked ↔ pop-over: re-derive what's on screen
   return {
     narrow,
     isOpen,
