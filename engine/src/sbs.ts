@@ -74,7 +74,7 @@ export function openSideBySide(baseline: string, markdown: string, title: string
       return c;
     };
     const a = l === null ? undefined : left[l], b = r === null ? undefined : right[r];
-    if (kind === 'changed' && a && b) {
+    if (kind === 'changed' && a && b && !b.querySelector('.code-block')) { // code: compared as blocks here (Task 64's line marks paint document-wide)
       const aCopy = a.cloneNode(true) as Element;
       markWords(a.cloneNode(true) as Element, b); // right: its new words (ins), the old ones struck (del, hidden here)
       markWords(b.cloneNode(true) as Element, aCopy); // left: the words that went (ins, shown as removed here)

@@ -2158,7 +2158,13 @@ Check 'writing-75' {
     Assert (-not $w.emptied) "the page went empty mid-burst (the empty write was shown)"
     Assert ($w.maxGhosts -le 1) "a flood of removals was shown mid-burst ($($w.maxGhosts) ghosts)"
     Assert ((Js $app 'document.querySelector("#doc").textContent.includes("Write 300-12.")') -eq $true) "the final text is not shown"
-    "bursts of 12 at 100 ms (folded by the host) and 300 ms (writing pill), each with an empty write: never empty, no removal flood, settled review with the final text"
+    # And a burst with no empty write: the pill comes from the writes alone (it once didn't: the count was reset).
+    $null = Js $app 'window.__w.pill = false; true'
+    foreach ($i in 1..4) { [IO.File]::WriteAllText($doc, $text + "`nChunk $i.`n", $utf8); Start-Sleep -Milliseconds 300 }
+    $sawPill = Js $app 'window.__w.pill'
+    Assert ($sawPill -eq $true) "no 'Being written' pill for a plain burst of writes"
+    Assert (Wait-Until { (Js $app '!document.querySelector(".writing-pill") && !!document.querySelector("#doc .review-bar")') -eq $true } 8000) "the plain burst did not settle"
+    "bursts of 12 at 100 ms (folded by the host) and 300 ms (writing pill), each with an empty write: never empty, no removal flood, settled review with the final text; a plain burst shows the pill too"
   } finally { Stop-App $app }
 }
 $edge = Find-Edge

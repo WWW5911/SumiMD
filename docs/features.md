@@ -1,6 +1,6 @@
 # MdViewerr — what it is and what it does
 
-*As of 2026-12-06 (after Phase 8). Every item below is in the app today and covered by tests unless marked otherwise;
+*As of 2026-12-06 (after Phase 9). Every item below is in the app today and covered by tests unless marked otherwise;
 `tasks/todo.md` holds the details and the evidence.*
 
 **In one line:** a Windows Markdown reader for documents that change under you — written by AI agents, colleagues or
@@ -14,12 +14,20 @@ cloud service.
 | Feature | What you get |
 |---|---|
 | Live reload that keeps your place | An outside edit re-renders only the blocks that changed; the reading position stays put. |
-| Changes since you last read | Reopen a file and the blocks changed since you last read it are marked: new (green), changed (amber, earlier text one click away), removed (a "−" marker that opens to the old text). Kept per file on this computer only. |
+| Changes since you last read | Reopen a file and what changed since you last read it is marked — by shape as well as colour: new (bar + "+"), changed (dashed frame), removed ("−" marker that opens to the old text), moved (double bar, "↷" where it was). Kept per file on this computer only. |
+| Changed words | Inside a changed paragraph, list item or table cell only the words are marked: new ones underlined, old ones struck beside them (CJK per character); code blocks by line ("+1 −1"). *Hide removed words* reads the new text alone. |
+| Every write, compared | Each version written while a file is open is kept for the session: compare with what you last read, the write before (what did the *last* write do?), or any earlier version. |
+| Still being written | While an agent writes in bursts, a "Being written…" pill; the review settles once the writing stops, and a momentarily empty file never shows as "everything removed". |
+| The files it touched | *Changed files* in the side panel: the other Markdown files under the folder that changed since you read them, or were written while it was open — newest first; Ctrl+F7 opens the newest. |
 | A file written while it's open | An agent writing to an open document shows up as changes against the version first shown. |
-| Change list | "Changes · n" in the side panel; F7 / Shift+F7 step through them; changes also plot on the document spine. |
+| Change list | "Changes · n" in the side panel, grouped by section; F7 / Shift+F7 step through them; the outline counts changes per section; changes plot on the spine. |
+| Tick changes off | A ✓ per change (Space after F7 walks the review); seen changes fade; "3 of 7 seen". |
+| Only changes / side by side | *Only changes* (Ctrl+Shift+H) folds the unchanged parts away; *Side by side* shows the old and new text in two aligned columns. |
 | Follow | Keeps the newest change in view while an agent is still writing (off by default; never moves while you select). |
 | Mark as read | Accepts what you've seen: the next review starts from this version. |
 | Comments → prompt | Comment on blocks (Ctrl+Shift+A), then **Copy as prompt**: file, exact line ranges, quoted source and comment for each — ready to paste back to the agent. Comments live beside the review data, never in the file; outdated ones are flagged. |
+| Copy changes | The whole review as text — sections, lines, before / after, ~~old~~ **new** — for a PR, a chat or the agent. |
+| One window | `MdViewerr.exe plan.md` while it's open adds a tab to that window: an agent can show you its document (docs/agents.md). |
 | Background tabs | An "updated" dot until you look at them. |
 
 ## 2. Reading

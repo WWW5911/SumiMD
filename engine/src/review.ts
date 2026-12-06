@@ -63,8 +63,11 @@ export function findMoves(old: Block[], current: Block[], gaps: Array<{ o: numbe
       if (o !== undefined) { moves.set(n, o); used.add(o); }
     }
   });
-  const removals = gaps.filter((g) => !g.n.length).flatMap((g) => g.o).filter((o) => !used.has(o) && old[o].type !== 'heading');
-  const additions = gaps.filter((g) => !g.o.length).flatMap((g) => g.n).filter((n) => !moves.has(n) && current[n].type !== 'heading');
+  // Candidates: what a gap has over and above a block-for-block replacement — every block of a pure removal / addition,
+  // and the extra ones of a mixed gap (the agent's checkpoint: an edited list plus a paragraph moved in beside it).
+  const spare = (mine: number[], theirs: number[], isUsed: (x: number) => boolean) => mine.filter((x) => !isUsed(x)).slice(theirs.filter((y) => !moves.has(y) && !used.has(y)).length);
+  const removals = gaps.flatMap((g) => spare(g.o, g.n, (o) => used.has(o))).filter((o) => old[o].type !== 'heading');
+  const additions = gaps.flatMap((g) => spare(g.n, g.o, (n) => moves.has(n))).filter((n) => current[n].type !== 'heading');
   for (const n of additions) {
     const w = wordsOf(current[n]);
     if (w.size < 4) continue;

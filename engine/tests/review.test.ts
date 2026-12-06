@@ -114,3 +114,16 @@ describe('moved blocks (Task 69)', () => {
     expect([...moved.querySelectorAll('.rv-del')].map((e) => e.textContent)).toEqual(['second']);
   });
 });
+
+describe('moved beside another edit (Task 69, found in the Phase 9 session)', () => {
+  it('an edited paragraph moved in next to an edited list is still a move', () => {
+    const before = '# P\n\n## Steps\n\n1. one\n2. run for a week\n\n## Risks\n\nThe old scheduler retries silently; the queue does not.\n\nLoad may spike.\n';
+    const after = '# P\n\n## Steps\n\n1. one\n2. run for two weeks\n\nThe old scheduler retries silently; the queue does not, so the port adds explicit retries.\n\n## Risks\n\nLoad may spike.\n';
+    const view = renderDocument(after, 'fast');
+    document.body.replaceChildren(view.root);
+    const sum = applyReview(view.root, view.blocks, before, 'p');
+    expect(sum).toEqual({ changed: 1, added: 0, removed: 0, moved: 1 });
+    expect(view.root.querySelector('.review-moved')!.textContent).toContain('so the port adds');
+    expect(view.root.querySelector('.review-changed ins.rv-ins')!.textContent).toBe('two weeks');
+  });
+});

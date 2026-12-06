@@ -395,7 +395,7 @@ function reviewSettled(path: string): void {
     b.settle = window.setTimeout(() => { b.n = 0; doneWriting(); review(path); }, BURST_MS);
     return;
   }
-  b.n = 0;
+  // (b.n is left alone: the next write within BURST_MS makes it 2 — resetting it here kept every burst at 1)
   doneWriting();
   review(path);
 }

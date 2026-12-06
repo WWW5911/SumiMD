@@ -19,7 +19,7 @@ export function changesIn(root: Element | null | undefined): Change[] {
     const kind: ChangeKind = el.matches('.review-deleted') ? 'removed' : el.matches('.review-added') ? 'added' : el.matches('.review-moved') ? 'moved' : 'changed';
     const source = el.matches('.review-deleted') ? el.querySelector('.review-old') ?? el : el;
     const plain = source.cloneNode(true) as Element;
-    for (const d of plain.querySelectorAll('.rv-del')) d.remove(); // Task 63: the new text, not the struck old words
+    for (const d of plain.querySelectorAll('.rv-del, .code-head, .rv-code-sum, .katex-mathml')) d.remove(); // the new text: not struck words, a code block's header (Task 63 / 64)
     const text = (plain.textContent ?? '').replace(/\s+/g, ' ').trim();
     // A replacement listed once: its key is the new block's (seen follows what's on screen now).
     const key = el.getAttribute('data-review-key') ?? '';
