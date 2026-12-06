@@ -50,6 +50,7 @@ import { changeReport } from './report';
 bindSideBySide(); // Task 71
 const tabs = new Tabs(document.getElementById('doc')!, (fresh) => {
   closeSideBySide(); // another document: the two columns were this one's
+  document.querySelector('.writing-pill')?.remove(); // Task 75: that was the other document's writing
   find.refresh();
   if (!fresh && tabs.active) wake(tabs.active.root, ':scope > .md-block'); // a tab detached mid-wake finishes now
   if (!fresh) outline.refresh(); // a new document builds its outline after its first paint (show)
@@ -364,9 +365,57 @@ function review(path: string): void {
   if (tab === tabs.active) { showChanges(); changes.refollow(); }
 }
 
-function show(doc: LoadDocument, quiet = false, since?: number): void {
+// Task 75: an agent streaming a file writes many times a second. Writes closer than BURST_MS are a burst: the text
+// follows live, the pill says "Being written…", and the review waits until the writing stops. A write that empties the
+// file or halves it (truncate-then-write) is held back for BURST_MS and shown only if nothing replaces it.
+const BURST_MS = 1500;
+const bursts = new Map<string, { last: number; n: number; hold: number; settle: number }>();
+const burstOf = (path: string) => {
+  let b = bursts.get(path);
+  if (!b) bursts.set(path, (b = { last: -Infinity, n: 0, hold: 0, settle: 0 }));
+  return b;
+};
+function writing(path: string, n: number): void {
+  if (active()?.path !== path) return;
+  let pill = document.querySelector<HTMLElement>('.writing-pill');
+  if (!pill) {
+    pill = document.createElement('div');
+    pill.className = 'writing-pill';
+    pill.setAttribute('role', 'status');
+    document.body.append(pill);
+  }
+  pill.textContent = `Being written\u2026 (${n} write${n === 1 ? '' : 's'})`;
+}
+const doneWriting = () => document.querySelector('.writing-pill')?.remove();
+/** Review now, or — in a burst — once the writing has stopped. */
+function reviewSettled(path: string): void {
+  const b = burstOf(path);
+  clearTimeout(b.settle);
+  if (b.n > 1 && performance.now() - b.last < BURST_MS) {
+    b.settle = window.setTimeout(() => { b.n = 0; doneWriting(); review(path); }, BURST_MS);
+    return;
+  }
+  b.n = 0;
+  doneWriting();
+  review(path);
+}
+
+function show(doc: LoadDocument, quiet = false, since?: number, settled = false): void {
   const host = document.getElementById('doc');
   if (!host) return;
+  if (!settled && !quiet && doc.path && !doc.focus && tabs.get(doc.path)) { // a live reload (Task 75)
+    const b = burstOf(doc.path);
+    const now = performance.now();
+    b.n = now - b.last < BURST_MS ? b.n + 1 : 1;
+    b.last = now;
+    clearTimeout(b.hold);
+    if (doc.markdown.length < tabs.get(doc.path)!.markdown.length * 0.5) { // likely mid-write: wait and see
+      writing(doc.path, b.n);
+      b.hold = window.setTimeout(() => show(doc, false, undefined, true), BURST_MS);
+      return;
+    }
+    if (b.n > 1) writing(doc.path, b.n);
+  }
   if (doc.path) {
     // The host's baseline (last read on this machine), else — for a document just opened — this version: changes
     // made while it's open (an agent writing to it) count from here. A live reload keeps the baseline it has.
@@ -388,7 +437,7 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
     spine.refresh();
     if (tabs.active) wake(tabs.active.root, ':scope > .md-block'); // smooth scrolling once painted (wake.ts)
     // The review needs the whole document (not a progressive prefix): after the paint, off the first frame.
-    if (doc.path && tabs.get(doc.path)?.markdown === doc.markdown) review(doc.path);
+    if (doc.path && tabs.get(doc.path)?.markdown === doc.markdown) reviewSettled(doc.path);
   }));
   const tab = tabs.get(doc.path);
 

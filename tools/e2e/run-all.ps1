@@ -2128,6 +2128,39 @@ Check 'colorblind-74' {
     "new +, changed dashed frame, removed -, moved double + arrow, words underline / strike; legend in the pill and on F1; 8 simulated-vision shots"
   } finally { Stop-App $app }
 }
+Check 'writing-75' {
+  # Task 75: an agent streams a file - bursts of 12 writes, the 6th an empty file (truncate-then-write). The pill says
+  # "Being written..." during the burst; the page never empties and never shows a flood of removals; one settled review
+  # at the end with the final text.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $doc = "$Run\writing75.md"
+  $base = "# Plan`n`n" + ((1..12 | ForEach-Object { "Paragraph $_ explains part of the plan in a sentence." }) -join "`n`n") + "`n"
+  [IO.File]::WriteAllText($doc, $base, $utf8)
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { (Js $app 'document.querySelectorAll("#doc .md-block").length') -ge 13 } 15000
+    Start-Sleep -Milliseconds 800
+    $null = Js $app 'window.__w = { emptied: false, maxGhosts: 0, pill: false }; new MutationObserver(() => { const d = document.querySelector("#doc"); if (!d.querySelector(".md-block")) window.__w.emptied = true; window.__w.maxGhosts = Math.max(window.__w.maxGhosts, d.querySelectorAll(".review-deleted").length); if (document.querySelector(".writing-pill")) window.__w.pill = true; }).observe(document.body, { childList: true, subtree: true, characterData: true }); true'
+    # Two bursts: 100 ms apart (the host's 150 ms debounce folds them into one reload), then 300 ms apart (an agent
+    # writing in chunks: each reaches the page) - each with an empty write in the middle.
+    $text = $base
+    foreach ($gap in 100, 300) {
+      for ($i = 1; $i -le 12; $i++) {
+        if ($i -eq 6) { [IO.File]::WriteAllText($doc, "", $utf8) }
+        else { $text = $text.Replace("Paragraph $i explains", "Paragraph $i now explains"); [IO.File]::WriteAllText($doc, $text + "`nWrite $gap-$i.`n", $utf8) }
+        Start-Sleep -Milliseconds $gap
+      }
+      if ($gap -eq 100) { Start-Sleep -Milliseconds 2500; $text = $text.Replace('now explains', 'explains') }
+    }
+    Assert (Wait-Until { (Js $app '!document.querySelector(".writing-pill") && !!document.querySelector("#doc .review-bar")') -eq $true } 8000) "the review did not settle after the burst"
+    $w = (Js $app 'JSON.stringify(window.__w)') | ConvertFrom-Json
+    Assert ($w.pill) "no 'Being written' pill during the burst"
+    Assert (-not $w.emptied) "the page went empty mid-burst (the empty write was shown)"
+    Assert ($w.maxGhosts -le 1) "a flood of removals was shown mid-burst ($($w.maxGhosts) ghosts)"
+    Assert ((Js $app 'document.querySelector("#doc").textContent.includes("Write 300-12.")') -eq $true) "the final text is not shown"
+    "bursts of 12 at 100 ms (folded by the host) and 300 ms (writing pill), each with an empty write: never empty, no removal flood, settled review with the final text"
+  } finally { Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

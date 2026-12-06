@@ -605,6 +605,11 @@ li.rv-del-item { list-style-type: "−  "; }
   background: color-mix(in srgb, var(--alert-caution) 10%, transparent); }
 body.with-sbs .review-bar { display: none; }
 @media print { .sbs { display: none !important; } }
+/* Task 75: while an agent is still writing, where the review pill will be. */
+.writing-pill { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 9; padding: 6px 14px; border-radius: 999px;
+  font: 600 12px var(--font-ui); color: var(--muted); background: var(--surface); border: 1px dashed var(--rule); box-shadow: var(--shadow-pop); }
+@media print { .writing-pill { display: none !important; } }
+html.export-shot .writing-pill { display: none !important; }
 /* Task 72 */
 .copy-changes { font: 600 11px var(--font-ui); padding: 2px 8px; margin-left: auto; margin-right: 6px; border: 1px solid var(--rule); border-radius: 6px;
   color: var(--fg); background: none; cursor: pointer; }
