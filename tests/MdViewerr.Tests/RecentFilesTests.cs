@@ -57,4 +57,14 @@ public sealed class RecentFilesTests : IDisposable
 		recent.Clear();
 		Assert.Empty(recent.Load());
 	}
+
+	[Fact]
+	public void Remove_takes_one_entry_off_and_keeps_the_rest_in_order()
+	{
+		var recent = new RecentFiles(Path.Combine(_dir, "data", "recent.txt"));
+		string a = Doc("a.md"), b = Doc("b.md"), c = Doc("c.md");
+		recent.Add(a); recent.Add(b); recent.Add(c);
+		recent.Remove(b.ToUpperInvariant()); // paths compare without case, like Windows
+		Assert.Equal([c, a], recent.Load());
+	}
 }

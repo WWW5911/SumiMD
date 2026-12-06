@@ -40,6 +40,9 @@ public sealed class RecentFiles(string file, int max = 10)
 
 	public void Clear() => Save([]);
 
+	/// <summary>Task 62: one entry off the list (the welcome screen's ×).</summary>
+	public void Remove(string path) => Save(Load().Where(p => !p.Equals(path, StringComparison.OrdinalIgnoreCase)));
+
 	void Save(IEnumerable<string> list)
 	{
 		try

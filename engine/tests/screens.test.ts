@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseHostMessage } from '../src/bridge';
-import { bindDropOverlay, errorScreen, showNotice, welcomeScreen } from '../src/screens';
+import { bindDropOverlay, errorScreen, folderLabels, showNotice, welcomeScreen } from '../src/screens';
 
 const send = vi.fn();
 const sent = () => send.mock.calls.map(([m]) => JSON.parse(m));
@@ -98,5 +98,28 @@ describe('notice with an action (Task 57)', () => {
     expect(run).toHaveBeenCalledOnce();
     expect(box.hidden).toBe(true);
     expect(showNotice('plain').querySelector('button')).toBeNull(); // the next notice has no stale button
+  });
+});
+
+describe('recent files you can tell apart and tidy (Task 62)', () => {
+  const e = (path: string) => ({ path, name: path.split('\\').pop()!, folder: path.slice(0, path.lastIndexOf('\\')) });
+
+  it('the folder is as short as still tells same-named files apart', () => {
+    expect(folderLabels([e('C:\\u\\a\\docs\\README.md'), e('C:\\u\\b\\docs\\README.md'), e('C:\\u\\notes\\plan.md')]))
+      .toEqual(['…\\a\\docs', '…\\b\\docs', 'notes']);
+    expect(folderLabels([e('C:\\proj\\README.md'), e('C:\\other\\README.md')])).toEqual(['proj', 'other']);
+    expect(folderLabels([e('C:\\x\\README.md'), e('D:\\x\\README.md')])).toEqual(['C:\\x', 'D:\\x']); // the whole path, no ellipsis
+  });
+
+  it('× and Delete ask the host to remove one entry; Clear list asks to clear them all', () => {
+    const root = welcomeScreen([e('C:\\a\\one.md'), e('C:\\b\\two.md')]);
+    document.body.append(root);
+    const x = root.querySelectorAll<HTMLButtonElement>('.recent-remove');
+    expect(x[1].title).toMatch(/^Remove from this list/);
+    expect(x[1].getAttribute('aria-label')).toBe('Remove two.md from recent files');
+    x[1].click();
+    root.querySelector('.recent-item')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    root.querySelector<HTMLButtonElement>('.recent-clear')!.click();
+    expect(sent()).toEqual([{ kind: 'recent-remove', data: 'C:\\b\\two.md' }, { kind: 'recent-remove', data: 'C:\\a\\one.md' }, { kind: 'recent-clear' }]);
   });
 });

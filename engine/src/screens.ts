@@ -56,25 +56,52 @@ export function welcomeScreen(recent: RecentEntry[]): HTMLElement {
   drop.addEventListener('click', () => postEvent('open-requested'));
   root.append(head, drop);
   if (recent.length) {
-    root.append(el('h2', 'recent-label', 'Recent'));
+    const head = el('div', 'recent-head');
+    const clear = el('button', 'recent-clear', 'Clear list');
+    clear.type = 'button';
+    clear.title = 'Forget every file in this list (the files stay where they are)';
+    clear.addEventListener('click', () => postEvent('recent-clear'));
+    head.append(el('h2', 'recent-label', 'Recent'), clear);
+    root.append(head);
     const list = el('ul', 'recent');
     list.setAttribute('aria-label', 'Recent files');
     const oneFolder = new Set(recent.map((r) => r.folder)).size === 1; // then the folder says nothing
-    for (const r of recent) {
+    const folders = folderLabels(recent);
+    recent.forEach((r, i) => {
       const b = el('button', 'recent-item');
       b.type = 'button';
       b.title = r.path;
-      // The folder's own name is enough to tell files apart; the full path is the tooltip.
       b.append(el('span', 'recent-name', r.name));
-      if (!oneFolder || recent.length === 1) b.append(el('span', 'recent-folder', r.folder.split(/[\\/]/).filter(Boolean).pop() ?? r.folder));
+      if (!oneFolder || recent.length === 1) b.append(el('span', 'recent-folder', folders[i]));
       b.addEventListener('click', () => postEvent('open-recent', r.path));
+      b.addEventListener('keydown', (e) => { if (e.key === 'Delete') { e.preventDefault(); postEvent('recent-remove', r.path); } });
+      const x = el('button', 'recent-remove', '×');
+      x.type = 'button';
+      x.title = 'Remove from this list (the file stays where it is)';
+      x.setAttribute('aria-label', `Remove ${r.name} from recent files`);
+      x.addEventListener('click', () => postEvent('recent-remove', r.path));
       const li = el('li');
-      li.append(b);
+      li.append(b, x);
       list.append(li);
-    }
+    });
     root.append(list);
   }
   return root;
+}
+
+/**
+ * Task 62: each recent file's folder, as short as still tells same-named files apart — "proj" normally, "…\\a\\docs" vs
+ * "…\\b\\docs" for two README.md in two docs folders (the full path is the tooltip).
+ */
+export function folderLabels(recent: readonly RecentEntry[]): string[] {
+  const segs = recent.map((r) => r.folder.split(/[\\/]/).filter(Boolean));
+  return recent.map((r, i) => {
+    const same = recent.map((o, j) => (o.name.toLowerCase() === r.name.toLowerCase() && j !== i ? j : -1)).filter((j) => j >= 0);
+    const tail = (k: number, s: string[]) => s.slice(-k).join('\\').toLowerCase();
+    let k = 1;
+    while (k < segs[i].length && same.some((j) => tail(k, segs[j]) === tail(k, segs[i]))) k++;
+    return (k > 1 && k < segs[i].length ? '…\\' : '') + segs[i].slice(-k).join('\\');
+  });
 }
 
 /** Error: which file, why (in plain words — the host's DocumentLoader.Explain), and the way out. */

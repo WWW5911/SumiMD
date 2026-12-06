@@ -653,6 +653,17 @@ public partial class MainPage : ContentPage
 					if (ev.Data is { } p && _recent.Existing().Contains(p, StringComparer.OrdinalIgnoreCase)) _ = OpenFileAsync(p);
 				});
 				break;
+			case "recent-remove": // Task 62: the welcome list's × / Delete — only a path that list holds
+			case "recent-clear": // Task 62: the welcome list's Clear
+				MainThread.BeginInvokeOnMainThread(() =>
+				{
+					if (ev.Kind == "recent-clear") _recent.Clear();
+					else if (ev.Data is { } p && _recent.Load().Contains(p, StringComparer.OrdinalIgnoreCase)) _recent.Remove(p);
+					else return;
+					RebuildRecentMenu();
+					if (_docs.Count == 0 && _error is null) SendPlaceholder(); // the welcome screen shows the new list
+				});
+				break;
 			case "open-requested": // Ctrl+O while the web view has focus (WebView2 swallows it from MAUI)
 				MainThread.BeginInvokeOnMainThread(() => _ = OpenAsync());
 				break;

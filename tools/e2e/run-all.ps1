@@ -1717,6 +1717,32 @@ Check 'words-61' {
     "menu: plain names, none of the old ones; $count visible buttons, every one with words or a tooltip (outline, related, find, tabs open)"
   } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); localStorage.removeItem("mdv.outline"); true'; Stop-App $app }
 }
+Check 'recent-62' {
+  # Task 62: two README.md from different folders are told apart on the welcome screen (shortest distinguishing folder,
+  # full path as tooltip); x removes one entry (persisted across a restart); Clear list empties it.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  foreach ($d in 'r62\alpha\docs', 'r62\beta\docs') { New-Item -ItemType Directory "$Run\$d" -Force | Out-Null; [IO.File]::WriteAllText("$Run\$d\README.md", "# $d`n", $utf8) }
+  $a = "$Run\r62\alpha\docs\README.md"; $b = "$Run\r62\beta\docs\README.md"
+  foreach ($f in $a, $b) { $app = Start-App $Exe $Run $f; try { $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000 } finally { Stop-App $app } }
+  $row = { param($p) '(() => { const b = [...document.querySelectorAll(".recent-item")].find(x => x.title === ' + (ConvertTo-Json $p) + '); return b ? b.querySelector(".recent-folder")?.textContent ?? "" : null; })()' }
+  $app = Start-App $Exe $Run
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .recent-item")' } 15000) "no recent list on the welcome screen"
+    $fa = Js $app (& $row $a); $fb = Js $app (& $row $b)
+    Assert ($fa -and $fb -and $fa -ne $fb -and $fa -like '*alpha*docs' -and $fb -like '*beta*docs') "same-named files not told apart: '$fa' vs '$fb'"
+    $null = Js $app ('[...document.querySelectorAll(".recent li")].find(li => li.querySelector(".recent-item").title === ' + (ConvertTo-Json $a) + ').querySelector(".recent-remove").click(); true')
+    Assert (Wait-Until { (Js $app (& $row $a)) -eq $null } 5000) "x did not remove the entry"
+    Assert ($null -ne (Js $app (& $row $b))) "x removed the wrong entry"
+  } finally { Stop-App $app }
+  $app = Start-App $Exe $Run
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .recent-item")' } 15000) "no recent list after restart"
+    Assert ($null -eq (Js $app (& $row $a))) "the removed entry came back after a restart"
+    $null = Js $app 'document.querySelector(".recent-clear").click(); true'
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .welcome") && !document.querySelector("#doc .recent-item")' } 5000) "Clear list did not empty the list"
+    "'$fa' vs '$fb' for two README.md; x removes one (kept after restart); Clear list empties it"
+  } finally { Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"
