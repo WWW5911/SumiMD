@@ -1848,6 +1848,40 @@ Check 'versions-65' {
     "4 versions; last write -> Gamma only; since version 2 -> Beta, Gamma; since last read -> all three"
   } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
 }
+Check 'seen-66' {
+  # Task 66: review change by change. F7 puts the focus on a change, Space ticks it off and goes on; the list's check
+  # does the same; the pill counts "n of 3 seen" and, all seen, highlights Mark as read; a change edited again is new
+  # again; the ticks are stored beside the baseline (seen.json in the test's data folder).
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $doc = "$Run\seen66.md"
+  $p = @('Alpha keeps its first wording here.', 'Beta keeps its first wording here.', 'Gamma keeps its first wording here.')
+  $write = { [IO.File]::WriteAllText($doc, "# Seen`n`n$($p[0])`n`n$($p[1])`n`n$($p[2])`n", $utf8) }
+  & $write
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    if (Js $app 'document.querySelector("nav.related").hidden') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+f' }
+    Start-Sleep -Milliseconds 700
+    for ($i = 0; $i -lt 3; $i++) { $p[$i] = $p[$i].Replace('first', 'second') }
+    & $write
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll("#doc .review-changed").length') -eq 3 } 8000) "three changes not marked"
+    # (F7 from the top would start at the first change below the reading line - here the last one: Task 43's rule.)
+    $null = Js $app 'document.querySelector(".rel-changes .change").click(); true'; Start-Sleep -Milliseconds 500
+    $null = Invoke-Cdp $app 'key' 'space'; Start-Sleep -Milliseconds 500
+    $null = Invoke-Cdp $app 'key' 'space'; Start-Sleep -Milliseconds 500
+    $count = { Js $app 'document.querySelector("#doc .review-seen-count")?.textContent ?? ""' }
+    Assert ((& $count) -eq '2 of 3 seen') "after the first change, Space, Space: '$(& $count)'"
+    Assert ((Js $app 'document.querySelectorAll("#doc .md-block.review-seen").length') -eq 2) "seen blocks not faded"
+    $null = Js $app '[...document.querySelectorAll(".rel-changes .change-seen")].find((b) => b.getAttribute("aria-pressed") === "false").click(); true'
+    Assert (Wait-Until { (& $count) -eq '3 of 3 seen' -and (Js $app 'document.querySelector("#doc .review-bar").classList.contains("all-seen")') } 3000) "all seen not shown: '$(& $count)'"
+    $stored = Get-ChildItem "$Run\data\review" -Filter *.seen.json -ErrorAction SilentlyContinue
+    Assert ($stored.Count -eq 1 -and (Get-Content $stored[0].FullName -Raw) -match '^\[".+",".+",".+"\]$') "seen not stored beside the baseline"
+    $p[1] = $p[1].Replace('second', 'third')
+    & $write
+    Assert (Wait-Until { (& $count) -eq '2 of 3 seen' } 8000) "a change edited again stayed seen: '$(& $count)'"
+    "first change + Space x2 -> 2 of 3 seen (faded); list check -> all seen, Mark as read highlighted; stored beside the baseline; re-edited -> new again"
+  } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

@@ -34,6 +34,7 @@ public sealed class ReviewStore(string dir)
 		{
 			Directory.CreateDirectory(dir);
 			var file = FileFor(path);
+			if (Load(path) != markdown) File.Delete(Path.ChangeExtension(file, ".seen.json")); // Task 66: seen marks belong to a baseline
 			var tmp = file + ".tmp";
 			File.WriteAllText(tmp, markdown, new UTF8Encoding(false));
 			File.Move(tmp, file, overwrite: true);
@@ -71,6 +72,33 @@ public sealed class ReviewStore(string dir)
 			using var d = System.Text.Json.JsonDocument.Parse(json);
 			if (d.RootElement.ValueKind != System.Text.Json.JsonValueKind.Array) return false;
 			var file = Path.ChangeExtension(FileFor(path), ".notes.json");
+			if (d.RootElement.GetArrayLength() == 0) { File.Delete(file); return true; }
+			Directory.CreateDirectory(dir);
+			File.WriteAllText(file, json, new UTF8Encoding(false));
+			return true;
+		}
+		catch (Exception e) when (e is System.Text.Json.JsonException or IOException or UnauthorizedAccessException) { return false; }
+	}
+
+	/// <summary>Task 66: which changes the reader ticked off (block keys, JSON from the page), beside the baseline.</summary>
+	public string? LoadSeen(string path)
+	{
+		try { return File.ReadAllText(Path.ChangeExtension(FileFor(path), ".seen.json")); }
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+	}
+
+	public const int MaxSeenBytes = 64 * 1024;
+
+	/// <summary>Store <paramref name="json"/> if it is a JSON array of strings within the cap; an empty array removes the file.</summary>
+	public bool SaveSeen(string path, string json)
+	{
+		if (json.Length > MaxSeenBytes) return false;
+		try
+		{
+			using var d = System.Text.Json.JsonDocument.Parse(json);
+			if (d.RootElement.ValueKind != System.Text.Json.JsonValueKind.Array
+				|| d.RootElement.EnumerateArray().Any(e => e.ValueKind != System.Text.Json.JsonValueKind.String)) return false;
+			var file = Path.ChangeExtension(FileFor(path), ".seen.json");
 			if (d.RootElement.GetArrayLength() == 0) { File.Delete(file); return true; }
 			Directory.CreateDirectory(dir);
 			File.WriteAllText(file, json, new UTF8Encoding(false));

@@ -7,7 +7,7 @@ import { readingY } from './spine';
  * selecting text or holding the mouse).
  */
 export type ChangeKind = 'changed' | 'added' | 'removed';
-export interface Change { kind: ChangeKind; text: string; el: Element }
+export interface Change { kind: ChangeKind; text: string; el: Element; key: string }
 
 const MARKS = ':scope > .review-changed, :scope > .review-added, :scope > .review-deleted';
 const KEY = 'mdv.follow';
@@ -21,7 +21,9 @@ export function changesIn(root: Element | null | undefined): Change[] {
     const plain = source.cloneNode(true) as Element;
     for (const d of plain.querySelectorAll('.rv-del')) d.remove(); // Task 63: the new text, not the struck old words
     const text = (plain.textContent ?? '').replace(/\s+/g, ' ').trim();
-    return { kind, text: text.length > 60 ? `${text.slice(0, 59)}…` : text || '(empty)', el };
+    // A replacement listed once: its key is the new block's (seen follows what's on screen now).
+    const key = el.getAttribute('data-review-key') ?? '';
+    return { kind, text: text.length > 60 ? `${text.slice(0, 59)}…` : text || '(empty)', el, key };
   });
 }
 
@@ -29,13 +31,18 @@ export function changesIn(root: Element | null | undefined): Change[] {
 export function goTo(el: Element): void {
   const top = el.getBoundingClientRect().top + scrollY - Math.min(innerHeight * 0.25, readingY());
   scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  (el as HTMLElement).tabIndex = -1; // Task 66: the change in focus is the current one (Space ticks it off)
+  (el as HTMLElement).focus({ preventScroll: true });
   el.classList.remove('change-flash');
   void (el as HTMLElement).offsetWidth; // restart the flash
   el.classList.add('change-flash');
   el.addEventListener('animationend', () => el.classList.remove('change-flash'), { once: true });
 }
 
-export function bindChanges(root: () => Element | null | undefined, doc: Document = document) {
+/** Task 66: per-change "seen", owned by main.ts (per document, stored beside the baseline). */
+export interface SeenHooks { isSeen(key: string): boolean; toggle(key: string): void }
+
+export function bindChanges(root: () => Element | null | undefined, doc: Document = document, seen?: SeenHooks) {
   let follow = localStorage.getItem(KEY) === '1';
   let pressed = false;
   doc.addEventListener('pointerdown', () => { pressed = true; }, true);
@@ -52,6 +59,19 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
     else for (let k = tops.length - 1; k >= 0 && i < 0; k--) if (tops[k] < line - 4) i = k;
     goTo(list[i >= 0 ? i : dir > 0 ? 0 : list.length - 1].el); // wraps around
   };
+  // Task 66: Space on the current change (where F7 put the focus) ticks it off and goes on to the next.
+  doc.addEventListener('keydown', (e) => {
+    if (e.key !== ' ' || e.ctrlKey || e.altKey || e.metaKey || !seen) return;
+    const here = doc.activeElement;
+    const list = changesIn(root());
+    const i = here ? list.findIndex((x) => x.el === here) : -1;
+    if (i < 0 || !list[i].key) return;
+    e.preventDefault();
+    if (!seen.isSeen(list[i].key)) seen.toggle(list[i].key);
+    // The next one in document order (not "below the reading line": F7's smooth scroll may still be on its way).
+    const next = changesIn(root())[i + 1];
+    if (next) goTo(next.el);
+  });
   doc.addEventListener('keydown', (e) => {
     if (e.key !== 'F7' || e.ctrlKey || e.altKey || e.metaKey) return;
     e.preventDefault();
@@ -97,6 +117,19 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
       b.addEventListener('click', () => goTo(c.el));
       const li = doc.createElement('li');
       li.append(b);
+      if (seen && c.key) { // Task 66: tick it off
+        const on = seen.isSeen(c.key);
+        const t = doc.createElement('button');
+        t.type = 'button';
+        t.className = 'change-seen';
+        t.textContent = '\u2713';
+        t.title = on ? 'Seen — click to show it as new again' : 'Mark this change as seen (Space, after F7)';
+        t.setAttribute('aria-label', `Seen: ${c.text}`);
+        t.setAttribute('aria-pressed', String(on));
+        t.addEventListener('click', () => seen.toggle(c.key));
+        if (on) li.classList.add('seen');
+        li.append(t);
+      }
       ul.append(li);
     }
     box.append(head);

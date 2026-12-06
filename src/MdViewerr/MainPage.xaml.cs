@@ -15,6 +15,7 @@ public partial class MainPage : ContentPage
 		public string? Baseline;
 		/// <summary>Task 44: the file's comments (JSON), as last saved.</summary>
 		public string? Notes;
+		public string? Seen; // Task 66
 		/// <summary>Task 50: the encoding the user forced for this file (null = auto-detect).</summary>
 		public int? CodePage;
 		public DocumentWatcher? Watcher;
@@ -191,6 +192,7 @@ public partial class MainPage : ContentPage
 		var od = new OpenDoc(doc, root) { CodePage = codePage };
 		od.Baseline = _review.Load(full) is { } last && last != doc.Markdown ? last : null;
 		od.Notes = _review.LoadNotes(full);
+		od.Seen = od.Baseline is null ? null : _review.LoadSeen(full); // no review, nothing to have seen
 		_docs[full] = od;
 		od.Watcher = new DocumentWatcher(doc, changed => MainThread.BeginInvokeOnMainThread(() =>
 		{
@@ -275,7 +277,7 @@ public partial class MainPage : ContentPage
 	{
 		if (focus) UpdateTitle();
 		if (_engineReady)
-			Web.SendRawMessage(BridgeJson.Serialize(od.Doc with { Base = BaseUrl(od), Focus = focus, Baseline = od.Baseline, Notes = od.Notes }));
+			Web.SendRawMessage(BridgeJson.Serialize(od.Doc with { Base = BaseUrl(od), Focus = focus, Baseline = od.Baseline, Notes = od.Notes, Seen = od.Seen }));
 	});
 
 	void SendPlaceholder() => MainThread.BeginInvokeOnMainThread(() =>
@@ -641,10 +643,23 @@ public partial class MainPage : ContentPage
 					catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { }
 				});
 				break;
+			case "seen-save": // Task 66: {path, seen}: the changes ticked off, for an open document; beside its baseline
+				MainThread.BeginInvokeOnMainThread(() =>
+				{
+					try
+					{
+						using var d = System.Text.Json.JsonDocument.Parse(ev.Data ?? "");
+						var p = d.RootElement.GetProperty("path").GetString();
+						var json = d.RootElement.GetProperty("seen").GetRawText();
+						if (p is not null && _docs.TryGetValue(p, out var od) && _review.SaveSeen(od.Doc.Path, json)) od.Seen = json;
+					}
+					catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { }
+				});
+				break;
 			case "review-read": // "Mark as read" on the review bar: this version is the new baseline
 				MainThread.BeginInvokeOnMainThread(() =>
 				{
-					if (ev.Data is { } p && _docs.TryGetValue(p, out var od)) { MarkRead(od); od.Baseline = null; }
+					if (ev.Data is { } p && _docs.TryGetValue(p, out var od)) { MarkRead(od); od.Baseline = null; od.Seen = null; }
 				});
 				break;
 			case "open-recent": // the welcome screen's recent list: only a path that list holds

@@ -83,3 +83,25 @@ describe('updated dot', () => {
     expect(document.querySelector('.tab.updated')).toBeNull();
   });
 });
+
+describe('ticking changes off (Task 66)', () => {
+  it('each change has a content key; ✓ toggles it; Space on the current change ticks it and goes on', () => {
+    const root = reviewed();
+    const list = changesIn(root);
+    expect(list.every((c) => c.key.length > 0)).toBe(true);
+    expect(new Set(list.map((c) => c.key)).size).toBe(list.length);
+    const ticked = new Set<string>();
+    const changes = bindChanges(() => root, document, { isSeen: (k) => ticked.has(k), toggle: (k) => { if (!ticked.delete(k)) ticked.add(k); } });
+    const box = changes.section()!;
+    const checks = [...box.querySelectorAll<HTMLButtonElement>('.change-seen')];
+    expect(checks).toHaveLength(list.length);
+    expect(checks[0].getAttribute('aria-pressed')).toBe('false');
+    checks[1].click();
+    expect(ticked.has(list[1].key)).toBe(true);
+    (list[0].el as HTMLElement).tabIndex = -1;
+    (list[0].el as HTMLElement).focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+    expect(ticked.has(list[0].key)).toBe(true);
+    expect(changes.section()!.querySelectorAll('li.seen')).toHaveLength(2);
+  });
+});

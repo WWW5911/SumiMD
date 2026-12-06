@@ -66,4 +66,26 @@ public sealed class ReviewStoreTests : IDisposable
 		store.Clear();
 		Assert.Null(store.Load(@"C:\a.md"));
 	}
+
+	[Fact]
+	public void Seen_marks_are_kept_beside_the_baseline_and_dropped_when_it_moves()
+	{
+		var store = new ReviewStore(Path.Combine(_dir, "review"));
+		store.Save(@"C:\Notes\a.md", "# A\n\nfirst");
+		Assert.True(store.SaveSeen(@"C:\Notes\a.md", "[\"k1\",\"k2\"]"));
+		Assert.Equal("[\"k1\",\"k2\"]", store.LoadSeen(@"c:\notes\A.md"));
+		Assert.False(store.SaveSeen(@"C:\Notes\a.md", "[1,2]"));            // strings only
+		Assert.False(store.SaveSeen(@"C:\Notes\a.md", "{\"a\":1}"));         // an array only
+		Assert.False(store.SaveSeen(@"C:\Notes\a.md", "[\"" + new string('x', ReviewStore.MaxSeenBytes) + "\"]"));
+		store.Save(@"C:\Notes\a.md", "# A\n\nfirst");                      // same baseline: kept
+		Assert.NotNull(store.LoadSeen(@"C:\Notes\a.md"));
+		store.Save(@"C:\Notes\a.md", "# A\n\nsecond");                     // the baseline moved: they belonged to the old one
+		Assert.Null(store.LoadSeen(@"C:\Notes\a.md"));
+		Assert.True(store.SaveSeen(@"C:\Notes\a.md", "[\"k3\"]"));
+		Assert.True(store.SaveSeen(@"C:\Notes\a.md", "[]"));                // empty: the file goes
+		Assert.Null(store.LoadSeen(@"C:\Notes\a.md"));
+		store.SaveSeen(@"C:\Notes\a.md", "[\"k4\"]");
+		store.Clear();
+		Assert.Null(store.LoadSeen(@"C:\Notes\a.md"));
+	}
 }

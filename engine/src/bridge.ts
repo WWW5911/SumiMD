@@ -20,6 +20,8 @@ export interface LoadDocument {
   baseline?: string;
   /** Task 44: the file's comments (JSON, validated by annotations.parseNotes). */
   notes?: string;
+  /** Task 66: the keys of the changes the reader ticked off (JSON array of strings). */
+  seen?: string;
 }
 
 export interface CopyRequest {
@@ -63,7 +65,7 @@ export interface MathToggle {
 
 export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | CloseRequest | NoticeMessage | ZoomRequest | HelpRequest | MathToggle | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage | Transclusion;
 
-export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save' | 'copy-office' | 'wiki-link' | 'transclude' | 'show-in-folder' | 'recent-remove' | 'recent-clear';
+export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save' | 'copy-office' | 'wiki-link' | 'transclude' | 'show-in-folder' | 'recent-remove' | 'recent-clear' | 'seen-save';
 
 declare global {
   interface Window {
@@ -96,7 +98,7 @@ export function parseHostMessage(raw: string): HostMessage | null {
     if (m?.type === 'image-blocked' || m?.type === 'image-retry') return parseImageMessage(m);
     if (typeof m?.type === 'string' && m.type.startsWith('export-')) return parseExportMessage(m);
     return m?.type === 'load' && typeof m.path === 'string' && typeof m.markdown === 'string'
-      ? { type: 'load', path: m.path, markdown: m.markdown, ...(typeof m.base === 'string' && m.base ? { base: m.base } : {}), ...(m.focus === true ? { focus: true } : {}), ...(typeof m.baseline === 'string' ? { baseline: m.baseline } : {}), ...(typeof m.notes === 'string' ? { notes: m.notes } : {}) }
+      ? { type: 'load', path: m.path, markdown: m.markdown, ...(typeof m.base === 'string' && m.base ? { base: m.base } : {}), ...(m.focus === true ? { focus: true } : {}), ...(typeof m.baseline === 'string' ? { baseline: m.baseline } : {}), ...(typeof m.notes === 'string' ? { notes: m.notes } : {}), ...(typeof m.seen === 'string' ? { seen: m.seen } : {}) }
       : null;
   } catch {
     return null;

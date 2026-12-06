@@ -574,6 +574,19 @@ ins.rv-ins { text-decoration: underline 2px; text-decoration-color: var(--alert-
 del.rv-del, .rv-del { text-decoration: line-through 1.5px; text-decoration-color: var(--alert-caution); color: var(--muted);
   background: color-mix(in srgb, var(--alert-caution) 10%, transparent); border-radius: 2px; user-select: none; }
 li.rv-del-item { list-style-type: "−  "; }
+/* Task 66: changes ticked off fade to a thin outline; the list shows a pressed check; the pill counts them. */
+.md-block.review-seen { background: none; --bar: color-mix(in srgb, var(--muted) 45%, transparent); }
+.md-block.review-seen :is(ins.rv-ins, .rv-del), .review-deleted.review-seen { opacity: 0.55; }
+.md-block:focus { outline: none; }
+.md-block:focus-visible, .review-deleted:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; border-radius: 4px; }
+.rel-changes li { display: flex; align-items: center; }
+.rel-changes li > .change { flex: 1; min-width: 0; }
+.rel-changes li.seen > .change { opacity: 0.55; }
+.change-seen { flex: none; width: 24px; height: 24px; margin-left: 2px; padding: 0; border: 1px solid var(--rule); border-radius: 6px; font-size: 12px; line-height: 1;
+  color: var(--muted); background: none; cursor: pointer; }
+.change-seen[aria-pressed="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+.review-seen-count:not(:empty) { margin-left: 6px; color: var(--muted); }
+.review-bar.all-seen button:last-child { color: var(--bg); background: var(--accent); }
 /* Task 65: versions seen this session, in the change list. */
 .versions { margin: 2px 8px 8px; font: 12px/1.5 var(--font-ui); color: var(--muted); }
 .versions-now { margin: 0 0 4px; }

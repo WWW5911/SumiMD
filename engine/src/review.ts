@@ -21,7 +21,10 @@ export function clearReview(root: Element): void {
   clearWords(root); // Task 63
   root.classList.remove('rv-hide-del');
   for (const e of root.querySelectorAll(':scope > .review-bar, :scope > .review-deleted')) e.remove();
-  for (const e of root.querySelectorAll(':scope > .review-added, :scope > .review-changed')) e.classList.remove('review-added', 'review-changed');
+  for (const e of root.querySelectorAll(':scope > .review-added, :scope > .review-changed')) {
+    e.classList.remove('review-added', 'review-changed', 'review-seen');
+    e.removeAttribute('data-review-key');
+  }
 }
 
 export function applyReview(root: Element, current: Block[], baseline: string, path: string, base?: string,
@@ -38,7 +41,10 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
   for (const [i, j] of [...pairs, [old.length, current.length] as [number, number]]) {
     const gone = old.slice(pi, i);
     const replaced = gone.length > 0 && j > pj;
-    for (let k = pj; k < j; k++) els[k]?.classList.add(replaced ? 'review-changed' : 'review-added');
+    for (let k = pj; k < j; k++) {
+      els[k]?.classList.add(replaced ? 'review-changed' : 'review-added');
+      els[k]?.setAttribute('data-review-key', current[k].key); // Task 66: what "seen" remembers (content-based: a re-edit is new)
+    }
     if (replaced) sum.changed += j - pj;
     else sum.added += j - pj;
     // Task 63: a replacement block for block gets its words marked; then the old text needs no ghost of its own.
@@ -69,6 +75,7 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
         h.replaceWith(p);
       }
       ghost.setAttribute('aria-label', 'Removed since you last read');
+      ghost.setAttribute('data-review-key', `-${gone.map((b) => b.key).join(' ')}`);
       ghost.append(label, body);
       root.insertBefore(ghost, els[pj] ?? null); // before what replaced it (or where it was)
     }

@@ -18,7 +18,7 @@ import { bindDropOverlay, errorScreen, showNotice, welcomeScreen, type ScreenMes
 import { finishExport, prepareExport, showExportDialog, standaloneHtml } from './exporter';
 import { retryBlocked, showBlocked, bindMissingImages } from './images';
 import { applyReview, clearReview } from './review';
-import { bindChanges } from './changes';
+import { bindChanges, changesIn } from './changes';
 import { numberXrefs } from './core/crossref';
 import { officeHtml } from './office';
 import { fillEmbed, requestEmbeds } from './embeds';
@@ -158,7 +158,47 @@ function toggleMath(): void {
  */
 // Task 42: per file, the source last read (from the host). Reviewed once the complete document has painted.
 const baselines = new Map<string, string>();
-const changes = bindChanges(() => active()?.root);
+// Task 66: the changes ticked off, per document (block keys; stored beside the baseline, cleared with it).
+const seen = new Map<string, Set<string>>();
+const saveSeen = (path: string) => postEvent('seen-save', JSON.stringify({ path, seen: [...(seen.get(path) ?? [])] }));
+const changes = bindChanges(() => active()?.root, document, {
+  isSeen: (k) => !!active() && (seen.get(active()!.path)?.has(k) ?? false),
+  toggle: (k) => {
+    const tab = active();
+    if (!tab?.path) return;
+    const set = seen.get(tab.path) ?? new Set<string>();
+    if (!set.delete(k)) set.add(k);
+    seen.set(tab.path, set);
+    saveSeen(tab.path);
+    paintSeen(tab.path);
+    showChanges();
+  },
+});
+
+/** Seen changes fade on the page; the pill counts them and, all seen, offers Mark as read. */
+function paintSeen(path: string): void {
+  const tab = tabs.get(path);
+  if (!tab) return;
+  const set = seen.get(path) ?? new Set<string>();
+  const list = changesIn(tab.root);
+  let n = 0;
+  for (const c of list) {
+    const on = set.has(c.key);
+    c.el.classList.toggle('review-seen', on);
+    if (c.el.previousElementSibling?.matches('.review-deleted')) c.el.previousElementSibling.classList.toggle('review-seen', on);
+    if (on) n++;
+  }
+  const bar = tab.root.querySelector('.review-bar');
+  if (!bar) return;
+  let count = bar.querySelector('.review-seen-count');
+  if (!count) {
+    count = document.createElement('span');
+    count.className = 'review-seen-count';
+    bar.querySelector('span')?.after(count);
+  }
+  count.textContent = n ? `${n} of ${list.length} seen` : '';
+  bar.classList.toggle('all-seen', list.length > 0 && n === list.length);
+}
 // Task 44: comments per file (from the host on open; saved back through it).
 const notes = new Map<string, Note[]>();
 
@@ -261,13 +301,14 @@ function review(path: string): void {
   const was = top?.getBoundingClientRect().top;
   if (baseline === undefined || baseline === tab.markdown) clearReview(tab.root);
   else applyReview(tab.root, tab.blocks, baseline, path, tab.base, {
-    read: () => { baselines.set(path, tab.markdown); compare.delete(path); showChanges(); }, // this version is now "read"
+    read: () => { baselines.set(path, tab.markdown); compare.delete(path); seen.delete(path); showChanges(); }, // this version is now "read"
     list: () => related.reveal(),
     since: chosen === undefined ? undefined : mode.kind === 'last' ? 'Since the write before'
       : `Since version ${versions.list(path).findIndex((v) => mode.kind === 'version' && v.at === mode.at) + 1}`,
   });
   const moved = top?.isConnected && was !== undefined ? top.getBoundingClientRect().top - was : 0;
   if (Math.abs(moved) >= 1) window.scrollBy(0, moved); // only when something grew: a scroll would stop a smooth one in flight
+  paintSeen(path);
   if (tab === tabs.active) { showChanges(); changes.refollow(); }
 }
 
@@ -280,6 +321,9 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
     if (doc.baseline !== undefined) baselines.set(doc.path, doc.baseline);
     else if (!tabs.get(doc.path)) baselines.set(doc.path, doc.markdown);
     if (!tabs.get(doc.path) && doc.notes !== undefined) notes.set(doc.path, parseNotes(doc.notes)); // Task 44
+    if (!tabs.get(doc.path) && doc.seen !== undefined) { // Task 66
+      try { const a = JSON.parse(doc.seen); if (Array.isArray(a)) seen.set(doc.path, new Set(a.filter((x): x is string => typeof x === 'string'))); } catch { /* ignore */ }
+    }
     versions.push(doc.path, doc.markdown); // Task 65: every version seen while open (an unchanged save isn't one)
   }
   // After the frame that paints this document (rAF, then a task): measure load → painted (tools/e2e,
