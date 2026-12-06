@@ -1950,6 +1950,34 @@ Check 'only-68' {
     "3 edits in 480 paragraphs -> 3 stretches with headings ($folds folds); fold opens; find opens its fold; off -> all back, place kept"
   } finally { Stop-App $app }
 }
+Check 'moved-69' {
+  # Task 69: an agent moves a paragraph from "Risks" to "Steps" (and edits a word in it) while the file is open: one move
+  # (double bar, "Moved from Risks", word marks), a margin marker where it was that goes there, no removal ghost, the
+  # change list says "moved", the pill counts it.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $doc = "$Run\moved69.md"
+  $p = 'The old scheduler retries silently, so the port must add explicit retries.'
+  $v1 = "# Plan`n`n## Steps`n`nFreeze the format first.`n`nPort the job next.`n`n## Risks`n`n$p`n`nThe queue may be slow at night.`n"
+  $v2 = "# Plan`n`n## Steps`n`nFreeze the format first.`n`nPort the job next.`n`n$($p.Replace('silently', 'quietly'))`n`n## Risks`n`nThe queue may be slow at night.`n"
+  [IO.File]::WriteAllText($doc, $v1, $utf8)
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    if (Js $app 'document.querySelector("nav.related").hidden') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+f' }
+    Start-Sleep -Milliseconds 700
+    [IO.File]::WriteAllText($doc, $v2, $utf8)
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .review-moved")' } 8000) "no moved block"
+    Start-Sleep -Milliseconds 400
+    $r = (Js $app 'JSON.stringify({ title: document.querySelector("#doc .review-moved").title, ins: [...document.querySelectorAll("#doc .review-moved ins.rv-ins")].map(e => e.textContent), marker: document.querySelector("#doc .review-moved-from")?.getAttribute("aria-label"), ghosts: document.querySelectorAll("#doc .review-deleted").length, others: document.querySelectorAll("#doc .review-added, #doc .review-changed").length, pill: document.querySelector("#doc .review-bar span").textContent, list: [...document.querySelectorAll(".rel-changes .change")].map(b => b.className) })') | ConvertFrom-Json
+    Assert ($r.title -eq ('Moved from ' + [char]0x201C + 'Risks' + [char]0x201D) -and (@($r.ins) -join '|') -eq 'quietly' -and $r.marker -eq ('Moved to ' + [char]0x201C + 'Steps' + [char]0x201D) -and $r.ghosts -eq 0 -and $r.others -eq 0 -and $r.pill -like '*1 moved*' -and (@($r.list) -join ' ') -like '*change-moved*') "move review: $($r | ConvertTo-Json -Compress)"
+    $null = Js $app 'scrollTo(0, document.body.scrollHeight); document.querySelector("#doc .review-moved-from").click(); true'
+    Assert (Wait-Until { (Js $app 'document.activeElement?.classList.contains("review-moved") ?? false') -eq $true } 3000) "the marker didn't go to the moved block"
+    $shots = Join-Path $Repo 'tools\design\out\task69'; New-Item -ItemType Directory $shots -Force | Out-Null
+    $null = Js $app 'scrollTo(0, 0); true'; Start-Sleep -Milliseconds 400
+    $null = Invoke-Cdp $app 'shot' "$shots\moved-light.png|1440x900 light"
+    "1 move (from Risks, 'quietly' marked), marker -> moved block, no ghost, 'moved' in list and pill"
+  } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

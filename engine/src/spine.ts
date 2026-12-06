@@ -91,14 +91,14 @@ export function bindSpine(
       else notch.fillRect(3, y, 10, 2);
     }
     map.style.setProperty('--segments', `url(${canvas.toDataURL()})`);
-    const changed = [...r!.querySelectorAll(':scope > .review-changed, :scope > .review-added, :scope > .review-deleted')];
+    const changed = [...r!.querySelectorAll(':scope > .review-changed, :scope > .review-added, :scope > .review-deleted, :scope > .review-moved')];
     marks.hidden = !changed.length;
     if (changed.length) {
       marks.width = 4;
       marks.height = h;
       const m = marks.getContext?.('2d');
       const css = getComputedStyle(doc.documentElement);
-      const color = (e: Element) => css.getPropertyValue(e.matches('.review-deleted') ? '--alert-caution' : e.matches('.review-added') ? '--alert-tip' : '--alert-warning').trim();
+      const color = (e: Element) => css.getPropertyValue(e.matches('.review-deleted') ? '--alert-caution' : e.matches('.review-added') ? '--alert-tip' : e.matches('.review-moved') ? '--alert-note' : '--alert-warning').trim();
       for (const e of changed) {
         if (!m) break;
         m.fillStyle = color(e) || 'gray';

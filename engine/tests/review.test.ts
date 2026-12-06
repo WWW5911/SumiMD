@@ -26,7 +26,7 @@ function reviewed() {
 describe('changes since last read', () => {
   it('marks exactly the new and changed blocks; removed ones become a collapsed ghost where they were', () => {
     const { view, sum } = reviewed();
-    expect(sum).toEqual({ changed: 1, added: 1, removed: 0 }); // the replaced blocks are the change's old text
+    expect(sum).toEqual({ changed: 1, added: 1, removed: 0, moved: 0 }); // the replaced blocks are the change's old text
     const kids = [...view.root.children];
     expect(kids[kids.length - 1].className).toBe('review-bar'); // last: fixed pill, no layout
     expect(kids[kids.length - 1].textContent).toContain('1 changed · 1 new');
@@ -41,7 +41,7 @@ describe('changes since last read', () => {
 
   it('nothing changed → no bar, no marks; ghosts never duplicate heading anchors', () => {
     const view = renderDocument(after, 'fast');
-    expect(applyReview(view.root, view.blocks, after, 'p')).toEqual({ changed: 0, added: 0, removed: 0 });
+    expect(applyReview(view.root, view.blocks, after, 'p')).toEqual({ changed: 0, added: 0, removed: 0, moved: 0 });
     expect(view.root.querySelector('.review-bar')).toBeNull();
     const v2 = renderDocument('# A\n\nx\n', 'fast');
     applyReview(v2.root, v2.blocks, '# A\n\n# Gone\n\nx\n', 'p');
@@ -75,5 +75,42 @@ describe('changes since last read', () => {
     const words = JSON.stringify(docxModel(view.root, 'T'));
     expect(words).not.toContain('Will be removed');
     expect(words).not.toContain('Since you last read');
+  });
+});
+
+describe('moved blocks (Task 69)', () => {
+  const md = (order: string[]) => '# Plan\n\n## One\n\n' + order.join('\n\n') + '\n\n## Two\n\nThe second section has its own text.\n';
+  const a = 'Alpha paragraph explains the first point in some detail.';
+  const b = 'Beta paragraph explains the second point in some detail.';
+  const c = 'Gamma paragraph explains the third point in some detail.';
+
+  it('a paragraph moved to another section is one move, not a removal and an addition', () => {
+    const before = md([a, b, c]);
+    const after = '# Plan\n\n## One\n\n' + [a, c].join('\n\n') + '\n\n## Two\n\nThe second section has its own text.\n\n' + b + '\n';
+    const view = renderDocument(after, 'fast');
+    document.body.replaceChildren(view.root);
+    const sum = applyReview(view.root, view.blocks, before, 'p');
+    expect(sum).toEqual({ changed: 0, added: 0, removed: 0, moved: 1 });
+    const moved = view.root.querySelector('.review-moved')!;
+    expect(moved.textContent!.trim()).toBe(b);
+    expect(moved.getAttribute('title')).toBe('Moved from “One”');
+    const marker = view.root.querySelector('.review-moved-from')!;
+    expect(marker.getAttribute('aria-label')).toBe('Moved to “Two”');
+    expect(view.root.querySelectorAll('.review-deleted')).toHaveLength(0);
+    expect(view.root.querySelector('.review-bar span')!.textContent).toContain('1 moved');
+  });
+
+  it('moved and edited: a move with word marks', () => {
+    const before = md([a, b, c]);
+    const edited = b.replace('second', 'other');
+    const after = '# Plan\n\n## One\n\n' + [a, c].join('\n\n') + '\n\n## Two\n\nThe second section has its own text.\n\n' + edited + '\n';
+    const view = renderDocument(after, 'fast');
+    document.body.replaceChildren(view.root);
+    const sum = applyReview(view.root, view.blocks, before, 'p');
+    expect(sum.moved).toBe(1);
+    expect(sum.added + sum.removed).toBe(0);
+    const moved = view.root.querySelector('.review-moved')!;
+    expect([...moved.querySelectorAll('ins.rv-ins')].map((e) => e.textContent)).toEqual(['other']);
+    expect([...moved.querySelectorAll('.rv-del')].map((e) => e.textContent)).toEqual(['second']);
   });
 });

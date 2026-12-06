@@ -96,7 +96,7 @@ describe('changed words (Task 63)', () => {
     const view = renderDocument(md.replace('a week', 'two weeks'));
     document.body.replaceChildren(view.root);
     const sum = applyReview(view.root, view.blocks, md, 'C:\\d\\plan.md');
-    expect(sum).toEqual({ changed: 1, added: 0, removed: 0 });
+    expect(sum).toEqual({ changed: 1, added: 0, removed: 0, moved: 0 });
     expect(view.root.querySelectorAll('.review-deleted')).toHaveLength(0);
     expect(marks(view.root)).toEqual({ ins: ['two weeks'], del: ['a week'] });
     expect(changesIn(view.root).map((c) => c.text)).toEqual(['Keep the old scheduler for two weeks.']);

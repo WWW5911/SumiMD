@@ -574,6 +574,18 @@ ins.rv-ins { text-decoration: underline 2px; text-decoration-color: var(--alert-
 del.rv-del, .rv-del { text-decoration: line-through 1.5px; text-decoration-color: var(--alert-caution); color: var(--muted);
   background: color-mix(in srgb, var(--alert-caution) 10%, transparent); border-radius: 2px; user-select: none; }
 li.rv-del-item { list-style-type: "−  "; }
+/* Task 69: a moved block — a double bar in the note colour; where it was, a "↷" margin marker that goes there. */
+.md-block.review-moved { box-shadow: -9px 0 0 0 var(--bg), -11px 0 0 0 var(--alert-note), -13px 0 0 0 var(--bg), -15px 0 0 0 var(--alert-note); border-radius: 0 4px 4px 0;
+  background: color-mix(in srgb, var(--alert-note) 5%, transparent); }
+.review-moved-from { position: absolute; left: 0; right: 0; max-width: var(--measure); height: 0; margin: 0 auto; padding: 0; border: 0; background: none; }
+.review-moved-from::before { content: "\21B7"; position: absolute; left: -30px; top: -9px; width: 18px; height: 18px; border-radius: 50%; font: 600 12px/18px var(--font-ui);
+  text-align: center; color: var(--bg); background: var(--alert-note); cursor: pointer; }
+.review-moved-from:focus-visible::before { outline: 2px solid var(--alert-note); outline-offset: 2px; }
+.change-moved::before { background: var(--alert-note) !important; }
+@media print { .review-moved-from { display: none !important; } .md-block.review-moved { box-shadow: none; background: none; } }
+html.export-shot .review-moved-from { display: none !important; }
+html.export-shot .md-block.review-moved { box-shadow: none; background: none; }
+@media (forced-colors: active) { .md-block.review-moved { outline: 2px double Highlight; outline-offset: 6px; } }
 /* Task 68: only changes — folded runs and their markers; print and PNG show everything. */
 .md-block.rv-fold-hidden { display: none; }
 .rv-fold { display: block; max-width: var(--measure); width: 100%; margin: 6px auto; padding: 6px 10px; text-align: left; font: 12px var(--font-ui);

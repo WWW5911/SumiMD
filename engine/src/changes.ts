@@ -6,17 +6,17 @@ import { readingY } from './spine';
  * follow mode: on a live reload, go to what just changed (off by default, remembered; never while the reader is
  * selecting text or holding the mouse).
  */
-export type ChangeKind = 'changed' | 'added' | 'removed';
+export type ChangeKind = 'changed' | 'added' | 'removed' | 'moved';
 export interface Change { kind: ChangeKind; text: string; el: Element; key: string }
 
-const MARKS = ':scope > .review-changed, :scope > .review-added, :scope > .review-deleted';
+const MARKS = ':scope > .review-changed, :scope > .review-added, :scope > .review-deleted, :scope > .review-moved';
 const KEY = 'mdv.follow';
 
 export function changesIn(root: Element | null | undefined): Change[] {
   if (!root) return [];
   // A ghost right before its replacement is part of that change: listed once, as the change.
   return [...root.querySelectorAll(MARKS)].filter((el) => !(el.matches('.review-deleted') && el.nextElementSibling?.matches('.review-changed'))).map((el) => {
-    const kind: ChangeKind = el.matches('.review-deleted') ? 'removed' : el.matches('.review-added') ? 'added' : 'changed';
+    const kind: ChangeKind = el.matches('.review-deleted') ? 'removed' : el.matches('.review-added') ? 'added' : el.matches('.review-moved') ? 'moved' : 'changed';
     const source = el.matches('.review-deleted') ? el.querySelector('.review-old') ?? el : el;
     const plain = source.cloneNode(true) as Element;
     for (const d of plain.querySelectorAll('.rv-del')) d.remove(); // Task 63: the new text, not the struck old words

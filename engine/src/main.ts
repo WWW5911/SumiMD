@@ -189,14 +189,14 @@ const changes = bindChanges(() => active()?.root, document, {
 let onlyChanges = false;
 function toggleOnly(): void {
   const tab = active();
-  if (!tab?.path || !tab.root.querySelector('.review-changed, .review-added, .review-deleted')) return;
+  if (!tab?.path || !tab.root.querySelector('.review-changed, .review-added, .review-deleted, .review-moved')) return;
   onlyChanges = !onlyChanges;
   const top = [...tab.root.children].find((c) => c.classList.contains('md-block') && !c.classList.contains('rv-fold-hidden') && c.getBoundingClientRect().bottom > 0);
   const was = top?.getBoundingClientRect().top ?? 0;
   if (onlyChanges) foldUnchanged(tab.root); else clearFolds(tab.root);
   tab.root.querySelector('.review-only')?.setAttribute('aria-pressed', String(onlyChanges));
   if (top && !top.classList.contains('rv-fold-hidden')) window.scrollBy(0, top.getBoundingClientRect().top - was);
-  else { const first = tab.root.querySelector('.review-changed, .review-added, .review-deleted'); if (first) first.scrollIntoView({ block: 'center' }); }
+  else { const first = tab.root.querySelector('.review-changed, .review-added, .review-deleted, .review-moved'); if (first) first.scrollIntoView({ block: 'center' }); }
   spine.refresh();
 }
 document.addEventListener('keydown', (e) => {

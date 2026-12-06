@@ -29,8 +29,8 @@ export function foldUnchanged(root: Element, doc: Document = document): number {
   clearFolds(root);
   const blocks = blocksOf(root);
   const at = new Set<number>();
-  blocks.forEach((b, i) => { if (b.matches('.review-changed, .review-added')) at.add(i); });
-  for (const g of root.querySelectorAll(':scope > .review-deleted')) { // a removal sits before the block after it
+  blocks.forEach((b, i) => { if (b.matches('.review-changed, .review-added, .review-moved')) at.add(i); });
+  for (const g of root.querySelectorAll(':scope > .review-deleted, :scope > .review-moved-from')) { // a removal / move sits before the block after it
     let next = g.nextElementSibling;
     while (next && !next.classList.contains('md-block')) next = next.nextElementSibling;
     at.add(next ? blocks.indexOf(next as HTMLElement) : blocks.length - 1);

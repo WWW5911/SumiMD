@@ -14,19 +14,73 @@ import { clearFolds } from './fold';
  * Review elements are never .md-block children of their own: the root's blocks stay exactly the document's
  * (live reload clears the review, patches, and reviews again).
  */
-export interface ReviewSummary { changed: number; added: number; removed: number }
+export interface ReviewSummary { changed: number; added: number; removed: number; moved: number }
 
-export const REVIEW_UI = '.review-bar, .review-deleted'; // not content: find, copy, exports skip it
+export const REVIEW_UI = '.review-bar, .review-deleted, .review-moved-from'; // not content: find, copy, exports skip it
 
 export function clearReview(root: Element): void {
   clearWords(root); // Task 63
   clearFolds(root); // Task 68
   root.classList.remove('rv-hide-del');
-  for (const e of root.querySelectorAll(':scope > .review-bar, :scope > .review-deleted')) e.remove();
-  for (const e of root.querySelectorAll(':scope > .review-added, :scope > .review-changed')) {
-    e.classList.remove('review-added', 'review-changed', 'review-seen');
+  for (const e of root.querySelectorAll(':scope > .review-bar, :scope > .review-deleted, :scope > .review-moved-from')) e.remove();
+  for (const e of root.querySelectorAll(':scope > .review-added, :scope > .review-changed, :scope > .review-moved')) {
+    e.classList.remove('review-added', 'review-changed', 'review-moved', 'review-seen');
     e.removeAttribute('data-review-key');
+    if (e.getAttribute('title')?.startsWith('Moved')) e.removeAttribute('title');
   }
+}
+
+const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, k) => from + k);
+const textOf = (b: Block) => b.tokens.filter((t) => t.type === 'inline').map((t) => t.content).join(' ');
+const wordsOf = (b: Block) => new Set(textOf(b).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+
+/** The heading of the section block `i` is in (its text), or ''. */
+function sectionOf(blocks: Block[], i: number): string {
+  for (let k = i; k >= 0; k--) if (blocks[k].type === 'heading') return textOf(blocks[k]);
+  return '';
+}
+
+/**
+ * Task 69: blocks that moved — an unmatched old block whose exact text reappears among the unmatched new ones, or (for
+ * a removal and an addition in different places) whose words mostly do (Jaccard ≥ 0.6, at least 4 words: moved and
+ * edited). Returns new index → old index.
+ */
+export function findMoves(old: Block[], current: Block[], gaps: Array<{ o: number[]; n: number[] }>): Map<number, number> {
+  const moves = new Map<number, number>();
+  const used = new Set<number>();
+  const byKey = new Map<string, number[]>();
+  const gapOfOld = new Map<number, number>();
+  gaps.forEach((g, gi) => g.o.forEach((o) => { gapOfOld.set(o, gi); byKey.set(old[o].key, [...(byKey.get(old[o].key) ?? []), o]); }));
+  gaps.forEach((g, gi) => {
+    for (const n of g.n) {
+      const o = (byKey.get(current[n].key) ?? []).find((x) => !used.has(x) && gapOfOld.get(x) !== gi);
+      if (o !== undefined) { moves.set(n, o); used.add(o); }
+    }
+  });
+  const removals = gaps.filter((g) => !g.n.length).flatMap((g) => g.o).filter((o) => !used.has(o) && old[o].type !== 'heading');
+  const additions = gaps.filter((g) => !g.o.length).flatMap((g) => g.n).filter((n) => !moves.has(n) && current[n].type !== 'heading');
+  for (const n of additions) {
+    const w = wordsOf(current[n]);
+    if (w.size < 4) continue;
+    let best = -1, score = 0.6;
+    for (const o of removals) {
+      if (used.has(o) || old[o].type !== current[n].type) continue;
+      const v = wordsOf(old[o]);
+      const inter = [...w].filter((x) => v.has(x)).length;
+      const j = inter / (w.size + v.size - inter);
+      if (j >= score) { score = j; best = o; }
+    }
+    if (best >= 0) { moves.set(n, best); used.add(best); }
+  }
+  return moves;
+}
+
+/** Bring a block into view (a moved-from marker's click). */
+function goToEl(el: Element | undefined): void {
+  if (!el) return;
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  (el as HTMLElement).tabIndex = -1;
+  (el as HTMLElement).focus({ preventScroll: true });
 }
 
 export function applyReview(root: Element, current: Block[], baseline: string, path: string, base?: string,
@@ -37,23 +91,58 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
   const pairs = commonBlocks(old.map((b) => b.key), current.map((b) => b.key));
   const els = [...root.children]; // = current blocks, in order
   const doc = root.ownerDocument;
-  const sum: ReviewSummary = { changed: 0, added: 0, removed: 0 };
+  const sum: ReviewSummary = { changed: 0, added: 0, removed: 0, moved: 0 };
+  const gaps: Array<{ o: number[]; n: number[] }> = [];
+  {
+    let pi = 0, pj = 0;
+    for (const [i, j] of [...pairs, [old.length, current.length] as [number, number]]) {
+      gaps.push({ o: range(pi, i), n: range(pj, j) });
+      pi = i + 1;
+      pj = j + 1;
+    }
+  }
+  const moves = findMoves(old, current, gaps); // Task 69: new index -> old index
+  const movedOld = new Set(moves.values());
   let pi = 0;
   let pj = 0;
   for (const [i, j] of [...pairs, [old.length, current.length] as [number, number]]) {
-    const gone = old.slice(pi, i);
-    const replaced = gone.length > 0 && j > pj;
+    const gone = old.slice(pi, i).filter((_, k) => !movedOld.has(pi + k));
+    const fresh = range(pj, j).filter((k) => !moves.has(k));
+    const replaced = gone.length > 0 && fresh.length > 0;
     for (let k = pj; k < j; k++) {
+      const from = moves.get(k);
+      if (from !== undefined) { // Task 69: moved here (perhaps edited on the way)
+        els[k]?.classList.add('review-moved');
+        els[k]?.setAttribute('data-review-key', current[k].key);
+        const where = sectionOf(old, from);
+        els[k]?.setAttribute('title', where ? `Moved from \u201C${where}\u201D` : 'Moved from further away');
+        if (old[from].key !== current[k].key) markWords(renderBlocks([old[from]], 'fast', base).children[0], els[k]);
+        sum.moved++;
+        continue;
+      }
       els[k]?.classList.add(replaced ? 'review-changed' : 'review-added');
       els[k]?.setAttribute('data-review-key', current[k].key); // Task 66: what "seen" remembers (content-based: a re-edit is new)
     }
-    if (replaced) sum.changed += j - pj;
-    else sum.added += j - pj;
+    if (replaced) sum.changed += fresh.length;
+    else sum.added += fresh.length;
+    // Where a moved block used to be: a margin marker that goes to where it is now.
+    for (let k = pi; k < i; k++) {
+      if (!movedOld.has(k)) continue;
+      const to = [...moves.entries()].find(([, o]) => o === k)![0];
+      const marker = doc.createElement('button');
+      marker.type = 'button';
+      marker.className = 'review-moved-from';
+      const where = sectionOf(current, to);
+      marker.title = where ? `Moved to \u201C${where}\u201D` : 'Moved';
+      marker.setAttribute('aria-label', marker.title);
+      marker.addEventListener('click', () => goToEl(els[to]));
+      root.insertBefore(marker, els[pj] ?? null);
+    }
     // Task 63: a replacement block for block gets its words marked; then the old text needs no ghost of its own.
     let inline = false;
-    if (replaced && gone.length === j - pj) {
+    if (replaced && gone.length === fresh.length) {
       const olds = [...renderBlocks(gone, 'fast', base).children];
-      inline = olds.map((o, k) => markWords(o, els[pj + k])).every(Boolean);
+      inline = olds.map((o, k) => markWords(o, els[fresh[k]])).every(Boolean);
     }
     if (gone.length && !inline) {
       if (!replaced) sum.removed += gone.length; // a replacement is one change (its old text shown, not counted twice)
@@ -79,13 +168,13 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
       ghost.setAttribute('aria-label', 'Removed since you last read');
       ghost.setAttribute('data-review-key', `-${gone.map((b) => b.key).join(' ')}`);
       ghost.append(label, body);
-      root.insertBefore(ghost, els[pj] ?? null); // before what replaced it (or where it was)
+      root.insertBefore(ghost, els[fresh[0] ?? j] ?? els[pj] ?? null); // before what replaced it (or where it was)
     }
     pi = i + 1;
     pj = j + 1;
   }
   // The pill is fixed (no layout) and last, so the first block stays :first-of-type and indexes stay put.
-  if (sum.changed + sum.added + sum.removed) root.append(bar(doc, sum, path, () => { clearReview(root); on.read?.(); }, on.list, root, on.since, on.only));
+  if (sum.changed + sum.added + sum.removed + sum.moved) root.append(bar(doc, sum, path, () => { clearReview(root); on.read?.(); }, on.list, root, on.since, on.only));
   performance.measure('mdv:review', { start });
   return sum;
 }
@@ -95,7 +184,7 @@ function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, li
   const el = doc.createElement('div');
   el.className = 'review-bar';
   el.setAttribute('role', 'status');
-  const parts = [s.changed && `${s.changed} changed`, s.added && `${s.added} new`, s.removed && `${s.removed} removed`].filter(Boolean);
+  const parts = [s.changed && `${s.changed} changed`, s.added && `${s.added} new`, s.removed && `${s.removed} removed`, s.moved && `${s.moved} moved`].filter(Boolean);
   const text = doc.createElement('span');
   text.textContent = `${since} · ${parts.join(' · ')}`; // Task 65: or since the write before, or since version n
   const button = doc.createElement('button');
