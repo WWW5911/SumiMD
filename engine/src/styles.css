@@ -574,6 +574,12 @@ ins.rv-ins { text-decoration: underline 2px; text-decoration-color: var(--alert-
 del.rv-del, .rv-del { text-decoration: line-through 1.5px; text-decoration-color: var(--alert-caution); color: var(--muted);
   background: color-mix(in srgb, var(--alert-caution) 10%, transparent); border-radius: 2px; user-select: none; }
 li.rv-del-item { list-style-type: "−  "; }
+/* Task 70: change counts in the outline; section headings in the change list. */
+.outline li { position: relative; }
+.ol-changes { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 8px; font: 600 10px/16px var(--font-ui); text-align: center; color: var(--bg); background: var(--alert-warning); pointer-events: none; }
+.outline li:has(> ul) > .ol-changes { top: 14px; }
+.change-section { margin: 8px 0 2px; padding: 0 8px; font: 600 11px var(--font-ui); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Task 69: a moved block — a double bar in the note colour; where it was, a "↷" margin marker that goes there. */
 .md-block.review-moved { box-shadow: -9px 0 0 0 var(--bg), -11px 0 0 0 var(--alert-note), -13px 0 0 0 var(--bg), -15px 0 0 0 var(--alert-note); border-radius: 0 4px 4px 0;
   background: color-mix(in srgb, var(--alert-note) 5%, transparent); }

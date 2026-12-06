@@ -243,6 +243,7 @@ function showChanges(): void {
     review(tab.path);
   }) : null;
   related.setChanges(changes.section(control), commentsSection());
+  outline.marks(); // Task 70
   spine.refresh();
 }
 

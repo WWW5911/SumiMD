@@ -27,6 +27,26 @@ export function changesIn(root: Element | null | undefined): Change[] {
   });
 }
 
+/**
+ * Task 70: the heading of the section each change is in (the nearest heading block before it), or null — and, per
+ * heading, how many changes its section holds (up to the next heading of any level).
+ */
+export function sectionsOf(root: Element | null | undefined): { of: Map<Element, HTMLElement | null>; counts: Map<HTMLElement, number> } {
+  const of = new Map<Element, HTMLElement | null>();
+  const counts = new Map<HTMLElement, number>();
+  if (!root) return { of, counts };
+  const marks = new Set(changesIn(root).map((c) => c.el));
+  let heading: HTMLElement | null = null;
+  for (const c of root.children) {
+    const h = c.classList.contains('md-block') ? c.querySelector<HTMLElement>(':scope > :is(h1, h2, h3, h4, h5, h6)') : null;
+    if (h) heading = h;
+    if (!marks.has(c)) continue;
+    of.set(c, heading);
+    if (heading) counts.set(heading, (counts.get(heading) ?? 0) + 1);
+  }
+  return { of, counts };
+}
+
 /** Put a change at the reading line (the line the outline and spine use). */
 export function goTo(el: Element): void {
   const top = el.getBoundingClientRect().top + scrollY - Math.min(innerHeight * 0.25, readingY());
@@ -102,6 +122,8 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
     });
     head.append(h, toggle);
     const ul = doc.createElement('ul');
+    const { of } = sectionsOf(root()); // Task 70: entries under the heading of their section
+    let section: HTMLElement | null | undefined;
     if (!list.length) {
       const none = doc.createElement('li');
       none.className = 'rel-empty';
@@ -109,6 +131,15 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
       ul.append(none);
     }
     for (const c of list) {
+      const h = of.get(c.el) ?? null;
+      if (h !== section && h) {
+        const head = doc.createElement('li');
+        head.className = 'change-section';
+        head.setAttribute('role', 'presentation');
+        head.textContent = (h.textContent ?? '').trim();
+        ul.append(head);
+      }
+      section = h;
       const b = doc.createElement('button');
       b.type = 'button';
       b.className = `rel change change-${c.kind}`;

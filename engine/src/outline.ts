@@ -7,6 +7,7 @@
 
 import { peekable, PANEL_QUERY } from './peek';
 import { readingY } from './spine';
+import { sectionsOf } from './changes';
 
 const HEADINGS = ':scope > .md-block > :is(h1, h2, h3, h4, h5, h6)';
 const KEY = 'mdv.outline';
@@ -14,6 +15,8 @@ const KEY = 'mdv.outline';
 interface Outline {
   /** Rebuild from the rendered document (new file or live reload). */
   refresh(): void;
+  /** Task 70: show each section's change count (after a review). */
+  marks(): void;
   toggle(): void;
 }
 
@@ -96,6 +99,7 @@ export function bindOutline(root: () => Element | null, doc: Document = document
     nav.replaceChildren(top);
     active = -1;
     apply();
+    marks();
     performance.measure('mdv:outline', { start }); // read by tools/e2e (no-regression check)
     track();
   };
@@ -166,8 +170,28 @@ export function bindOutline(root: () => Element | null, doc: Document = document
     }
   });
 
+  /** Task 70: a count beside every heading whose own section changed ("3 changes" for screen readers). */
+  function marks(): void {
+    const { counts } = sectionsOf(root());
+    headings.forEach((h, i) => {
+      const a = items[i];
+      if (!a) return;
+      const li = a.parentElement!;
+      li.querySelector(':scope > .ol-changes')?.remove();
+      const n = counts.get(h) ?? 0;
+      if (!n) { a.removeAttribute('aria-label'); return; }
+      const badge = doc.createElement('span');
+      badge.className = 'ol-changes';
+      badge.textContent = String(n);
+      badge.setAttribute('aria-hidden', 'true');
+      a.after(badge);
+      a.setAttribute('aria-label', `${a.textContent}, ${n} change${n > 1 ? 's' : ''}`);
+    });
+  }
+
   const api: Outline = {
     refresh: build,
+    marks,
     toggle() {
       if (peek.narrow()) {
         // Over the text, for this look only; the docked preference is untouched.

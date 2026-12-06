@@ -1978,6 +1978,32 @@ Check 'moved-69' {
     "1 move (from Risks, 'quietly' marked), marker -> moved block, no ghost, 'moved' in list and pill"
   } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
 }
+Check 'sections-70' {
+  # Task 70: three edits in "Install" and one in "Usage": the outline shows 3 beside Install and 1 beside Usage
+  # (spoken "Install, 3 changes"), the change list groups its entries under those headings.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $doc = "$Run\sections70.md"
+  $v1 = "# Guide`n`n## Install`n`nStep one is plain.`n`nStep two is plain.`n`nStep three is plain.`n`n## Usage`n`nRun the tool.`n`n## Notes`n`nNothing here.`n"
+  $v2 = $v1.Replace('one is plain', 'one is now clearer').Replace('two is plain', 'two is now clearer').Replace('three is plain', 'three is now clearer').Replace('Run the tool.', 'Run the tool daily.')
+  [IO.File]::WriteAllText($doc, $v1, $utf8)
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    if (Js $app 'document.querySelector("nav.outline")?.hidden !== false') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+o' }
+    if (Js $app 'document.querySelector("nav.related").hidden') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+f' }
+    Start-Sleep -Milliseconds 700
+    [IO.File]::WriteAllText($doc, $v2, $utf8)
+    $badges = 'JSON.stringify([...document.querySelectorAll(".outline .ol-changes")].map((b) => b.previousElementSibling.textContent + ":" + b.textContent))'
+    Assert (Wait-Until { (Js $app $badges) -eq '["Install:3","Usage:1"]' } 8000) "outline counts: $(Js $app $badges)"
+    $label = Js $app '[...document.querySelectorAll(".outline a")].find((a) => a.textContent === "Install").getAttribute("aria-label")'
+    Assert ($label -eq 'Install, 3 changes') "spoken label: $label"
+    $groups = Js $app 'JSON.stringify([...document.querySelectorAll(".rel-changes .change-section")].map((e) => e.textContent))'
+    Assert ($groups -eq '["Install","Usage"]') "change list groups: $groups"
+    $shots = Join-Path $Repo 'tools\design\out\task70'; New-Item -ItemType Directory $shots -Force | Out-Null
+    $null = Invoke-Cdp $app 'shot' "$shots\sections-light.png|1440x900 light"
+    "outline Install 3 / Usage 1 ('Install, 3 changes'); change list grouped under Install, Usage"
+  } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); localStorage.removeItem("mdv.outline"); true'; Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

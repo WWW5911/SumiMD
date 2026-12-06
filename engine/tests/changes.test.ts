@@ -105,3 +105,25 @@ describe('ticking changes off (Task 66)', () => {
     expect(changes.section()!.querySelectorAll('li.seen')).toHaveLength(2);
   });
 });
+
+describe('where the changes are (Task 70)', () => {
+  it('counts changes per section and groups the change list under section headings', async () => {
+    const { sectionsOf } = await import('../src/changes');
+    const { bindOutline } = await import('../src/outline');
+    const before = '# Doc\n\n## A\n\nOne.\n\nTwo.\n\n## B\n\nThree.\n\nFour.\n\n## C\n\nFive.\n';
+    const after = '# Doc\n\n## A\n\nOne, edited here.\n\nTwo, edited too.\n\n## B\n\nThree.\n\nFour.\n\n## C\n\nFive, edited.\n';
+    const view = renderDocument(after, 'fast');
+    document.body.replaceChildren(view.root);
+    applyReview(view.root, view.blocks, before, 'p');
+    const { counts } = sectionsOf(view.root);
+    expect([...counts.entries()].map(([h, n]) => `${h.textContent}:${n}`)).toEqual(['A:2', 'C:1']);
+    const changes = bindChanges(() => view.root);
+    expect([...changes.section()!.querySelectorAll('.change-section')].map((e) => e.textContent)).toEqual(['A', 'C']);
+    localStorage.setItem('mdv.outline', '1');
+    const outline = bindOutline(() => view.root);
+    outline.refresh();
+    const badges = [...document.querySelectorAll('.outline .ol-changes')].map((b) => `${b.previousElementSibling!.textContent}:${b.textContent}`);
+    expect(badges).toEqual(['A:2', 'C:1']);
+    expect(document.querySelector('.outline a[aria-label]')!.getAttribute('aria-label')).toBe('A, 2 changes');
+  });
+});
