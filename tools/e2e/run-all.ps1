@@ -2059,6 +2059,41 @@ Check 'copy-changes-72' {
     "3 changes under Steps / Risks, lines 5 / was 9 / 13 (CRLF), ~~a week~~ **two weeks**, removed text quoted"
   } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
 }
+Check 'single-73' {
+  # Task 73: one window. With a window open, a second launch "MdViewerr.exe b.md" (same user, same data folder) hands
+  # b.md over and exits - b.md opens as a tab in the first window; a launch with no file just exits. A launch with
+  # another data folder (as every test run has) stays a window of its own.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  [IO.File]::WriteAllText("$Run\single-a.md", "# A`n", $utf8)
+  [IO.File]::WriteAllText("$Run\single-b.md", "# B`n", $utf8)
+  $launch = { param([string]$file, [string]$data)
+    $env:MDV_DATA_DIR = $data; $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $Run "wv2-profile"; $env:MDV_EDITOR = Join-Path $env:SystemRoot "System32\notepad.exe"
+    try { if ($file) { Start-Process $Exe -ArgumentList "`"$file`"" -PassThru } else { Start-Process $Exe -PassThru } }
+    finally { Remove-Item Env:MDV_DATA_DIR, Env:WEBVIEW2_USER_DATA_FOLDER, Env:MDV_EDITOR -ErrorAction SilentlyContinue }
+  }
+  $app = Start-App $Exe $Run "$Run\single-a.md"
+  $other = $null
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    Start-Sleep -Milliseconds 800
+    $second = & $launch "$Run\single-b.md" "$Run\data"
+    Assert ($second.WaitForExit(10000)) "the second launch did not exit (it should hand over and leave)"
+    Assert ($second.ExitCode -eq 0) "second launch exit code $($second.ExitCode)"
+    Assert (Wait-Until { (Js $app 'document.querySelector("#doc h1")?.textContent') -eq 'B' } 5000) "b.md did not open in the first window"
+    Assert ((Js $app 'document.querySelectorAll(".tab").length') -eq 2) "b.md not a second tab"
+    $third = & $launch '' "$Run\data"
+    Assert ($third.WaitForExit(10000) -and $third.ExitCode -eq 0) "a launch without a file did not just exit"
+    Assert ((Js $app 'document.querySelectorAll(".tab").length') -eq 2) "a bare launch changed the tabs"
+    $other = & $launch "$Run\single-b.md" "$Run\data-other"
+    Start-Sleep -Seconds 4
+    $other.Refresh()
+    Assert (-not $other.HasExited -and $other.MainWindowHandle -ne 0) "a launch with another data folder handed over instead of opening its own window"
+    "second launch -> tab B in the first window, exit 0; bare launch -> exit; another data folder -> its own window"
+  } finally {
+    if ($other -and -not $other.HasExited) { Stop-Process -Id $other.Id -Confirm:$false -ErrorAction SilentlyContinue }
+    Stop-App $app
+  }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

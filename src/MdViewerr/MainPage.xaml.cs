@@ -58,6 +58,14 @@ public partial class MainPage : ContentPage
 		RebuildRecentMenu();
 		Loaded += (_, _) => InstallTitleBar();
 
+		// Task 73: files from later launches (a double-click, an agent's "MdViewerr.exe plan.md") come here as tabs.
+#if WINDOWS
+		WinUI.App.Single?.Listen(path => MainThread.BeginInvokeOnMainThread(() =>
+		{
+			if (path.Length > 0 && !Directory.Exists(path)) _ = OpenFileAsync(path);
+			Platforms.Windows.WindowFront.Bring(Window);
+		}));
+#endif
 		// "Open with…" / a file dropped on the exe arrives as the first argument. One that isn't there (a stale
 		// shortcut, a deleted file) shows the error screen instead of a silent welcome (Task 54); a folder is ignored.
 		var args = Environment.GetCommandLineArgs();

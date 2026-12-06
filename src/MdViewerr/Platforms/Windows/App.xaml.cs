@@ -14,10 +14,27 @@ public partial class App : MauiWinUIApplication
 	/// Initializes the singleton application object.  This is the first line of authored code
 	/// executed, and as such is the logical equivalent of main() or WinMain().
 	/// </summary>
+	/// <summary>Task 73: this window's claim on "one window per user and data folder" (null when it handed off).</summary>
+	public static global::MdViewerr.Services.SingleInstance? Single { get; private set; }
+
 	public App()
 	{
+		// A second launch hands its file to the running window and exits before any window exists.
+		var data = Path.GetDirectoryName(global::MdViewerr.Services.RecentFiles.DefaultFile())!;
+		var single = new global::MdViewerr.Services.SingleInstance(global::MdViewerr.Services.SingleInstance.NameFor(Environment.UserDomainName + "\\" + Environment.UserName, data));
+		if (!single.IsFirst)
+		{
+			var args = Environment.GetCommandLineArgs();
+			var path = args.Length > 1 && !string.IsNullOrWhiteSpace(args[1]) ? Path.GetFullPath(args[1]) : "";
+			AllowSetForegroundWindow(-1); // ASFW_ANY: the running window may come to the front (we are the foreground app)
+			if (global::MdViewerr.Services.SingleInstance.Send(single.Name, path)) { single.Dispose(); Environment.Exit(0); }
+			// Nobody answered (that window is closing or hung): carry on as a window of our own.
+		}
+		else Single = single;
 		this.InitializeComponent();
 	}
+
+	[System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int processId);
 
 	protected override MauiApp CreateMauiApp() => MauiProgram.CreateMauiApp();
 }
