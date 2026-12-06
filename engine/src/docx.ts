@@ -87,7 +87,7 @@ export function docxModel(root: Element, title: string, doc: Document = document
       }
       if (tag === 'br') { acc.push({ br: 1 }); continue; }
       if (tag === 'input' && (c as HTMLInputElement).type === 'checkbox') { acc.push({ t: (c as HTMLInputElement).checked ? '☒ ' : '☐ ', ...fmt }); continue; }
-      if (c.matches('.img-blocked, .code-copy, .code-head, .fm-sep, .rv-del')) continue;
+      if (c.matches('.img-blocked, .code-copy, .code-head, .fm-sep, .rv-del, .rv-fold')) continue;
       const f: Fmt = { ...fmt };
       if (tag === 'strong' || tag === 'b') f.b = 1;
       if (tag === 'em' || tag === 'i') f.i = 1;
@@ -116,7 +116,7 @@ export function docxModel(root: Element, title: string, doc: Document = document
 
   const block = (el: Element, ctx: { quote: number; alert?: string }) => {
     const tag = el.tagName.toLowerCase();
-    if (el.matches('.review-bar, .review-deleted, .rv-del')) return; // Task 42 / 63 review UI, not content
+    if (el.matches('.review-bar, .review-deleted, .rv-del, .rv-fold')) return; // Task 42 / 63 / 68 review UI, not content
     if (el.matches('.md-block')) { for (const c of el.children) block(c, ctx); return; }
     if (el.matches('.katex-display, .katex-block, .mdv-math-block')) {
       const k = el.querySelector('.katex') ?? el;

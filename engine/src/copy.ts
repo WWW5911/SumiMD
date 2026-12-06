@@ -82,7 +82,7 @@ export function blockSpan(range: Range, doc: Doc): [number, number] | null {
 export function htmlOf(range: Range): string {
   const box = document.createElement('div');
   box.append(wholeFormulas(range).cloneContents());
-  box.querySelectorAll('.code-head, .review-bar, .review-deleted, .rv-del').forEach((h) => h.remove()); // UI, not content
+  box.querySelectorAll('.code-head, .review-bar, .review-deleted, .rv-del, .rv-fold').forEach((h) => h.remove()); // UI, not content
   box.querySelectorAll('ins.rv-ins').forEach((i) => i.replaceWith(...i.childNodes));
   for (const f of box.querySelectorAll(FORMULA)) {
     if (!box.contains(f)) continue; // inner .katex of an already replaced display

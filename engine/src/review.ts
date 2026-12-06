@@ -3,6 +3,7 @@ import { parseBlocks, renderBlocks } from './core';
 import type { Block } from './core/blocks';
 import { commonBlocks } from './core/patch';
 import { clearWords, markWords } from './worddiff';
+import { clearFolds } from './fold';
 
 /**
  * "Changes since last read" (Task 42). The host keeps, per file, the source the reader last saw (on this machine
@@ -19,6 +20,7 @@ export const REVIEW_UI = '.review-bar, .review-deleted'; // not content: find, c
 
 export function clearReview(root: Element): void {
   clearWords(root); // Task 63
+  clearFolds(root); // Task 68
   root.classList.remove('rv-hide-del');
   for (const e of root.querySelectorAll(':scope > .review-bar, :scope > .review-deleted')) e.remove();
   for (const e of root.querySelectorAll(':scope > .review-added, :scope > .review-changed')) {
@@ -28,7 +30,7 @@ export function clearReview(root: Element): void {
 }
 
 export function applyReview(root: Element, current: Block[], baseline: string, path: string, base?: string,
-  on: { read?: () => void; list?: () => void; since?: string } = {}): ReviewSummary {
+  on: { read?: () => void; list?: () => void; since?: string; only?: { on: boolean; toggle: () => void } } = {}): ReviewSummary {
   const start = performance.now();
   clearReview(root);
   const old = parseBlocks(baseline);
@@ -83,12 +85,13 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
     pj = j + 1;
   }
   // The pill is fixed (no layout) and last, so the first block stays :first-of-type and indexes stay put.
-  if (sum.changed + sum.added + sum.removed) root.append(bar(doc, sum, path, () => { clearReview(root); on.read?.(); }, on.list, root, on.since));
+  if (sum.changed + sum.added + sum.removed) root.append(bar(doc, sum, path, () => { clearReview(root); on.read?.(); }, on.list, root, on.since, on.only));
   performance.measure('mdv:review', { start });
   return sum;
 }
 
-function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, list?: () => void, root?: Element, since = 'Since you last read'): HTMLElement {
+function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, list?: () => void, root?: Element, since = 'Since you last read',
+  only?: { on: boolean; toggle: () => void }): HTMLElement {
   const el = doc.createElement('div');
   el.className = 'review-bar';
   el.setAttribute('role', 'status');
@@ -109,6 +112,16 @@ function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, li
     show.title = 'List the changes (F7 / Shift+F7 to step through them)';
     show.addEventListener('click', list);
     el.append(show);
+  }
+  if (only) { // Task 68: fold what didn't change
+    const b = doc.createElement('button');
+    b.type = 'button';
+    b.className = 'review-only';
+    b.textContent = 'Only changes';
+    b.title = 'Fold the unchanged parts away (Ctrl+Shift+H)';
+    b.setAttribute('aria-pressed', String(only.on));
+    b.addEventListener('click', () => only.toggle());
+    el.append(b);
   }
   if (root?.querySelector('.rv-del')) { // Task 63: the struck old words can be hidden to read the new text alone
     const hide = doc.createElement('button');

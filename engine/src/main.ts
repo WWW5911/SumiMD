@@ -43,6 +43,7 @@ import { restore, Tabs, topOf } from './tabs';
 import { bindZoom, currentZoom, setZoom, stepZoom } from './zoom';
 import { bindHelp, showShortcuts } from './help';
 import { versionControl, Versions, type Compare } from './versions';
+import { clearFolds, foldUnchanged } from './fold';
 
 const tabs = new Tabs(document.getElementById('doc')!, (fresh) => {
   find.refresh();
@@ -183,6 +184,27 @@ const changes = bindChanges(() => active()?.root, document, {
 });
 
 /** Seen changes fade on the page; the pill counts them and, all seen, offers Mark as read. */
+// Task 68: "Only changes" — one switch for the session; re-applied after every review. Toggling keeps the reader on
+// the block at the top (or, turning it on with that block folded away, goes to the first change).
+let onlyChanges = false;
+function toggleOnly(): void {
+  const tab = active();
+  if (!tab?.path || !tab.root.querySelector('.review-changed, .review-added, .review-deleted')) return;
+  onlyChanges = !onlyChanges;
+  const top = [...tab.root.children].find((c) => c.classList.contains('md-block') && !c.classList.contains('rv-fold-hidden') && c.getBoundingClientRect().bottom > 0);
+  const was = top?.getBoundingClientRect().top ?? 0;
+  if (onlyChanges) foldUnchanged(tab.root); else clearFolds(tab.root);
+  tab.root.querySelector('.review-only')?.setAttribute('aria-pressed', String(onlyChanges));
+  if (top && !top.classList.contains('rv-fold-hidden')) window.scrollBy(0, top.getBoundingClientRect().top - was);
+  else { const first = tab.root.querySelector('.review-changed, .review-added, .review-deleted'); if (first) first.scrollIntoView({ block: 'center' }); }
+  spine.refresh();
+}
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'h')) return;
+  e.preventDefault();
+  toggleOnly();
+});
+
 function paintSeen(path: string): void {
   const tab = tabs.get(path);
   if (!tab) return;
@@ -310,12 +332,14 @@ function review(path: string): void {
   else applyReview(tab.root, tab.blocks, baseline, path, tab.base, {
     read: () => { baselines.set(path, tab.markdown); compare.delete(path); seen.delete(path); showChanges(); }, // this version is now "read"
     list: () => related.reveal(),
+    only: { on: onlyChanges, toggle: toggleOnly },
     since: chosen === undefined ? undefined : mode.kind === 'last' ? 'Since the write before'
       : `Since version ${versions.list(path).findIndex((v) => mode.kind === 'version' && v.at === mode.at) + 1}`,
   });
   const moved = top?.isConnected && was !== undefined ? top.getBoundingClientRect().top - was : 0;
   if (Math.abs(moved) >= 1) window.scrollBy(0, moved); // only when something grew: a scroll would stop a smooth one in flight
   paintSeen(path);
+  if (onlyChanges && tab === tabs.active && tab.root.querySelector('.review-bar')) foldUnchanged(tab.root); // Task 68
   if (tab === tabs.active) { showChanges(); changes.refollow(); }
 }
 

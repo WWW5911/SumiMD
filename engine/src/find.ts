@@ -1,3 +1,4 @@
+import { revealBlock } from './fold';
 /**
  * Find in document (Ctrl+F). Matches are painted with the CSS Custom Highlight API: no DOM
  * mutation, so blocks keep their identity (live-reload patching, V2 editing) and content-visibility
@@ -6,7 +7,7 @@
  * text — offsets never shift (toLowerCase can change string length, e.g. "İ").
  */
 
-const SKIP = '.katex-mathml, mjx-assistive-mml, .code-head, .review-bar, .review-deleted, .rv-del, script, style'; // KaTeX's hidden MathML copy; code blocks' UI labels (TS, Copy)
+const SKIP = '.katex-mathml, mjx-assistive-mml, .code-head, .review-bar, .review-deleted, .rv-del, .rv-fold, script, style'; // KaTeX's hidden MathML copy; code blocks' UI labels (TS, Copy)
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -161,6 +162,7 @@ export function bindFind(root: () => Element | null, doc: Document = document): 
   const reveal = async (r: Range) => {
     // content-visibility: a skipped block has no reliable geometry until it's on screen.
     const block = (r.startContainer.parentElement ?? null)?.closest('.md-block');
+    revealBlock(block); // Task 68: a match inside a folded run opens it
     block?.scrollIntoView({ block: 'center' });
     await new Promise<void>((res) => requestAnimationFrame(() => res()));
     const rect = r.getBoundingClientRect();

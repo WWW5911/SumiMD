@@ -1912,6 +1912,44 @@ Check 'changed-files-67' {
     "c.md new / b.md +1 -1 / a.md new, newest first; Ctrl+F7 opens c.md; read -> off the list"
   } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
 }
+Check 'only-68' {
+  # Task 68: a long document (40 sections x 12 paragraphs) gets three edits while open. "Only changes" (pill / Ctrl+Shift+H)
+  # leaves three short stretches with their headings and folds the rest; a fold opens on click; find opens the fold its
+  # match is in; turning it off brings the whole document back with the reader on the same block.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $doc = "$Run\only68.md"
+  $make = { param($edited) "# Long`n`n" + ((1..40 | ForEach-Object { $s = $_; "## Section $s`n`n" + ((1..12 | ForEach-Object { $n = $s * 100 + $_; if ($edited -contains $n) { "Paragraph $n has been rewritten by the agent with new words." } else { "Paragraph $n says something ordinary about the plan." } }) -join "`n`n") }) -join "`n`n") + "`n" }
+  [IO.File]::WriteAllText($doc, (& $make @()), $utf8)
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { (Js $app 'document.querySelectorAll("#doc .md-block").length') -gt 500 } 20000
+    Start-Sleep -Milliseconds 800
+    [IO.File]::WriteAllText($doc, (& $make @(305, 1806, 3709)), $utf8)
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll("#doc .review-changed").length') -eq 3 } 10000) "three edits not marked"
+    $null = Js $app 'document.querySelector("#doc .review-only").click(); true'
+    $shown = 'JSON.stringify([...document.querySelectorAll("#doc .md-block:not(.rv-fold-hidden)")].map((b) => b.textContent.trim().split(" ").slice(0, 2).join(" ")))'
+    $vis = @((Js $app $shown) | ConvertFrom-Json | ForEach-Object { $_ })
+    Assert (($vis -join ',') -eq 'Section 3,Paragraph 304,Paragraph 305,Paragraph 306,Section 18,Paragraph 1805,Paragraph 1806,Paragraph 1807,Section 37,Paragraph 3708,Paragraph 3709,Paragraph 3710') "only changes shows: $($vis -join ', ')"
+    Assert ((Js $app 'document.querySelector("#doc .review-only").getAttribute("aria-pressed")') -eq 'true') "pill button not pressed"
+    $folds = Js $app 'document.querySelectorAll("#doc .rv-fold").length'
+    $null = Js $app 'document.querySelectorAll("#doc .rv-fold")[1].click(); true'
+    Assert ((Js $app 'document.querySelectorAll("#doc .rv-fold").length') -eq ($folds - 1)) "a fold did not open on click"
+    $null = Invoke-Cdp $app 'key' 'ctrl+f'
+    $null = Js $app 'const i = document.querySelector(".find-bar input"); i.value = "Paragraph 2512 "; i.dispatchEvent(new Event("input")); i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); true'
+    Assert (Wait-Until { (Js $app '(() => { const b = [...document.querySelectorAll("#doc .md-block")].find((x) => x.textContent.includes("Paragraph 2512 ")); return !b.classList.contains("rv-fold-hidden") && b.getClientRects().length > 0; })()') -eq $true } 3000) "find did not open the fold of its match"
+    $null = Invoke-Cdp $app 'key' 'escape'
+    $null = Js $app '(() => { [...document.querySelectorAll("#doc .md-block")].find((x) => x.textContent.includes("Paragraph 1806")).scrollIntoView(); scrollBy(0, -30); return true; })()'
+    Start-Sleep -Milliseconds 300
+    $pos = '(() => Math.round([...document.querySelectorAll("#doc .md-block")].find((x) => x.textContent.includes("Paragraph 1806")).getBoundingClientRect().top))()'
+    $before = Js $app $pos
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+h'
+    Start-Sleep -Milliseconds 300
+    Assert ((Js $app 'document.querySelectorAll("#doc .rv-fold-hidden, #doc .rv-fold").length') -eq 0) "Ctrl+Shift+H did not bring the whole document back"
+    $after = Js $app $pos
+    Assert ([math]::Abs($after - $before) -le 2) "position lost leaving only-changes: $before -> $after"
+    "3 edits in 480 paragraphs -> 3 stretches with headings ($folds folds); fold opens; find opens its fold; off -> all back, place kept"
+  } finally { Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

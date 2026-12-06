@@ -1,3 +1,4 @@
+import { revealBlock } from './fold';
 import { postEvent } from './bridge';
 
 const EXTERNAL = /^(https?:|mailto:)/i;
@@ -68,6 +69,7 @@ const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
  * Re-anchor until the target sits at the top or stops moving (end of page).
  */
 export async function jumpTo(el: Element, maxFrames = 20): Promise<void> {
+  revealBlock(el); // Task 68: the outline / a link may point into a folded run
   let last = Number.NaN;
   for (let i = 0; i < maxFrames; i++) {
     el.scrollIntoView({ block: 'start' });
