@@ -1790,6 +1790,30 @@ Check 'words-63' {
   } finally { Stop-App $app }
   "format / carefully / Ben marked, output / Ana struck, no ghost; find skips struck words; hide toggle works; place held when a paragraph above grows"
 }
+Check 'code-64' {
+  # Task 64: an agent changes one line of a highlighted TypeScript block while it's open: that line is painted
+  # (CSS highlight), the old line sits struck right above it, the head says "+1 -1", Copy copies the new code only.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $fence = { param($b) "# Code`n`n" + '```ts' + "`nconst a = 1;`nconst b = $b;`nconst c = a + b;`nconsole.log(c);`n" + '```' + "`n" }
+  [IO.File]::WriteAllText("$Run\code64.md", (& $fence '2'), $utf8)
+  $app = Start-App $Exe $Run "$Run\code64.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc .code-block span.tok-keyword")' } 15000
+    Start-Sleep -Milliseconds 600
+    [IO.File]::WriteAllText("$Run\code64.md", (& $fence '20'), $utf8)
+    Assert (Wait-Until { (Js $app '(CSS.highlights.get("rv-code-add")?.size ?? 0)') -eq 1 } 10000) "no painted added line"
+    Start-Sleep -Milliseconds 300
+    $r = (Js $app 'JSON.stringify({ added: [...CSS.highlights.get("rv-code-add")].map(r => r.toString()), gone: [...document.querySelectorAll("#doc .rv-del-line")].map(e => e.textContent), sum: document.querySelector("#doc .rv-code-sum")?.textContent, ghosts: document.querySelectorAll("#doc .review-deleted").length, highlighted: !!document.querySelector("#doc code span.tok-keyword") })') | ConvertFrom-Json
+    Assert ((@($r.added) -join '|') -eq 'const b = 20;' -and (@($r.gone) -join '|') -eq "const b = 2;`n" -and $r.sum -eq ('+1 ' + [char]0x2212 + '1') -and $r.ghosts -eq 0 -and $r.highlighted) "code marks: $($r | ConvertTo-Json -Compress)"
+    $null = Js $app 'window.__sent = []; window.HybridWebView.SendRawMessage = (m) => window.__sent.push(JSON.parse(m)); document.querySelector("#doc .code-copy").click(); true'
+    $copied = Js $app 'window.__sent.find((m) => m.kind === "copy-text")?.data ?? ""'
+    Assert ($copied -eq "const a = 1;`nconst b = 20;`nconst c = a + b;`nconsole.log(c);`n") "Copy took the struck line too: '$copied'"
+    $shots = Join-Path $Repo 'tools\design\out\task64'; New-Item -ItemType Directory $shots -Force | Out-Null
+    $null = Invoke-Cdp $app 'shot' "$shots\code-light.png|1280x800 light"
+    $null = Invoke-Cdp $app 'shot' "$shots\code-dark.png|1280x800 dark"
+    "1 line painted, the old one struck above it, '+1 -1', Copy = new code only, highlighting intact"
+  } finally { Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

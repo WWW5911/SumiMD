@@ -138,7 +138,9 @@ export function bindCopy(doc: Document = document): { target(): Node | null } {
     const btn = (e.target as Element | null)?.closest?.('.code-copy');
     const code = btn?.closest('.code-block')?.querySelector('pre code');
     if (!btn || !code) return;
-    postEvent('copy-text', code.textContent ?? '');
+    const plain = code.cloneNode(true) as Element;
+    for (const d of plain.querySelectorAll('.rv-del')) d.remove(); // Task 64: never the struck old lines
+    postEvent('copy-text', plain.textContent ?? '');
     btn.textContent = 'Copied';
     btn.classList.add('done');
     setTimeout(() => {

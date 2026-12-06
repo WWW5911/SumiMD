@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { renderDocument } from '../src/core';
 import { applyReview, clearReview } from '../src/review';
 import { changesIn } from '../src/changes';
-import { clearWords, markWords } from '../src/worddiff';
+import { addedLines, clearWords, markWords } from '../src/worddiff';
 
 const block = (md: string) => renderDocument(md).root.firstElementChild!;
 const marks = (el: Element) => ({
@@ -66,8 +66,24 @@ describe('changed words (Task 63)', () => {
     expect(marks(t4)).toEqual({ ins: ['Ben'], del: ['Ana'] }); // a short unit: old → new, even when all of it changed
   });
 
-  it('code fences are left to Task 64; clearWords restores the text exactly', () => {
-    expect(markWords(block('```\na\n```'), block('```\nb\n```'))).toBe(false);
+  it('code fences line by line (Task 64): added lines painted, removed ones struck in place, a +n −m summary', () => {
+    const code = (lines: string[]) => block('```\n' + lines.join('\n') + '\n```');
+    const was = code(['const a = 1;', 'const b = 2;', 'const c = 3;', 'log(a, b, c);']);
+    const now = code(['const a = 1;', 'const b = 20;', 'const c = 3;', 'log(a, b, c);', 'done();']);
+    document.body.replaceChildren(now);
+    expect(markWords(was, now)).toBe(true);
+    expect(addedLines()).toEqual(['const b = 20;', 'done();']);
+    expect([...now.querySelectorAll('.rv-del-line')].map((d) => d.textContent)).toEqual(['const b = 2;\n']);
+    expect(now.querySelector('.rv-code-sum')!.textContent).toBe('+2 \u22121');
+    const lines = now.querySelector('code')!.textContent!.split('\n');
+    expect(lines.indexOf('const b = 2;')).toBe(lines.indexOf('const b = 20;') - 1); // the old line right above its replacement
+    clearWords(document.body);
+    expect(addedLines()).toEqual([]);
+    expect(now.querySelectorAll('.rv-del-line, .rv-code-sum')).toHaveLength(0);
+    expect(markWords(code(['a', 'b']), code(['x', 'y', 'z', 'w', 'v']))).toBe(false); // mostly rewritten
+  });
+
+  it('clearWords restores the text exactly', () => {
     const now = block('Run both jobs for two weeks.');
     const before = now.innerHTML;
     markWords(block('Run both jobs for a week.'), now);

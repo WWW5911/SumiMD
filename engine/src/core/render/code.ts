@@ -39,6 +39,9 @@ export async function highlightInto(target: HTMLElement, code: string, lang: str
   return true;
 }
 
+/** A fence's highlighting in flight (Task 64: the review marks lines once the spans are final). */
+export const highlighting = new WeakMap<Element, Promise<unknown>>();
+
 /** Fenced code: plain text immediately, highlighted once the grammar has loaded. */
 export const codeRenderer: BlockRenderer = (block) => {
   const fence = block.tokens[0];
@@ -49,7 +52,7 @@ export const codeRenderer: BlockRenderer = (block) => {
   code.textContent = fence.content;
   pre.append(code);
   // Grammar load can fail (missing chunk); the plain text already shown is the fallback.
-  if (lang) highlightInto(code, fence.content, lang).catch(() => {});
+  if (lang) highlighting.set(code, highlightInto(code, fence.content, lang).catch(() => {}));
   // Task 27: language tag + copy, in one quiet header (built from text: the tag is never markup).
   const figure = document.createElement('div');
   figure.className = 'code-block';

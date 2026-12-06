@@ -9,6 +9,8 @@
  * `.rv-del` (and unwrap / ignore `.rv-ins`).
  */
 
+import { highlighting } from './core/render/code';
+
 const ATOMIC = '.katex, .katex-display, .mdv-math, mjx-container, code, img, .wiki-embed, .img-missing, .img-blocked, input';
 const SKIP = '.rv-del, .katex-mathml, mjx-assistive-mml, .code-head';
 const TOKEN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Bopomofo}\p{Script=Hangul}]|[\p{L}\p{N}_'’]+|\s+|[^\s\p{L}\p{N}]/gu;
@@ -187,9 +189,104 @@ function markTable(was: Element, now: Element): boolean {
   return true;
 }
 
+// Task 64: added code lines are painted with the CSS Custom Highlight API (no DOM change: the highlighter's spans can
+// span lines, and they're rebuilt when highlighting lands); removed lines go in as struck ghost lines.
+const added: Range[] = [];
+const paintAdded = () => {
+  const reg = (globalThis as { CSS?: { highlights?: Map<string, unknown> } }).CSS?.highlights;
+  const H = (globalThis as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
+  if (reg && H) reg.set('rv-code-add', new H(...added.filter((r) => r.startContainer.isConnected || r.startContainer.getRootNode() !== r.startContainer)));
+};
+
+/** Where each line of `code` starts and ends ([text node, offset]; the end is its "\n", or the text's end). */
+function lineStarts(code: Element): { starts: Array<[Text, number]>; ends: Array<[Text, number]> } {
+  const starts: Array<[Text, number]> = [], ends: Array<[Text, number]> = [];
+  const walker = code.ownerDocument.createTreeWalker(code, 4 /* SHOW_TEXT */);
+  let pending = true; // the next line starts in the next text node (the first one; or after a node ending in "\n")
+  let last: Text | null = null;
+  for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+    if (n.parentElement?.closest('.rv-del')) continue;
+    if (pending && n.length) { starts.push([n, 0]); pending = false; }
+    for (let i = n.data.indexOf('\n'); i >= 0; i = n.data.indexOf('\n', i + 1)) {
+      ends.push([n, i]);
+      if (i + 1 < n.length) starts.push([n, i + 1]);
+      else pending = true; // at this node's end: a ghost line may sit between here and the next node
+    }
+    last = n;
+  }
+  if (last && ends.length < starts.length) ends.push([last, last.length]); // a last line without "\n"
+  if (pending && last) { starts.push([last, last.length]); ends.push([last, last.length]); } // a last, empty line
+  return { starts, ends };
+}
+
+let codeGen = 0;
+
+/** The added code lines' text, for tests (jsdom has no highlight registry to look at). */
+export const addedLines = (): string[] => added.map((r) => r.toString());
+
+/** A replaced fence, line by line: false when it isn't a fit (too long, or mostly rewritten). */
+function markCode(was: Element, now: Element): boolean {
+  const oc = was.querySelector('pre code'), nc = now.querySelector('pre code');
+  if (!oc || !nc) return false;
+  const a = (oc.textContent ?? '').replace(/\n$/, '').split('\n'), b = (nc.textContent ?? '').replace(/\n$/, '').split('\n');
+  if (a.length * b.length > 1_500_000) return false;
+  const kept = lcs(a, b);
+  const changed = a.length + b.length - 2 * kept.length;
+  if (!changed) return true;
+  if (changed * 2 > a.length + b.length && a.length + b.length > 4) return false;
+  const keptB = new Set(kept.map(([, j]) => j));
+  const gone = new Map<number, string[]>();
+  let pi = 0, pj = 0;
+  for (const [i, j] of [...kept, [a.length, b.length] as [number, number]]) {
+    if (i > pi) gone.set(pj, a.slice(pi, i));
+    pi = i + 1; pj = j + 1;
+  }
+  const plus = b.length - keptB.size, minus = [...gone.values()].reduce((n, g) => n + g.length, 0);
+  const head = now.querySelector('.code-head');
+  if (head) {
+    const sum = now.ownerDocument.createElement('span');
+    sum.className = 'rv-code-sum';
+    sum.textContent = [plus && `+${plus}`, minus && `\u2212${minus}`].filter(Boolean).join(' ');
+    sum.setAttribute('aria-label', [plus && `${plus} line${plus > 1 ? 's' : ''} added`, minus && `${minus} removed`].filter(Boolean).join(', '));
+    head.querySelector('.code-lang')?.after(sum);
+  }
+  const id = String(++codeGen);
+  (now as HTMLElement).dataset.rvCode = id;
+  const apply = () => {
+    if ((now as HTMLElement).dataset.rvCode !== id) return; // cleared (or reviewed again) meanwhile
+    const doc = now.ownerDocument;
+    // Removed lines first, back to front (a split keeps the leading part in place); then the added lines are measured
+    // around them (a live range would stretch over a ghost inserted at its edge).
+    const before = lineStarts(nc).starts;
+    for (const k of [...gone.keys()].sort((x, y) => y - x)) {
+      const ghost = doc.createElement('span');
+      ghost.className = 'rv-del rv-del-line';
+      ghost.setAttribute('aria-label', 'removed');
+      ghost.textContent = gone.get(k)!.join('\n') + '\n';
+      const at = before[k];
+      if (!at) { nc.append(...(nc.textContent?.endsWith('\n') ? [] : ['\n']), ghost); continue; }
+      const [node, off] = at;
+      if (off === 0) node.before(ghost); else if (off >= node.length) node.after(ghost); else node.splitText(off).before(ghost);
+    }
+    const { starts, ends } = lineStarts(nc);
+    for (let k = 0; k < b.length; k++) {
+      if (keptB.has(k) || !starts[k] || !ends[k]) continue;
+      const r = doc.createRange();
+      r.setStart(...starts[k]);
+      r.setEnd(...ends[k]);
+      added.push(r);
+    }
+    paintAdded();
+  };
+  const pending = highlighting.get(nc);
+  if (pending) void pending.then(apply); else apply();
+  return true;
+}
+
 /** Word-level marks for one replaced block; false = leave it to the block-level mark. */
 export function markWords(was: Element, now: Element): boolean {
-  if (now.matches('.md-fence, .md-code_block') || now.querySelector('.cm-editor, pre')) return false; // code: Task 64
+  if (now.querySelector('.code-block pre code') && was.querySelector('.code-block pre code')) return markCode(was, now); // Task 64
+  if (now.querySelector('pre')) return false;
   if (itemsOf(now).length && itemsOf(was).length) return markList(was, now);
   if (now.querySelector('table') && was.querySelector('table')) return markTable(was, now);
   return markText(was, now);
@@ -201,5 +298,9 @@ export function clearWords(root: Element): void {
   for (const d of root.querySelectorAll('.rv-del')) d.remove();
   for (const i of root.querySelectorAll('ins.rv-ins')) { const p = i.parentNode; if (p) parents.add(p); i.replaceWith(...i.childNodes); }
   for (const e of root.querySelectorAll('.rv-ins-item, .rv-ins-cell')) e.classList.remove('rv-ins-item', 'rv-ins-cell');
+  for (const e of root.querySelectorAll('.rv-code-sum')) e.remove();
+  for (const e of root.querySelectorAll<HTMLElement>('[data-rv-code]')) delete e.dataset.rvCode; // a late highlight won't mark
+  for (let i = added.length - 1; i >= 0; i--) if (root.contains(added[i].startContainer)) added.splice(i, 1); // (live reload clears before it patches)
+  paintAdded();
   for (const p of parents) p.normalize();
 }
