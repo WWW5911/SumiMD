@@ -52,7 +52,7 @@ export function welcomeScreen(recent: RecentEntry[]): HTMLElement {
   drop.setAttribute('aria-label', 'Open a Markdown file');
   const glyph = el('span', 'drop-glyph');
   glyph.setAttribute('aria-hidden', 'true');
-  drop.append(glyph, el('span', 'drop-label', 'Drop a Markdown file'), keys('Ctrl', 'O'));
+  drop.append(glyph, el('span', 'drop-label', 'Open a Markdown file — or drop it here'), keys('Ctrl', 'O')); // Task 60: it's a button too
   drop.addEventListener('click', () => postEvent('open-requested'));
   root.append(head, drop);
   if (recent.length) {

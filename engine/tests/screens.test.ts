@@ -30,7 +30,7 @@ describe('welcome screen', () => {
 
   it('almost no words: the whole screen is a handful of labels', () => {
     const words = welcomeScreen([]).textContent!.trim().split(/\s+/).length;
-    expect(words).toBeLessThanOrEqual(8);
+    expect(words).toBeLessThanOrEqual(12); // Task 60: "Open a Markdown file — or drop it here" says the row is a button too
   });
 });
 

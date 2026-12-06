@@ -1654,6 +1654,43 @@ Check 'zoom-59' {
     "Ctrl+= / - / wheel / menu step through levels, place kept, notice; remembered after restart; 200 %: narrow, related as pop-over, no sideways scroll"
   } finally { $null = Js $app 'localStorage.removeItem("mdv.zoom"); localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
 }
+Check 'help-60' {
+  # Task 60: help you can find. F1 / Ctrl+/ / Menu > Keyboard shortcuts open the sheet (Esc closes it); Menu > About
+  # names the version and the offline promise; the welcome row says it opens a file too.
+  $app = Start-App $Exe $Run
+  try {
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .welcome")' } 15000) "no welcome screen"
+    $label = Js $app 'document.querySelector(".drop-target .drop-label").textContent'
+    Assert ($label -like 'Open a Markdown file*drop it here') "welcome row: $label"
+    $null = Invoke-Cdp $app 'key' 'f1'
+    Assert (Wait-Until { Js $app '!!document.querySelector("dialog.shortcuts[open]")' } 3000) "F1 did not open the shortcuts sheet"
+    $n = Js $app 'document.querySelectorAll("dialog.shortcuts dt").length'
+    Assert ($n -ge 15) "sheet lists only $n shortcuts"
+    $null = Invoke-Cdp $app 'key' 'escape'
+    Assert (Wait-Until { Js $app '!document.querySelector("dialog.shortcuts")' } 3000) "Esc did not close the sheet"
+    $null = Invoke-Cdp $app 'key' 'ctrl+/'
+    Assert (Wait-Until { Js $app '!!document.querySelector("dialog.shortcuts[open]")' } 3000) "Ctrl+/ did not open the sheet"
+    $null = Invoke-Cdp $app 'key' 'escape'
+    $null = Wait-Until { Js $app '!document.querySelector("dialog.shortcuts")' } 3000
+    $item = Open-AppMenu $app 'Keyboard shortcuts'
+    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert (Wait-Until { Js $app '!!document.querySelector("dialog.shortcuts[open]")' } 3000) "Menu > Keyboard shortcuts did not open the sheet"
+    $null = Invoke-Cdp $app 'key' 'escape'
+    $about = Open-AppMenu $app 'About MdViewerr'
+    $about.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $text = $null
+    $deadline = (Get-Date).AddSeconds(5)
+    do {
+      $t = @(Find-InApp $app (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)) -All |
+        ForEach-Object { $_.Current.Name } | Where-Object { $_ -like 'MdViewerr 1*' })
+      if ($t.Count) { $text = $t[0] } else { Start-Sleep -Milliseconds 200 }
+    } until ($text -or (Get-Date) -gt $deadline)
+    Assert ($text -and $text -like '*works offline*') "About: no version / offline text ($text)"
+    $ok = Find-InApp $app (ByName 'OK')
+    if ($ok) { $ok.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+    "welcome row names Open; F1 / Ctrl+/ / menu open the sheet ($n shortcuts), Esc closes; About: '$(($text -split "`n")[0])'"
+  } finally { Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

@@ -69,6 +69,12 @@ public sealed record Notice(string Text,
 	public string Type => "notice";
 }
 
+/// <summary>C# → JS: {"type":"help"} — ⋯ > Keyboard shortcuts (Task 60): the engine shows its sheet.</summary>
+public sealed record HelpRequest
+{
+	public string Type => "help";
+}
+
 /// <summary>C# → JS: {"type":"zoom","step":1|-1|0} — ⋯ > Zoom in / out / Actual size (Task 59); the engine zooms.</summary>
 public sealed record ZoomRequest(int Step)
 {
@@ -164,6 +170,8 @@ public static class BridgeJson
 	public static string Serialize(RelatedMessage related) => JsonSerializer.Serialize(related, Options);
 
 	public static string Serialize(EditorRequest request) => JsonSerializer.Serialize(request, Options);
+
+	public static string Serialize(HelpRequest request) => JsonSerializer.Serialize(request, Options);
 
 	public static string Serialize(ZoomRequest request) => JsonSerializer.Serialize(request, Options);
 

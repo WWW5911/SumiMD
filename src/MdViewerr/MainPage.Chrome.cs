@@ -60,7 +60,18 @@ public partial class MainPage
 		_menu.Add(Command("Reopen with encoding…", (_, _) => _ = ReopenWithEncodingAsync()));
 		_menu.Add(Command("Trusted folders…", (_, _) => _ = ManageTrustedFoldersAsync()));
 		_menu.Add(Command("Clear review history…", (_, _) => _ = ClearReviewHistoryAsync()));
+		_menu.Add(new MenuFlyoutSeparator());
+		// Task 60: help you can find — every shortcut on one sheet (the page's, so it works without a document), and About.
+		_menu.Add(Command("Keyboard shortcuts", (_, _) => { if (_engineReady) Web.SendRawMessage(Bridge.BridgeJson.Serialize(new Bridge.HelpRequest())); },
+			KeyboardAcceleratorModifiers.None, "F1"));
+		_menu.Add(Command("About MdViewerr", (_, _) => _ = AboutAsync()));
 	}
+
+	/// <summary>⋯ > About (Task 60): what this is, its version, and the privacy promise in one sentence.</summary>
+	Task AboutAsync() => DisplayAlertAsync("About MdViewerr",
+		$"MdViewerr {AppInfo.Current.VersionString}\n\nA reader for Markdown files.\n\n" +
+		"It works offline: nothing you open leaves this computer, and it never connects to the internet. What it remembers " +
+		"(recent files, what you last read, your comments) stays in this Windows account.\n\nKeyboard shortcuts: F1.", "OK");
 
 	/// <summary>Installed once the page has a window.</summary>
 	void InstallTitleBar()

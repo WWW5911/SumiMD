@@ -41,6 +41,7 @@ import { bindSpine } from './spine';
 import { wake } from './wake';
 import { restore, Tabs, topOf } from './tabs';
 import { bindZoom, currentZoom, setZoom, stepZoom } from './zoom';
+import { bindHelp, showShortcuts } from './help';
 
 const tabs = new Tabs(document.getElementById('doc')!, (fresh) => {
   find.refresh();
@@ -58,6 +59,7 @@ const keepPlace = (apply: () => void) => {
   if (root && at) void restore(root, at);
 };
 bindZoom(keepPlace);
+bindHelp(); // Task 60: F1 / Ctrl+/
 const find = bindFind(() => active()?.root ?? null);
 bindMissingImages(); // Task 56
 const outline = bindOutline(() => active()?.root ?? null);
@@ -342,6 +344,7 @@ bindLinks();
 const hosted = connect((m: HostMessage) => {
   if (m.type === 'math-toggle') return toggleMath();
   if (m.type === 'close') return tabs.closeActive();
+  if (m.type === 'help') return void showShortcuts();
   if (m.type === 'zoom') return setZoom(stepZoom(currentZoom(), m.step), keepPlace);
   if (m.type === 'notice') return void showNotice(m.text, m.action && m.path ? { label: m.action, run: () => postEvent('show-in-folder', m.path) } : undefined);
   if (m.type === 'screen') return showScreen(m);

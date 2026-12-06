@@ -462,6 +462,19 @@ html.has-spine { scrollbar-width: none; } /* the spine is the scrollbar (drag it
 .img-blocked button:hover, .img-blocked button:focus-visible { color: var(--bg); background: var(--accent); }
 @media print { .img-blocked { display: none !important; } }
 
+/* --- Keyboard shortcuts sheet (Task 60, help.ts) ------------------------------------------------------------- */
+dialog.shortcuts { width: min(660px, calc(100vw - 48px)); max-height: calc(100vh - 48px); padding: 18px 24px 16px; border: 1px solid var(--rule);
+  border-radius: 14px; color: var(--fg); background: var(--bg); box-shadow: var(--shadow-pop); font: 14px/1.45 var(--font-ui); }
+dialog.shortcuts::backdrop { background: color-mix(in srgb, var(--fg) 28%, transparent); }
+dialog.shortcuts h2 { margin: 0 0 4px; font: 600 17px/1.3 var(--font-display); }
+dialog.shortcuts h3 { margin: 10px 0 4px; font: 600 var(--small) var(--font-ui); color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+dialog.shortcuts dl { display: grid; grid-template-columns: 11rem 1fr; gap: 3px 16px; margin: 0; align-items: baseline; }
+dialog.shortcuts :is(dt, dd) { margin: 0; padding: 0; font-weight: 400; } /* not the document's own dl styles */
+dialog.shortcuts dt { white-space: nowrap; color: var(--muted); }
+dialog.shortcuts kbd { font: 600 12px var(--font-ui); padding: 1px 6px; border: 1px solid var(--rule); border-radius: 5px; background: var(--surface); color: var(--fg); }
+.shortcuts-close { margin-top: 12px; float: right; font: 600 var(--small) var(--font-ui); padding: 6px 14px; border: 0; border-radius: 8px;
+  color: var(--bg); background: var(--accent); cursor: pointer; }
+
 /* --- Export dialog (Task 30a, exporter.ts) -------------------------------------------------------------------
    A native modal: one column of labelled rows, segmented choices, Export as the default (Enter). */
 dialog.export { width: min(520px, calc(100vw - 48px)); padding: 0; border: 1px solid var(--rule); border-radius: 14px;
