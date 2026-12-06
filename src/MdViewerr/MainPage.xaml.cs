@@ -102,18 +102,18 @@ public partial class MainPage : ContentPage
 		catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new Transclusion(id, target, Error: "can't read"); }
 	}
 
-	/// <summary>⋯ > Reopen with encoding… (Task 50): decode the front file again as chosen; remembered per file.</summary>
+	/// <summary>⋯ > Fix garbled text… (Task 50; named for what you see, Task 61): decode the front file again as chosen; remembered per file.</summary>
 	async Task ReopenWithEncodingAsync()
 	{
 		if (Active is not { } od) return;
 		const string auto = "Auto-detect";
-		var pick = await DisplayActionSheetAsync($"Reopen with encoding — now {od.Doc.Encoding ?? "UTF-8"}", "Cancel", null,
+		var pick = await DisplayActionSheetAsync($"Strange symbols instead of letters? Pick the file's encoding (now {od.Doc.Encoding ?? "UTF-8"})", "Cancel", null,
 			[auto, .. DocumentLoader.Choices.Select(c => c.Name)]);
 		if (pick is null || pick == "Cancel") return;
 		int? codePage = pick == auto ? null : DocumentLoader.Choices.First(c => c.Name == pick).CodePage;
 		LoadDocument doc;
 		try { doc = await DocumentLoader.ReadAsync(od.Doc.Path, codePage); }
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { await DisplayAlertAsync("Couldn't reopen", ex.Message, "OK"); return; }
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { await DisplayAlertAsync("Couldn't reopen", DocumentLoader.Explain(ex), "OK"); return; }
 		_encodings.Set(od.Doc.Path, codePage);
 		od.CodePage = codePage;
 		od.Doc = doc;
@@ -142,7 +142,7 @@ public partial class MainPage : ContentPage
 	{
 		var folder = Path.GetDirectoryName(image)!;
 		var ok = await DisplayAlertAsync("Trust this folder?",
-			$"Images in\n{folder}\nand its subfolders will show in every document and in exports.\n\nYou can remove it later: ⋯ > Trusted folders.",
+			$"Images in\n{folder}\nand its subfolders will show in every document and in exports.\n\nYou can remove it later: ⋯ > Image folders you allowed.",
 			"Trust", "Cancel");
 		if (ok && _trusted.Add(folder)) RetryImages();
 	}
@@ -152,10 +152,10 @@ public partial class MainPage : ContentPage
 		var folders = _trusted.Load();
 		if (folders.Count == 0)
 		{
-			await DisplayAlertAsync("Trusted folders", "None yet. A blocked image offers \"Trust this folder\".", "OK");
+			await DisplayAlertAsync("Image folders you allowed", "None yet. An image from outside the document's folder offers \"Trust this folder\".", "OK");
 			return;
 		}
-		var pick = await DisplayActionSheetAsync("Trusted folders — choose one to remove", "Close", null, [.. folders]);
+		var pick = await DisplayActionSheetAsync("Image folders you allowed — choose one to remove", "Close", null, [.. folders]);
 		if (pick is null || !folders.Contains(pick)) return;
 		if (await DisplayAlertAsync("Remove trusted folder?", pick, "Remove", "Cancel")) _trusted.Remove(pick);
 	}
@@ -316,7 +316,7 @@ public partial class MainPage : ContentPage
 
 	async Task ClearReviewHistoryAsync()
 	{
-		if (await DisplayAlertAsync("Clear review history?", "MdViewerr forgets what you last read in every file (kept only on this computer). Changes will show again from the next time you read a file.", "Clear", "Cancel"))
+		if (await DisplayAlertAsync("Forget what you've read?", "MdViewerr forgets what you last read in every file (kept only on this computer). Changes will show again from the next time you read a file.", "Clear", "Cancel"))
 			_review.Clear();
 	}
 
@@ -609,7 +609,7 @@ public partial class MainPage : ContentPage
 				break;
 			case "math-mode": // the engine's channel (on start and after every switch): the menu shows it
 				MainThread.BeginInvokeOnMainThread(() =>
-					StrictMathItem.Text = ev.Data == "strict" ? "✓ Strict Math (MathJax)" : "Strict Math (MathJax)");
+					StrictMathItem.Text = ev.Data == "strict" ? "✓ " + MathItemText : MathItemText);
 				break;
 			case "tab-closed":
 				MainThread.BeginInvokeOnMainThread(() => { if (ev.Data is { } p) CloseTab(p); });

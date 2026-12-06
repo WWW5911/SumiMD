@@ -197,6 +197,7 @@ function commentsSection(): HTMLElement | null {
     go.title = p.note.comment;
     const del = Object.assign(document.createElement('button'), { type: 'button', className: 'note-delete', textContent: '×' });
     del.setAttribute('aria-label', `Delete comment: ${p.note.comment}`);
+    del.title = 'Delete this comment'; // Task 61
     del.addEventListener('click', () => {
       const next = list.filter((n) => n !== p.note);
       notes.set(tab.path, next);

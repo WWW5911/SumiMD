@@ -348,7 +348,7 @@ static class WebViewGuard
 		var at = 0;
 		for (var i = 0; i < items.Count; i++) if (items[i].Name == "copy") at = i + 1;
 		var selection = e.ContextMenuTarget.HasSelection;
-		foreach (var (label, format, enabled) in new[] { ("Copy as Markdown", "markdown", selection), ("Copy as HTML", "html", selection), ("Copy for Office", "office", true), ("Copy TeX", "tex", true) })
+		foreach (var (label, format, enabled) in new[] { ("Copy as Markdown", "markdown", selection), ("Copy as HTML", "html", selection), ("Copy for Word / Outlook", "office", true), ("Copy formula (LaTeX)", "tex", true) })
 		{
 			var item = core.Environment.CreateContextMenuItem(label, null, CoreWebView2ContextMenuItemKind.Command);
 			item.IsEnabled = enabled;

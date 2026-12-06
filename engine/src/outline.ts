@@ -78,6 +78,7 @@ export function bindOutline(root: () => Element | null, doc: Document = document
         fold.className = 'fold';
         fold.setAttribute('aria-expanded', 'true');
         fold.setAttribute('aria-label', 'Collapse');
+        fold.title = 'Hide the headings under this one'; // Task 61
         parent.li.prepend(fold);
         parent = { ...parent, list: sub };
         stack[stack.length - 1] = parent;
@@ -145,6 +146,7 @@ export function bindOutline(root: () => Element | null, doc: Document = document
     const expanded = fold.getAttribute('aria-expanded') !== 'true';
     fold.setAttribute('aria-expanded', String(expanded));
     fold.setAttribute('aria-label', expanded ? 'Collapse' : 'Expand');
+    fold.setAttribute('title', expanded ? 'Hide the headings under this one' : 'Show the headings under this one');
     (fold.parentElement!.querySelector(':scope > ul') as HTMLElement).hidden = !expanded;
   });
 

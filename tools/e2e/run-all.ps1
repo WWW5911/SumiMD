@@ -680,7 +680,7 @@ Check 'copy-office-48' {
   try {
     Assert (Wait-Until { Js $app '!!document.querySelector("#doc .katex") && !!document.querySelector("#doc .tok-keyword") && document.querySelector("#doc img").naturalWidth > 0' } 15000) "document not rendered (math, highlighting, image)"
     Set-Clipboard -Value 'mdv-before'
-    (Open-AppMenu $app 'Copy for Office').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    (Open-AppMenu $app 'Copy for Word / Outlook').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Assert (Wait-Until { [Windows.Forms.Clipboard]::ContainsData('HTML Format') } 5000) "no HTML on the clipboard"
     $cf = [string][Windows.Forms.Clipboard]::GetData('HTML Format')
     $text = [Windows.Forms.Clipboard]::GetText()
@@ -902,19 +902,19 @@ Check 'copy-17' {
     $null = Invoke-Cdp $app 'key' 'ctrl+c'
     $plain = & $clip 'sentinel-2'
     Assert ($plain.Trim() -ceq 'Some bold and $x^2$.') "Ctrl+C plain text: '$plain'"
-    # Right-click a formula -> native menu -> "Copy TeX".
+    # Right-click a formula -> native menu -> "Copy formula (LaTeX)".
     Set-Clipboard -Value 'sentinel-3'
     $null = Js $app 'getSelection().removeAllRanges(); true'
     $null = Invoke-Cdp $app 'rclick' '.katex-display .katex-html'
     $UIA = [System.Windows.Automation.AutomationElement]
-    $byName = New-Object System.Windows.Automation.PropertyCondition($UIA::NameProperty, 'Copy TeX')
+    $byName = New-Object System.Windows.Automation.PropertyCondition($UIA::NameProperty, 'Copy formula (LaTeX)')
     $item = $null
     $null = Wait-Until { $script:item = $UIA::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $byName); [bool]$script:item } 5000
-    Assert ([bool]$script:item) "context menu has no 'Copy TeX' item"
+    Assert ([bool]$script:item) "context menu has no 'Copy formula (LaTeX)' item"
     $script:item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $tex = & $clip 'sentinel-3'
-    Assert ($tex -ceq "`$`$`n\frac{a}{b}`n`$`$") "Copy TeX: '$tex'"
-    "Markdown = source slice (CRLF, refdef), Ctrl+C -> `$x^2`$, context menu Copy TeX exact"
+    Assert ($tex -ceq "`$`$`n\frac{a}{b}`n`$`$") "Copy formula: '$tex'"
+    "Markdown = source slice (CRLF, refdef), Ctrl+C -> `$x^2`$, context menu Copy formula (LaTeX) exact"
   } finally {
     Stop-App $app
     if ($null -ne $saved) { Set-Clipboard -Value $saved } else { Set-Clipboard -Value $null }
@@ -1232,7 +1232,7 @@ Check 'math-strict-22' {
     $b0 = $before | ConvertFrom-Json; $a0 = $after | ConvertFrom-Json
     Assert ($b0[0] -eq $a0[0] -and [math]::Abs($b0[1] - $a0[1]) -le 2) "reading position lost: $before -> $after"
     # The title bar menu shows the channel.
-    $checked = ([string][char]0x2713) + ' Strict Math (MathJax)'
+    $checked = ([string][char]0x2713) + ' Math: exact layout (slower)'
     $item = Open-AppMenu $app $checked
     Assert ([bool]$item) "menu does not show strict as on"
   } finally { Stop-App $app }
@@ -1690,6 +1690,32 @@ Check 'help-60' {
     if ($ok) { $ok.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
     "welcome row names Open; F1 / Ctrl+/ / menu open the sheet ($n shortcuts), Esc closes; About: '$(($text -split "`n")[0])'"
   } finally { Stop-App $app }
+}
+Check 'words-61' {
+  # Task 61: words a beginner understands. The menu has plain names (no "Strict Math (MathJax)", "Reopen with
+  # encoding...", "Trusted folders...", "Clear review history...", "Copy for Office"); every visible button in the page
+  # either says what it does in words or has a tooltip (an icon or a lone "x" needs one).
+  $app = Start-App $Exe $Run "$Run\syntax.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    $null = Js $app "window.HybridWebView.SendRawMessage(JSON.stringify({ kind: 'doc-link', data: 'links.md' })); true"
+    $null = Wait-Until { (Js $app 'document.querySelectorAll(".tab").length') -eq 2 } 5000
+    if (Js $app 'document.querySelector("nav.outline")?.hidden !== false') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+o' }
+    if (Js $app 'document.querySelector("nav.related").hidden') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+f' }
+    $null = Invoke-Cdp $app 'key' 'ctrl+f'; Start-Sleep -Milliseconds 800
+    $bad = Js $app 'JSON.stringify([...document.querySelectorAll("button")].filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== "hidden").filter(b => !/[\p{L}\p{N}]/u.test(b.textContent) && !(b.title || "").trim()).map(b => b.className + " [" + b.textContent.trim() + "]"))'
+    $badList = @($bad | ConvertFrom-Json | ForEach-Object { $_ })
+    $count = Js $app '[...document.querySelectorAll("button")].filter(b => b.getClientRects().length).length'
+    Assert ($badList.Count -eq 0) "buttons with neither words nor a tooltip: $($badList -join ', ')"
+    $null = Invoke-Cdp $app 'key' 'escape'
+    foreach ($name in @(([char]0x2026 | ForEach-Object { "Fix garbled text$_" }), 'Copy for Word / Outlook', 'Math: exact layout (slower)')) {
+      $null = Open-AppMenu $app $name   # throws when missing
+    }
+    foreach ($old in @('Strict Math (MathJax)', ('Reopen with encoding' + [char]0x2026), ('Trusted folders' + [char]0x2026), ('Clear review history' + [char]0x2026), 'Copy for Office')) {
+      Assert (-not (Find-InApp $app (ByName $old))) "old menu name still there: $old"
+    }
+    "menu: plain names, none of the old ones; $count visible buttons, every one with words or a tooltip (outline, related, find, tabs open)"
+  } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); localStorage.removeItem("mdv.outline"); true'; Stop-App $app }
 }
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {

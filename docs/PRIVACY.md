@@ -12,11 +12,11 @@ Everything lives in one folder on this computer: `%LOCALAPPDATA%\MdViewerr` (tes
 | File | What | How to remove it |
 |---|---|---|
 | `recent.txt` | the last 10 documents you opened (paths) | delete the file |
-| `trusted.txt` | folders you chose to trust for images ("Trust this folder") | ⋯ > Trusted folders… |
-| `encodings.txt` | files you reopened with a specific encoding (code page + path) | ⋯ > Reopen with encoding… > Auto-detect |
+| `trusted.txt` | folders you chose to trust for images ("Trust this folder") | ⋯ > Image folders you allowed… |
+| `encodings.txt` | files you reopened with a specific encoding (code page + path) | ⋯ > Fix garbled text… > Auto-detect |
 | `export.json` | your last PDF export settings | delete the file |
-| `review\*.notes.json` | **comments you add** ("Copy as prompt"), per document, beside its last-read text; never written into the document | delete a comment in the panel, or ⋯ > Clear review history… |
-| `review\*.md` | **for "Changes since last read":** the text of each document as you last read it, so the next time you open it the changes can be shown. One file per document, named by a hash of its path (no paths stored). At most 200 documents / 64 MB; the least recently read are dropped first; documents over 8 MB aren't kept. | ⋯ > Clear review history… |
+| `review\*.notes.json` | **comments you add** ("Copy as prompt"), per document, beside its last-read text; never written into the document | delete a comment in the panel, or ⋯ > Forget what I've read… |
+| `review\*.md` | **for "Changes since last read":** the text of each document as you last read it, so the next time you open it the changes can be shown. One file per document, named by a hash of its path (no paths stored). At most 200 documents / 64 MB; the least recently read are dropped first; documents over 8 MB aren't kept. | ⋯ > Forget what I've read… |
 
 A document counts as "read" when you leave it — switch to another tab, close it, or quit — or when you press
 **Mark as read**.

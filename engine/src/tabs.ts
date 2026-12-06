@@ -195,6 +195,7 @@ export class Tabs {
       x.textContent = '×';
       x.tabIndex = -1; // Delete on the tab closes it; the × stays for the mouse
       x.setAttribute('aria-label', `Close ${nameOf(t)}`);
+      x.title = 'Close (Ctrl+W)'; // Task 61: icon-only buttons say what they do
       el.append(label, x);
       return el;
     }));

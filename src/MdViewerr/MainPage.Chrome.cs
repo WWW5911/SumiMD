@@ -15,7 +15,9 @@ public partial class MainPage
 
 	readonly MenuFlyout _menu = new();
 	readonly MenuFlyoutSubItem RecentMenu = new() { Text = "Open Recent" };
-	readonly MenuFlyoutItem StrictMathItem = new() { Text = "Strict Math (MathJax)" };
+	// Task 61: plain names first; the technical term (MathJax, encoding) only where it helps a search.
+	internal const string MathItemText = "Math: exact layout (slower)";
+	readonly MenuFlyoutItem StrictMathItem = new() { Text = MathItemText };
 	TitleBar? _titleBar;
 
 	static MenuFlyoutItem Command(string text, EventHandler onClick, KeyboardAcceleratorModifiers mods = KeyboardAcceleratorModifiers.None, string? key = null)
@@ -44,7 +46,7 @@ public partial class MainPage
 		export.Add(Command("PNG…", (_, _) => _ = ExportPngAsync()));
 		export.Add(Command("Word…", (_, _) => _ = ExportDocxAsync()));
 		_menu.Add(export);
-		_menu.Add(Command("Copy for Office", (_, _) => { if (_engineReady) Web.SendRawMessage(Bridge.BridgeJson.Serialize(new Bridge.CopyRequest("office"))); }));
+		_menu.Add(Command("Copy for Word / Outlook", (_, _) => { if (_engineReady) Web.SendRawMessage(Bridge.BridgeJson.Serialize(new Bridge.CopyRequest("office"))); }));
 		_menu.Add(new MenuFlyoutSeparator());
 		// Task 59: text size. The keys (Ctrl+= / Ctrl+- / Ctrl+0, Ctrl+wheel) are the page's own; named here so they're found.
 		void Zoom(int step) { if (_engineReady) Web.SendRawMessage(Bridge.BridgeJson.Serialize(new Bridge.ZoomRequest(step))); }
@@ -57,9 +59,9 @@ public partial class MainPage
 		StrictMathItem.Clicked += OnStrictMathClicked;
 		StrictMathItem.KeyboardAccelerators.Add(new KeyboardAccelerator { Modifiers = ctrlShift, Key = "M" });
 		_menu.Add(StrictMathItem);
-		_menu.Add(Command("Reopen with encoding…", (_, _) => _ = ReopenWithEncodingAsync()));
-		_menu.Add(Command("Trusted folders…", (_, _) => _ = ManageTrustedFoldersAsync()));
-		_menu.Add(Command("Clear review history…", (_, _) => _ = ClearReviewHistoryAsync()));
+		_menu.Add(Command("Fix garbled text…", (_, _) => _ = ReopenWithEncodingAsync()));
+		_menu.Add(Command("Image folders you allowed…", (_, _) => _ = ManageTrustedFoldersAsync()));
+		_menu.Add(Command("Forget what I've read…", (_, _) => _ = ClearReviewHistoryAsync()));
 		_menu.Add(new MenuFlyoutSeparator());
 		// Task 60: help you can find — every shortcut on one sheet (the page's, so it works without a document), and About.
 		_menu.Add(Command("Keyboard shortcuts", (_, _) => { if (_engineReady) Web.SendRawMessage(Bridge.BridgeJson.Serialize(new Bridge.HelpRequest())); },

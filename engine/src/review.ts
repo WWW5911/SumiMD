@@ -82,6 +82,7 @@ function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, li
   const button = doc.createElement('button');
   button.type = 'button';
   button.textContent = 'Mark as read';
+  button.title = 'I\u2019ve read this: next time, changes are shown from this version'; // Task 61: says what happens
   button.addEventListener('click', () => { read(); postEvent('review-read', path); });
   el.append(text);
   if (list) {
