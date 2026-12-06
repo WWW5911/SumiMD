@@ -58,10 +58,11 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
     step(e.shiftKey ? -1 : 1);
   });
 
-  /** The "Changes" section for the related panel, or null when there's nothing to list. */
-  const section = (): HTMLElement | null => {
+  /** The "Changes" section for the related panel, or null when there's nothing to list (Task 65: the version
+   *  choice keeps it, even when the chosen comparison shows nothing). */
+  const section = (versions?: HTMLElement | null): HTMLElement | null => {
     const list = changesIn(root());
-    if (!list.length) return null;
+    if (!list.length && !versions) return null;
     const box = doc.createElement('section');
     box.className = 'rel-changes';
     const head = doc.createElement('div');
@@ -81,6 +82,12 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
     });
     head.append(h, toggle);
     const ul = doc.createElement('ul');
+    if (!list.length) {
+      const none = doc.createElement('li');
+      none.className = 'rel-empty';
+      none.textContent = 'No changes against this version';
+      ul.append(none);
+    }
     for (const c of list) {
       const b = doc.createElement('button');
       b.type = 'button';
@@ -92,7 +99,9 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
       li.append(b);
       ul.append(li);
     }
-    box.append(head, ul);
+    box.append(head);
+    if (versions) box.append(versions);
+    box.append(ul);
     return box;
   };
 

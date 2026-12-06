@@ -1814,6 +1814,40 @@ Check 'code-64' {
     "1 line painted, the old one struck above it, '+1 -1', Copy = new code only, highlighting intact"
   } finally { Stop-App $app }
 }
+Check 'versions-65' {
+  # Task 65: an agent writes a file three times while it's open. The change list says "Version 4 of 4"; comparing with
+  # "the write before this one" marks only the last write's change; an earlier version or "what you last read" marks
+  # all three. Memory only.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $doc = "$Run\versions65.md"
+  $text = @{ a = 'Alpha says one thing.'; b = 'Beta says another thing.'; c = 'Gamma says a third thing.' }
+  $write = { [IO.File]::WriteAllText($doc, "# Versions`n`n$($text.a)`n`n$($text.b)`n`n$($text.c)`n", $utf8) }
+  & $write
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    if (Js $app 'document.querySelector("nav.related").hidden') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+f' }
+    Start-Sleep -Milliseconds 700
+    foreach ($k in 'a', 'b', 'c') {
+      $text[$k] = $text[$k].Replace('says', 'now says')
+      & $write
+      Assert (Wait-Until { (Js $app ('document.querySelector("#doc").textContent.includes(' + (ConvertTo-Json $text[$k]) + ')')) -eq $true } 8000) "write $k not shown"
+      Start-Sleep -Milliseconds 700
+    }
+    Assert (Wait-Until { (Js $app 'document.querySelector(".versions-now")?.textContent ?? ""') -like 'Version 4 of 4*' } 5000) "no 'Version 4 of 4': $(Js $app 'document.querySelector(".versions-now")?.textContent ?? "none"')"
+    $marked = '[...document.querySelectorAll("#doc ins.rv-ins")].map((e) => e.closest(".md-block").textContent.trim().split(" ")[0]).join(",")'
+    $pick = { param($v) Js $app ('(() => { const s = document.querySelector(".versions-pick"); s.value = ' + $v + '; s.dispatchEvent(new Event("change")); return true; })()') }
+    Assert ((Js $app $marked) -eq 'Alpha,Beta,Gamma') "since last read: $(Js $app $marked)"
+    $null = & $pick '"last"'
+    Assert (Wait-Until { (Js $app $marked) -eq 'Gamma' } 3000) "last write only: $(Js $app $marked)"
+    Assert ((Js $app 'document.querySelector("#doc .review-bar span").textContent') -like 'Since the write before*') "the pill doesn't name the comparison"
+    $null = & $pick 's.options[3].value'   # version 2 (after the first write): the last two writes
+    Assert (Wait-Until { (Js $app $marked) -eq 'Beta,Gamma' } 3000) "since version 2: $(Js $app $marked)"
+    $null = & $pick '"read"'
+    Assert (Wait-Until { (Js $app $marked) -eq 'Alpha,Beta,Gamma' } 3000) "back to last read: $(Js $app $marked)"
+    "4 versions; last write -> Gamma only; since version 2 -> Beta, Gamma; since last read -> all three"
+  } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

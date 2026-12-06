@@ -42,6 +42,7 @@ import { wake } from './wake';
 import { restore, Tabs, topOf } from './tabs';
 import { bindZoom, currentZoom, setZoom, stepZoom } from './zoom';
 import { bindHelp, showShortcuts } from './help';
+import { versionControl, Versions, type Compare } from './versions';
 
 const tabs = new Tabs(document.getElementById('doc')!, (fresh) => {
   find.refresh();
@@ -162,8 +163,17 @@ const changes = bindChanges(() => active()?.root);
 const notes = new Map<string, Note[]>();
 
 /** The active tab's changes and comments: the related panel's lists, the spine's marks, the margin bars. */
+// Task 65: the versions seen this session, and what each document is compared with (default: what you last read).
+const versions = new Versions();
+const compare = new Map<string, Compare>();
+
 function showChanges(): void {
-  related.setChanges(changes.section(), commentsSection());
+  const tab = active();
+  const control = tab?.path ? versionControl(document, versions.list(tab.path), compare.get(tab.path) ?? { kind: 'read' }, (c) => {
+    compare.set(tab.path, c);
+    review(tab.path);
+  }) : null;
+  related.setChanges(changes.section(control), commentsSection());
   spine.refresh();
 }
 
@@ -241,15 +251,20 @@ document.addEventListener('keydown', (e) => {
 });
 function review(path: string): void {
   const tab = tabs.get(path);
-  const baseline = baselines.get(path);
+  const mode = compare.get(path) ?? { kind: 'read' };
+  const chosen = mode.kind === 'read' ? undefined : versions.base(path, mode);
+  if (mode.kind !== 'read' && chosen === undefined) compare.delete(path); // that version is no longer kept
+  const baseline = chosen ?? baselines.get(path);
   if (!tab) return;
   // Task 63: struck old words take room, so a changed paragraph above the screen can grow — hold the first visible block.
   const top = tab === tabs.active && !changes.follow ? [...tab.root.children].find((c) => c.classList.contains('md-block') && c.getBoundingClientRect().bottom > 0) : undefined;
   const was = top?.getBoundingClientRect().top;
   if (baseline === undefined || baseline === tab.markdown) clearReview(tab.root);
   else applyReview(tab.root, tab.blocks, baseline, path, tab.base, {
-    read: () => { baselines.set(path, tab.markdown); showChanges(); }, // this version is now "read"
+    read: () => { baselines.set(path, tab.markdown); compare.delete(path); showChanges(); }, // this version is now "read"
     list: () => related.reveal(),
+    since: chosen === undefined ? undefined : mode.kind === 'last' ? 'Since the write before'
+      : `Since version ${versions.list(path).findIndex((v) => mode.kind === 'version' && v.at === mode.at) + 1}`,
   });
   const moved = top?.isConnected && was !== undefined ? top.getBoundingClientRect().top - was : 0;
   if (Math.abs(moved) >= 1) window.scrollBy(0, moved); // only when something grew: a scroll would stop a smooth one in flight
@@ -265,6 +280,7 @@ function show(doc: LoadDocument, quiet = false, since?: number): void {
     if (doc.baseline !== undefined) baselines.set(doc.path, doc.baseline);
     else if (!tabs.get(doc.path)) baselines.set(doc.path, doc.markdown);
     if (!tabs.get(doc.path) && doc.notes !== undefined) notes.set(doc.path, parseNotes(doc.notes)); // Task 44
+    versions.push(doc.path, doc.markdown); // Task 65: every version seen while open (an unchanged save isn't one)
   }
   // After the frame that paints this document (rAF, then a task): measure load → painted (tools/e2e,
   // Task 20), then build the outline — built in the same frame it added ~0.3 s to a 1 MB first paint

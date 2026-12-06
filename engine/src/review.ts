@@ -25,7 +25,7 @@ export function clearReview(root: Element): void {
 }
 
 export function applyReview(root: Element, current: Block[], baseline: string, path: string, base?: string,
-  on: { read?: () => void; list?: () => void } = {}): ReviewSummary {
+  on: { read?: () => void; list?: () => void; since?: string } = {}): ReviewSummary {
   const start = performance.now();
   clearReview(root);
   const old = parseBlocks(baseline);
@@ -76,18 +76,18 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
     pj = j + 1;
   }
   // The pill is fixed (no layout) and last, so the first block stays :first-of-type and indexes stay put.
-  if (sum.changed + sum.added + sum.removed) root.append(bar(doc, sum, path, () => { clearReview(root); on.read?.(); }, on.list, root));
+  if (sum.changed + sum.added + sum.removed) root.append(bar(doc, sum, path, () => { clearReview(root); on.read?.(); }, on.list, root, on.since));
   performance.measure('mdv:review', { start });
   return sum;
 }
 
-function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, list?: () => void, root?: Element): HTMLElement {
+function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, list?: () => void, root?: Element, since = 'Since you last read'): HTMLElement {
   const el = doc.createElement('div');
   el.className = 'review-bar';
   el.setAttribute('role', 'status');
   const parts = [s.changed && `${s.changed} changed`, s.added && `${s.added} new`, s.removed && `${s.removed} removed`].filter(Boolean);
   const text = doc.createElement('span');
-  text.textContent = `Since you last read · ${parts.join(' · ')}`;
+  text.textContent = `${since} · ${parts.join(' · ')}`; // Task 65: or since the write before, or since version n
   const button = doc.createElement('button');
   button.type = 'button';
   button.textContent = 'Mark as read';
