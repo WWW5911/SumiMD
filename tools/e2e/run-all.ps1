@@ -2004,6 +2004,38 @@ Check 'sections-70' {
     "outline Install 3 / Usage 1 ('Install, 3 changes'); change list grouped under Install, Usage"
   } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); localStorage.removeItem("mdv.outline"); true'; Stop-App $app }
 }
+Check 'sbs-71' {
+  # Task 71: after an agent's edit (one paragraph changed, one removed, one added), "Side by side" shows the compared
+  # text left and the document right, rows aligned (same top per row: one scroll), word marks both sides; no sideways
+  # scroll at 1280 px and at 200 %; Esc returns.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $doc = "$Run\sbs71.md"
+  $v1 = "# Plan`n`nKeep the old scheduler running for a week.`n`nThis paragraph will be removed.`n`nUnchanged tail paragraph.`n"
+  $v2 = "# Plan`n`nKeep the old scheduler running for two weeks.`n`nUnchanged tail paragraph.`n`nA new closing paragraph.`n"
+  [IO.File]::WriteAllText($doc, $v1, $utf8)
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    Start-Sleep -Milliseconds 700
+    [IO.File]::WriteAllText($doc, $v2, $utf8)
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .review-sbs")' } 8000) "no Side by side in the pill"
+    $null = Js $app 'document.querySelector("#doc .review-sbs").click(); true'
+    Assert (Wait-Until { Js $app '!!document.querySelector(".sbs")' } 3000) "side by side did not open"
+    $r = (Js $app 'JSON.stringify({ kinds: [...document.querySelectorAll(".sbs-row")].map(r => r.className.replace("sbs-row sbs-", "")), right: document.querySelector(".sbs-changed .sbs-right ins.rv-ins")?.textContent, left: document.querySelector(".sbs-changed .sbs-left ins.rv-ins")?.textContent, aligned: [...document.querySelectorAll(".sbs-row")].every(r => { const c = r.querySelectorAll(".sbs-cell"); return Math.abs(c[0].getBoundingClientRect().top - c[1].getBoundingClientRect().top) < 1; }), sideways: document.querySelector(".sbs").scrollWidth - document.querySelector(".sbs").clientWidth })') | ConvertFrom-Json
+    Assert ((@($r.kinds) -join ',') -eq 'same,changed,removed,same,added' -and $r.right -eq 'two weeks' -and $r.left -eq 'a week' -and $r.aligned -and $r.sideways -le 1) "side by side: $($r | ConvertTo-Json -Compress)"
+    $shots = Join-Path $Repo 'tools\design\out\task71'; New-Item -ItemType Directory $shots -Force | Out-Null
+    $null = Invoke-Cdp $app 'shot' "$shots\sbs-1280.png|1280x800 light"
+    foreach ($i in 1..5) { $null = Invoke-Cdp $app 'key' 'ctrl+=' }
+    Start-Sleep -Milliseconds 400
+    $wide = Js $app 'document.querySelector(".sbs").scrollWidth - document.querySelector(".sbs").clientWidth'
+    $null = Invoke-Cdp $app 'shot' "$shots\sbs-200.png|1280x800 light"
+    Assert ($wide -le 1) "200 %: side by side scrolls sideways by $wide px"
+    $null = Invoke-Cdp $app 'key' 'ctrl+0'
+    $null = Invoke-Cdp $app 'key' 'escape'
+    Assert (Wait-Until { -not (Js $app '!!document.querySelector(".sbs")') } 3000) "Esc did not close side by side"
+    "rows same/changed/removed/same/added, aligned; 'two weeks' new right, 'a week' struck left; no sideways scroll at 1280 px / 200 %; Esc"
+  } finally { $null = Js $app 'localStorage.removeItem("mdv.zoom"); true'; Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

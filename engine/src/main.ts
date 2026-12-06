@@ -44,8 +44,11 @@ import { bindZoom, currentZoom, setZoom, stepZoom } from './zoom';
 import { bindHelp, showShortcuts } from './help';
 import { versionControl, Versions, type Compare } from './versions';
 import { clearFolds, foldUnchanged } from './fold';
+import { bindSideBySide, closeSideBySide, openSideBySide } from './sbs';
 
+bindSideBySide(); // Task 71
 const tabs = new Tabs(document.getElementById('doc')!, (fresh) => {
+  closeSideBySide(); // another document: the two columns were this one's
   find.refresh();
   if (!fresh && tabs.active) wake(tabs.active.root, ':scope > .md-block'); // a tab detached mid-wake finishes now
   if (!fresh) outline.refresh(); // a new document builds its outline after its first paint (show)
@@ -329,17 +332,25 @@ function review(path: string): void {
   // Task 63: struck old words take room, so a changed paragraph above the screen can grow — hold the first visible block.
   const top = tab === tabs.active && !changes.follow ? [...tab.root.children].find((c) => c.classList.contains('md-block') && c.getBoundingClientRect().bottom > 0) : undefined;
   const was = top?.getBoundingClientRect().top;
+  const sinceText = chosen === undefined ? undefined : mode.kind === 'last' ? 'Since the write before'
+    : `Since version ${versions.list(path).findIndex((v) => mode.kind === 'version' && v.at === mode.at) + 1}`;
+  const sinceLabel = sinceText?.replace(/^Since /, '').replace(/^the/, 'The').replace(/^version/, 'Version');
   if (baseline === undefined || baseline === tab.markdown) clearReview(tab.root);
   else applyReview(tab.root, tab.blocks, baseline, path, tab.base, {
     read: () => { baselines.set(path, tab.markdown); compare.delete(path); seen.delete(path); showChanges(); }, // this version is now "read"
     list: () => related.reveal(),
     only: { on: onlyChanges, toggle: toggleOnly },
-    since: chosen === undefined ? undefined : mode.kind === 'last' ? 'Since the write before'
-      : `Since version ${versions.list(path).findIndex((v) => mode.kind === 'version' && v.at === mode.at) + 1}`,
+    sideBySide: () => openSideBySide(baseline, tab.markdown, sinceLabel ?? 'What you last read', tab.base),
+    since: sinceText,
   });
   const moved = top?.isConnected && was !== undefined ? top.getBoundingClientRect().top - was : 0;
   if (Math.abs(moved) >= 1) window.scrollBy(0, moved); // only when something grew: a scroll would stop a smooth one in flight
   paintSeen(path);
+  // Task 71: open side by side follows the document (a live reload, another comparison).
+  if (tab === tabs.active && document.querySelector('.sbs')) {
+    if (baseline === undefined || baseline === tab.markdown) closeSideBySide();
+    else openSideBySide(baseline, tab.markdown, sinceLabel ?? 'What you last read', tab.base);
+  }
   if (onlyChanges && tab === tabs.active && tab.root.querySelector('.review-bar')) foldUnchanged(tab.root); // Task 68
   if (tab === tabs.active) { showChanges(); changes.refollow(); }
 }

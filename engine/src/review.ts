@@ -84,7 +84,7 @@ function goToEl(el: Element | undefined): void {
 }
 
 export function applyReview(root: Element, current: Block[], baseline: string, path: string, base?: string,
-  on: { read?: () => void; list?: () => void; since?: string; only?: { on: boolean; toggle: () => void } } = {}): ReviewSummary {
+  on: { read?: () => void; list?: () => void; since?: string; only?: { on: boolean; toggle: () => void }; sideBySide?: () => void } = {}): ReviewSummary {
   const start = performance.now();
   clearReview(root);
   const old = parseBlocks(baseline);
@@ -174,13 +174,13 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
     pj = j + 1;
   }
   // The pill is fixed (no layout) and last, so the first block stays :first-of-type and indexes stay put.
-  if (sum.changed + sum.added + sum.removed + sum.moved) root.append(bar(doc, sum, path, () => { clearReview(root); on.read?.(); }, on.list, root, on.since, on.only));
+  if (sum.changed + sum.added + sum.removed + sum.moved) root.append(bar(doc, sum, path, () => { clearReview(root); on.read?.(); }, on.list, root, on.since, on.only, on.sideBySide));
   performance.measure('mdv:review', { start });
   return sum;
 }
 
 function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, list?: () => void, root?: Element, since = 'Since you last read',
-  only?: { on: boolean; toggle: () => void }): HTMLElement {
+  only?: { on: boolean; toggle: () => void }, sideBySide?: () => void): HTMLElement {
   const el = doc.createElement('div');
   el.className = 'review-bar';
   el.setAttribute('role', 'status');
@@ -201,6 +201,15 @@ function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, li
     show.title = 'List the changes (F7 / Shift+F7 to step through them)';
     show.addEventListener('click', list);
     el.append(show);
+  }
+  if (sideBySide) { // Task 71: the compared text and the document in two columns
+    const b = doc.createElement('button');
+    b.type = 'button';
+    b.className = 'review-sbs';
+    b.textContent = 'Side by side';
+    b.title = 'Old and new in two columns (Esc to come back)';
+    b.addEventListener('click', sideBySide);
+    el.append(b);
   }
   if (only) { // Task 68: fold what didn't change
     const b = doc.createElement('button');
