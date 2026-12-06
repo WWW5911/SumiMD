@@ -4,6 +4,7 @@ import type { Block } from './core/blocks';
 import { commonBlocks } from './core/patch';
 import { clearWords, markWords } from './worddiff';
 import { clearFolds } from './fold';
+import { lineAt } from './editor';
 
 /**
  * "Changes since last read" (Task 42). The host keeps, per file, the source the reader last saw (on this machine
@@ -26,6 +27,8 @@ export function clearReview(root: Element): void {
   for (const e of root.querySelectorAll(':scope > .review-added, :scope > .review-changed, :scope > .review-moved')) {
     e.classList.remove('review-added', 'review-changed', 'review-moved', 'review-seen');
     e.removeAttribute('data-review-key');
+    e.removeAttribute('data-review-old');
+    e.removeAttribute('data-review-lines');
     if (e.getAttribute('title')?.startsWith('Moved')) e.removeAttribute('title');
   }
 }
@@ -102,6 +105,17 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
     }
   }
   const moves = findMoves(old, current, gaps); // Task 69: new index -> old index
+  // Task 72: the old source and its lines, kept on the marks for "Copy changes".
+  const srcOf = (bs: Block[]) => bs.map((b) => baseline.slice(b.sourceStart, b.sourceEnd)).join('\n\n');
+  const linesOf = (bs: Block[]) => {
+    const a = lineAt(baseline, bs[0].sourceStart), z = lineAt(baseline, bs[bs.length - 1].sourceEnd);
+    return a === z ? `line ${a}` : `lines ${a}-${z}`;
+  };
+  const keepOld = (el: Element | undefined, bs: Block[]) => {
+    if (!el || !bs.length) return;
+    el.setAttribute('data-review-old', srcOf(bs));
+    el.setAttribute('data-review-lines', linesOf(bs));
+  };
   const movedOld = new Set(moves.values());
   let pi = 0;
   let pj = 0;
@@ -117,6 +131,7 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
         const where = sectionOf(old, from);
         els[k]?.setAttribute('title', where ? `Moved from \u201C${where}\u201D` : 'Moved from further away');
         if (old[from].key !== current[k].key) markWords(renderBlocks([old[from]], 'fast', base).children[0], els[k]);
+        keepOld(els[k], [old[from]]);
         sum.moved++;
         continue;
       }
@@ -125,6 +140,10 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
     }
     if (replaced) sum.changed += fresh.length;
     else sum.added += fresh.length;
+    if (replaced) { // block for block: each its own old text; otherwise the first new block carries the group's
+      if (gone.length === fresh.length) fresh.forEach((k, x) => keepOld(els[k], [gone[x]]));
+      else keepOld(els[fresh[0]], gone);
+    }
     // Where a moved block used to be: a margin marker that goes to where it is now.
     for (let k = pi; k < i; k++) {
       if (!movedOld.has(k)) continue;
@@ -167,6 +186,7 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
       }
       ghost.setAttribute('aria-label', 'Removed since you last read');
       ghost.setAttribute('data-review-key', `-${gone.map((b) => b.key).join(' ')}`);
+      keepOld(ghost, gone);
       ghost.append(label, body);
       root.insertBefore(ghost, els[fresh[0] ?? j] ?? els[pj] ?? null); // before what replaced it (or where it was)
     }

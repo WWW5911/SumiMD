@@ -60,7 +60,7 @@ export function goTo(el: Element): void {
 }
 
 /** Task 66: per-change "seen", owned by main.ts (per document, stored beside the baseline). */
-export interface SeenHooks { isSeen(key: string): boolean; toggle(key: string): void }
+export interface SeenHooks { isSeen(key: string): boolean; toggle(key: string): void; copy?(): void }
 
 export function bindChanges(root: () => Element | null | undefined, doc: Document = document, seen?: SeenHooks) {
   let follow = localStorage.getItem(KEY) === '1';
@@ -121,6 +121,15 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
       toggle.setAttribute('aria-pressed', String(follow));
     });
     head.append(h, toggle);
+    if (seen?.copy && list.length) { // Task 72: the review as text, for a PR / a chat / the agent
+      const c = doc.createElement('button');
+      c.type = 'button';
+      c.className = 'copy-changes';
+      c.textContent = 'Copy changes';
+      c.title = 'Every change with its section, lines, before and after, as text';
+      c.addEventListener('click', () => seen.copy!());
+      head.insertBefore(c, toggle);
+    }
     const ul = doc.createElement('ul');
     const { of } = sectionsOf(root()); // Task 70: entries under the heading of their section
     let section: HTMLElement | null | undefined;

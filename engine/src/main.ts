@@ -45,6 +45,7 @@ import { bindHelp, showShortcuts } from './help';
 import { versionControl, Versions, type Compare } from './versions';
 import { clearFolds, foldUnchanged } from './fold';
 import { bindSideBySide, closeSideBySide, openSideBySide } from './sbs';
+import { changeReport } from './report';
 
 bindSideBySide(); // Task 71
 const tabs = new Tabs(document.getElementById('doc')!, (fresh) => {
@@ -173,6 +174,14 @@ const baselines = new Map<string, string>();
 const seen = new Map<string, Set<string>>();
 const saveSeen = (path: string) => postEvent('seen-save', JSON.stringify({ path, seen: [...(seen.get(path) ?? [])] }));
 const changes = bindChanges(() => active()?.root, document, {
+  copy: () => { // Task 72: Copy changes (the comments too, if any)
+    const tab = active();
+    if (!tab?.path) return;
+    const since = tab.root.querySelector('.review-bar span')?.textContent?.split(' \u00B7 ')[0] ?? 'Since you last read';
+    const list = notes.get(tab.path);
+    const comments = list?.length ? promptText(tab.path, tab.markdown, tab.blocks, place(list, tab.blocks)) : undefined;
+    postEvent('copy-text', changeReport({ path: tab.path, markdown: tab.markdown, blocks: tab.blocks, root: tab.root }, since, comments));
+  },
   isSeen: (k) => !!active() && (seen.get(active()!.path)?.has(k) ?? false),
   toggle: (k) => {
     const tab = active();

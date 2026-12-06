@@ -592,6 +592,10 @@ li.rv-del-item { list-style-type: "−  "; }
   background: color-mix(in srgb, var(--alert-caution) 10%, transparent); }
 body.with-sbs .review-bar { display: none; }
 @media print { .sbs { display: none !important; } }
+/* Task 72 */
+.copy-changes { font: 600 11px var(--font-ui); padding: 2px 8px; margin-left: auto; margin-right: 6px; border: 1px solid var(--rule); border-radius: 6px;
+  color: var(--fg); background: none; cursor: pointer; }
+.copy-changes:hover, .copy-changes:focus-visible { border-color: var(--accent); }
 /* Task 70: change counts in the outline; section headings in the change list. */
 .outline li { position: relative; }
 .ol-changes { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;

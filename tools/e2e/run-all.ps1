@@ -2036,6 +2036,29 @@ Check 'sbs-71' {
     "rows same/changed/removed/same/added, aligned; 'two weeks' new right, 'a week' struck left; no sideways scroll at 1280 px / 200 %; Esc"
   } finally { $null = Js $app 'localStorage.removeItem("mdv.zoom"); true'; Stop-App $app }
 }
+Check 'copy-changes-72' {
+  # Task 72: "Copy changes" hands the review on as text: sections, kinds, exact lines in a CRLF file, word changes as
+  # ~~old~~ **new**, removed text quoted. (The text the page hands the host is compared; the host only puts it on the
+  # clipboard, as for every other copy - copy-17 covers that path.)
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $doc = "$Run\copy72.md"
+  $v1 = (@('# Plan', '', '## Steps', '', 'Keep the old scheduler for a week.', '', 'Middle stays.', '', 'This paragraph goes away.', '', '## Risks', '', 'Queues may be slow.', '') -join "`r`n")
+  $v2 = (@('# Plan', '', '## Steps', '', 'Keep the old scheduler for two weeks.', '', 'Middle stays.', '', '## Risks', '', 'Queues may be slow.', '', 'A brand new risk appears here.', '') -join "`r`n")
+  [IO.File]::WriteAllText($doc, $v1, $utf8)
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    if (Js $app 'document.querySelector("nav.related").hidden') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+f' }
+    Start-Sleep -Milliseconds 700
+    [IO.File]::WriteAllText($doc, $v2, $utf8)
+    Assert (Wait-Until { Js $app '!!document.querySelector(".rel-changes .copy-changes")' } 8000) "no Copy changes button"
+    $null = Js $app 'window.__sent = []; window.HybridWebView.SendRawMessage = (m) => window.__sent.push(JSON.parse(m)); document.querySelector(".rel-changes .copy-changes").click(); true'
+    $text = Js $app 'window.__sent.find((m) => m.kind === "copy-text")?.data ?? ""'
+    $expected = (@("Changes in $doc (since you last read): 3 changes", '', '## Steps', '', '1. Changed (line 5)', '   Keep the old scheduler for ~~a week~~ **two weeks**.', '', '2. Removed (was line 9)', '> This paragraph goes away.', '', '## Risks', '', '3. New (line 13)', '> A brand new risk appears here.', '') -join "`n")
+    Assert ($text -ceq $expected) "copied text differs:`n$text`n--- expected ---`n$expected"
+    "3 changes under Steps / Risks, lines 5 / was 9 / 13 (CRLF), ~~a week~~ **two weeks**, removed text quoted"
+  } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"
