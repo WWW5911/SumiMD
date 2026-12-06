@@ -1,0 +1,79 @@
+# MdViewerr — what it is and what it does
+
+*As of 2026-12-06 (after Phase 8). Every item below is in the app today and covered by tests unless marked otherwise;
+`tasks/todo.md` holds the details and the evidence.*
+
+**In one line:** a Windows Markdown reader for documents that change under you — written by AI agents, colleagues or
+commits — that shows what changed, renders math, references and CJK properly, and never sends anything off the machine.
+
+**What it is not:** an editor (it never writes your Markdown; *Open in VS Code* is one key away), a notes app, or a
+cloud service.
+
+## 1. Reviewing changes (the core)
+
+| Feature | What you get |
+|---|---|
+| Live reload that keeps your place | An outside edit re-renders only the blocks that changed; the reading position stays put. |
+| Changes since you last read | Reopen a file and the blocks changed since you last read it are marked: new (green), changed (amber, earlier text one click away), removed (a "−" marker that opens to the old text). Kept per file on this computer only. |
+| A file written while it's open | An agent writing to an open document shows up as changes against the version first shown. |
+| Change list | "Changes · n" in the side panel; F7 / Shift+F7 step through them; changes also plot on the document spine. |
+| Follow | Keeps the newest change in view while an agent is still writing (off by default; never moves while you select). |
+| Mark as read | Accepts what you've seen: the next review starts from this version. |
+| Comments → prompt | Comment on blocks (Ctrl+Shift+A), then **Copy as prompt**: file, exact line ranges, quoted source and comment for each — ready to paste back to the agent. Comments live beside the review data, never in the file; outdated ones are flagged. |
+| Background tabs | An "updated" dot until you look at them. |
+
+## 2. Reading
+
+- **Markdown:** CommonMark + GFM (tables, task lists, strikethrough, autolinks), footnotes, YAML front matter as a
+  metadata card, GitHub alerts and Obsidian callouts (foldable), `==highlight==`, sub/superscript, emoji shortcodes,
+  definition lists, heading anchors.
+- **Code:** syntax highlighting (CodeMirror 6), a Copy button per block.
+- **Math:** KaTeX by default; MathJax ("exact layout", Ctrl+Shift+M) for full LaTeX coverage; screen-reader MathML.
+- **Cross-references:** pandoc-crossref style `{#eq:…}`, `{#fig:…}`, `{#tbl:…}` numbered, `@eq:…` linked.
+- **CJK:** automatic CJK–Latin spacing, punctuation trimming, strict line breaks, no stray space at a line break inside
+  a Chinese sentence; Big5 / GB18030 / Shift-JIS / UTF-16 detected (*Fix garbled text…* to choose, remembered per file).
+- **Obsidian vaults (read-only):** wikilinks resolved Obsidian's way, `![[note#section]]` embeds that stay inside the
+  vault, tags, backlinks.
+- **Large files:** no size cap; a 5 MB file paints its first screen fast, then completes.
+- **Navigation:** outline (Ctrl+Shift+O), related files — links, backlinks, this folder (Ctrl+Shift+F), find with
+  match count and ticks (Ctrl+F), tabs (Ctrl+Tab, Ctrl+W), recent files on the welcome screen.
+- **Comfort:** light / dark (follows Windows), text size 50–300 % (Ctrl+= / Ctrl+-), keyboard-shortcuts sheet (F1).
+
+## 3. Sharing out
+
+- Print (Ctrl+P), **PDF** with a settings dialog, **standalone HTML** (works offline), **long PNG**, **Word (.docx)**
+  with native equations — no Pandoc needed.
+- **Copy for Word / Outlook:** formulas as MathML, coloured code, bordered tables, images inlined.
+- Copy as Markdown (exact source slice), copy a formula as LaTeX.
+- **Open in VS Code** at the line you're reading (Ctrl+E, when VS Code is installed).
+
+## 4. Safe by default
+
+- **No network access at all, no telemetry.** Web images aren't fetched; links open in your browser only on a click.
+- Links and images stay inside the document's folder or project (repo / vault root); network paths are never read;
+  an image outside is a placeholder until you load it once or trust its folder.
+- Every block sanitized, a strict content security policy behind it, tested with hostile Markdown and TeX.
+- **Never modifies your files.** What it remembers (recent files, what you last read, comments, trusted folders,
+  encodings) is listed in `docs/PRIVACY.md`, with how to clear each.
+
+## 5. Friendly to beginners (Phase 8)
+
+Plain-language errors and menu names, never a blank or silent window, a message for every link or drop it can't
+handle (with *Show in folder* for local non-Markdown files), missing images and links named before you click,
+many tabs that stay usable, recent files you can tell apart and tidy.
+
+## 6. Accessibility
+
+Keyboard-only use of every panel, the standard tab pattern, named controls, Windows High Contrast, reduced motion,
+zoom with panels that become pop-overs. Notes for a conformance report: `docs/ACCESSIBILITY.md` (a Narrator
+walkthrough is still to do).
+
+## 7. Platform
+
+Windows 10 1809+ / 11, x64; .NET MAUI + WinUI 3 with WebView2; self-contained zip (87 MB). Unsigned, no installer or
+auto-update yet.
+
+## Not yet
+
+Git compare (Task 45, waiting on a decision), citations (Task 46, new dependencies), Mermaid diagrams, editing,
+a folder tree, signing / installer / auto-update, macOS.
