@@ -14,6 +14,7 @@ export const SHORTCUTS: ReadonlyArray<{ group: string; items: ReadonlyArray<[key
     ['Ctrl+Shift+O', 'Show or hide the outline (the list of headings)'],
     ['Ctrl+Shift+F', 'Show or hide related files (links, backlinks, this folder)'],
     ['F7 / Shift+F7', 'Next / previous change since you last read'],
+    ['Ctrl+F7', 'Open the newest file that changed in this folder'],
   ] },
   { group: 'Read', items: [
     ['Ctrl+= / Ctrl+-', 'Bigger / smaller text (also Ctrl+mouse wheel)'],

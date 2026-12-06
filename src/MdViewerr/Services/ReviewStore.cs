@@ -20,6 +20,9 @@ public sealed class ReviewStore(string dir)
 	string FileFor(string path) =>
 		Path.Combine(dir, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToLowerInvariant())))[..32] + ".md");
 
+	/// <summary>Task 67: is there a baseline for <paramref name="path"/> (cheap: no read, no exception)?</summary>
+	public bool Has(string path) => File.Exists(FileFor(path));
+
 	public string? Load(string path)
 	{
 		try { return File.ReadAllText(FileFor(path)); }

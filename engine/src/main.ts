@@ -66,6 +66,13 @@ bindMissingImages(); // Task 56
 const outline = bindOutline(() => active()?.root ?? null);
 const copy = bindCopy();
 const related = bindRelated();
+// Task 67: Ctrl+F7 opens the newest file the agent touched (under this document's root).
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'F7' || !e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  const next = related.nextChanged();
+  if (next) postEvent('open-related', next);
+});
 const spine = bindSpine(() => active()?.root ?? null, { outline: () => outline.toggle(), related: () => related.toggle() });
 const drop = bindDropOverlay();
 (window as unknown as { __mdvDrop: typeof drop }).__mdvDrop = drop; // tools/e2e reads the overlay latency

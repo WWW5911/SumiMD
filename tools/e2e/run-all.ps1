@@ -1882,6 +1882,36 @@ Check 'seen-66' {
     "first change + Space x2 -> 2 of 3 seen (faded); list check -> all seen, Mark as read highlighted; stored beside the baseline; re-edited -> new again"
   } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
 }
+Check 'changed-files-67' {
+  # Task 67: while plan.md is open, an agent writes three other files in its folder: b.md (read earlier in the app, so
+  # it has a baseline -> "+1 -1"), a.md and c.md (never read -> "new to you"). The related panel lists them newest first;
+  # Ctrl+F7 opens the newest; once read, a file leaves the list.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $dir = "$Run\p67"; New-Item -ItemType Directory $dir -Force | Out-Null
+  [IO.File]::WriteAllText("$dir\plan.md", "# Plan`n`nSee [b](b.md).`n", $utf8)
+  foreach ($n in 'a', 'b', 'c') { [IO.File]::WriteAllText("$dir\$n.md", "# $n`n`nfirst version`n", $utf8) }
+  $app = Start-App $Exe $Run "$dir\plan.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    if (Js $app 'document.querySelector("nav.related").hidden') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+f' }
+    # Read b.md in the app (open, then close: leaving counts as read -> a baseline).
+    $null = Js $app "window.HybridWebView.SendRawMessage(JSON.stringify({ kind: 'doc-link', data: 'b.md' })); true"
+    Assert (Wait-Until { (Js $app 'document.querySelector("#doc h1")?.textContent') -eq 'b' } 5000) "b.md did not open"
+    $null = Invoke-Cdp $app 'key' 'ctrl+w'
+    Assert (Wait-Until { (Js $app 'document.querySelector("#doc h1")?.textContent') -eq 'Plan' } 5000) "back to plan.md failed"
+    foreach ($n in 'a', 'b', 'c') { [IO.File]::WriteAllText("$dir\$n.md", "# $n`n`nsecond version`n", $utf8); Start-Sleep -Milliseconds 400 }
+    $rows = 'JSON.stringify([...document.querySelectorAll(".rel-changed button.rel")].map((b) => b.childNodes[b.childNodes.length - 2]?.textContent + "|" + (b.querySelector(".rel-detail")?.textContent ?? "")))'
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll(".rel-changed button.rel").length') -eq 3 } 8000) "changed files not listed: $(Js $app $rows)"
+    $list = @((Js $app $rows) | ConvertFrom-Json | ForEach-Object { $_ })
+    Assert (($list -join ',') -eq ('c.md|new to you,b.md|+1 ' + [char]0x2212 + '1,a.md|new to you')) "changed files: $($list -join ', ')"
+    Assert ((Js $app 'document.querySelector(".rel-changed h2").textContent') -like 'Changed files*3') "no 'Changed files' heading"
+    $null = Invoke-Cdp $app 'key' 'ctrl+f7'
+    Assert (Wait-Until { (Js $app 'document.querySelector("#doc h1")?.textContent') -eq 'c' } 5000) "Ctrl+F7 did not open the newest changed file"
+    $null = Invoke-Cdp $app 'key' 'ctrl+tab'   # leave c.md: it counts as read
+    Assert (Wait-Until { -not ((Js $app $rows) -like '*c.md*') -and (Js $app 'document.querySelectorAll(".rel-changed button.rel").length') -eq 2 } 8000) "c.md still listed after reading it: $(Js $app $rows)"
+    "c.md new / b.md +1 -1 / a.md new, newest first; Ctrl+F7 opens c.md; read -> off the list"
+  } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

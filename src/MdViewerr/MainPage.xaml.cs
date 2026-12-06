@@ -124,6 +124,40 @@ public partial class MainPage : ContentPage
 	readonly HashSet<string> _sessionImages = new(StringComparer.OrdinalIgnoreCase);
 	readonly HashSet<string> _blockedImages = new(StringComparer.OrdinalIgnoreCase);
 	readonly HashSet<string> _offeredFolders = new(StringComparer.OrdinalIgnoreCase); // Task 57: what "Show in folder" may show
+	// Task 67: Markdown files written under an open document's root this session (watched), and the watchers.
+	readonly Dictionary<string, DateTime> _written = new(StringComparer.OrdinalIgnoreCase);
+	readonly Dictionary<string, FileSystemWatcher> _rootWatchers = new(StringComparer.OrdinalIgnoreCase);
+	CancellationTokenSource? _writtenDebounce;
+
+	/// <summary>Watch every root that has an open document (and only those): a write there may be the agent's.</summary>
+	void WatchRoots()
+	{
+		var roots = _docs.Values.Select(d => d.Root).ToHashSet(StringComparer.OrdinalIgnoreCase);
+		foreach (var r in _rootWatchers.Keys.Where(r => !roots.Contains(r)).ToList()) { _rootWatchers[r].Dispose(); _rootWatchers.Remove(r); }
+		foreach (var r in roots.Where(r => !_rootWatchers.ContainsKey(r) && Directory.Exists(r)))
+		{
+			try
+			{
+				var w = new FileSystemWatcher(r) { IncludeSubdirectories = true, NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName };
+				void Hit(string? p)
+				{
+					if (p is null || !DocumentLoader.Extensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase)) return;
+					var full = Path.GetFullPath(p);
+					lock (_written) _written[full] = DateTime.UtcNow;
+					if (full.Equals(_active, StringComparison.OrdinalIgnoreCase)) return; // its own watcher already refreshes the panel
+					var cts = new CancellationTokenSource();
+					Interlocked.Exchange(ref _writtenDebounce, cts)?.Cancel();
+					_ = Task.Delay(600, cts.Token).ContinueWith(_ => MainThread.BeginInvokeOnMainThread(UpdateRelated), cts.Token, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+				}
+				w.Changed += (_, e) => Hit(e.FullPath);
+				w.Created += (_, e) => Hit(e.FullPath);
+				w.Renamed += (_, e) => Hit(e.FullPath);
+				w.EnableRaisingEvents = true;
+				_rootWatchers[r] = w;
+			}
+			catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException) { /* no list of touched files for this root */ }
+		}
+	}
 
 	bool ImageAllowed(string canonical)
 	{
@@ -204,6 +238,7 @@ public partial class MainPage : ContentPage
 		_active = full;
 		Send(od, focus: true);
 		Remember(full);
+		WatchRoots(); // Task 67
 	}
 
 	void Remember(string path)
@@ -229,8 +264,13 @@ public partial class MainPage : ContentPage
 			var folder = RelatedFiles.Folder(root, path);
 			if (cts.IsCancellationRequested) return;
 			SendRelated(new RelatedMessage(path, links, null, folder), cts);
+			// Task 67: the files the agent touched under this root (differ from what was last read, or written while open).
+			Dictionary<string, DateTime> written;
+			lock (_written) written = new(_written, StringComparer.OrdinalIgnoreCase);
+			var changed = ChangedFiles.Find(root, path, f => _review.Has(f) ? _review.Load(f) : null, written, RelatedFiles.TryRead, cts.Token);
+			SendRelated(new RelatedMessage(path, links, null, folder, changed), cts);
 			var back = RelatedFiles.Backlinks(root, path, RelatedFiles.TryRead, cts.Token);
-			SendRelated(new RelatedMessage(path, links, back, folder), cts);
+			SendRelated(new RelatedMessage(path, links, back, folder, changed), cts);
 		}, cts.Token).ContinueWith(t => System.Diagnostics.Debug.WriteLine($"[related] {t.Exception?.GetBaseException().Message}"),
 			TaskContinuationOptions.OnlyOnFaulted);
 	}
@@ -244,6 +284,7 @@ public partial class MainPage : ContentPage
 			foreach (var e in list ?? []) { if (e.Kind == "md" && !e.Missing) allowed.Add(e.Path); Collect(e.Children); }
 		}
 		Collect(m.Links); Collect(m.Backlinks); Collect(m.Folder);
+		foreach (var e in m.Changed ?? []) allowed.Add(e.Path); // Task 67
 		_relatedAllowed = allowed;
 		Web.SendRawMessage(BridgeJson.Serialize(m));
 	});
@@ -339,6 +380,7 @@ public partial class MainPage : ContentPage
 		if (!_docs.Remove(path, out var od)) return;
 		MarkRead(od);
 		od.Watcher?.Dispose();
+		WatchRoots(); // Task 67: a root with no document left isn't watched
 		if (_docs.Count == 0)
 		{
 			_active = "";

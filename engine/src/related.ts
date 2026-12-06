@@ -12,7 +12,8 @@ import { peekable, PANEL_QUERY } from './peek';
 export interface RelatedEntry {
   path: string;
   label: string;
-  kind: 'md' | 'image';
+  kind: 'md' | 'image' | 'changed';
+  detail?: string; // Task 67: "+3 −1" / "new to you"
   missing?: boolean;
   seen?: boolean;
   children?: RelatedEntry[];
@@ -24,11 +25,12 @@ export interface RelatedMessage {
   links: RelatedEntry[];
   backlinks: RelatedEntry[] | null;
   folder: RelatedEntry[];
+  changed?: RelatedEntry[]; // Task 67: files under the root changed since read / written while open, newest first
 }
 
 const KEY = 'mdv.related';
 
-export function bindRelated(doc: Document = document): { show(m: RelatedMessage): void; toggle(): void; reveal(): void; setChanges(...sections: (HTMLElement | null | undefined)[]): void } {
+export function bindRelated(doc: Document = document): { show(m: RelatedMessage): void; toggle(): void; reveal(): void; nextChanged(): string | undefined; setChanges(...sections: (HTMLElement | null | undefined)[]): void } {
   const nav = doc.createElement('nav');
   nav.className = 'related';
   nav.setAttribute('aria-label', 'Related files');
@@ -52,7 +54,7 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
     const name = e.label.split('/').pop()!;
     const dir = e.label.slice(0, -name.length);
     let el: HTMLElement;
-    if (e.kind === 'md' && !e.missing && e.path !== current) {
+    if ((e.kind === 'md' || e.kind === 'changed') && !e.missing && e.path !== current) {
       el = doc.createElement('button');
       (el as HTMLButtonElement).type = 'button';
       el.dataset.path = e.path;
@@ -68,6 +70,13 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
       el.append(d);
     }
     el.append(name);
+    if (e.detail) { // Task 67
+      const d = doc.createElement('span');
+      d.className = 'rel-detail';
+      d.textContent = e.detail;
+      el.append(d);
+      el.title = `${e.label} · ${e.detail}`;
+    }
     li.append(el);
     if (e.children?.length) {
       const ul = doc.createElement('ul');
@@ -88,8 +97,25 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
     return [h, body];
   };
 
-  const paint = () => {
+  /** A repaint keeps the keyboard focus (Task 67: the panel refreshes when files change around the reader). */
+  const keepFocus = (render: () => void) => {
+    const a = doc.activeElement;
+    if (!(a instanceof HTMLElement) || !nav.contains(a)) return render();
+    const path = a.dataset.path;
+    const sel = a.className ? `${a.tagName.toLowerCase()}.${a.className.trim().split(/\s+/).join('.')}` : a.tagName.toLowerCase();
+    const index = [...nav.querySelectorAll(sel)].indexOf(a);
+    render();
+    const again = path ? [...nav.querySelectorAll<HTMLElement>('[data-path]')].find((e) => e.dataset.path === path) : nav.querySelectorAll<HTMLElement>(sel)[index];
+    again?.focus({ preventScroll: true });
+  };
+
+  const paint = () => keepFocus(paintNow);
+  const paintNow = () => {
     if (!last) return nav.replaceChildren(...changes);
+    const touched = doc.createElement('section'); // Task 67: what the agent touched, first
+    touched.className = 'rel-changed';
+    if (last.changed?.length) touched.append(...section(`Changed files · ${last.changed.length}`, last.changed, last.path, ''));
+    else touched.hidden = true;
     const top = doc.createElement('section');
     top.className = 'rel-top';
     // Empty sections are left out (no filler text); backlinks still say they're being looked for.
@@ -99,7 +125,7 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
     const bottom = doc.createElement('section');
     bottom.className = 'rel-bottom';
     bottom.append(...section('This folder', last.folder, last.path, 'No Markdown files'));
-    nav.replaceChildren(...changes, top, bottom);
+    nav.replaceChildren(...changes, touched, top, bottom);
   };
 
   nav.addEventListener('click', (e) => {
@@ -108,6 +134,10 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
   });
 
   const api = {
+    /** Task 67: Ctrl+F7 — the newest changed file. */
+    nextChanged(): string | undefined {
+      return last?.changed?.[0]?.path;
+    },
     show(m: RelatedMessage) {
       last = m;
       paint();
@@ -146,11 +176,13 @@ export function parseRelated(m: unknown): RelatedMessage | null {
   const r = m as Partial<RelatedMessage> | null;
   const ok = (e: unknown): e is RelatedEntry => {
     const x = e as RelatedEntry;
-    return !!x && typeof x.path === 'string' && typeof x.label === 'string' && (x.kind === 'md' || x.kind === 'image')
+    return !!x && typeof x.path === 'string' && typeof x.label === 'string' && (x.kind === 'md' || x.kind === 'image' || x.kind === 'changed')
+      && (x.detail === undefined || typeof x.detail === 'string')
       && (x.children === undefined || (Array.isArray(x.children) && x.children.every(ok)));
   };
   const list = (l: unknown) => Array.isArray(l) && l.every(ok);
   if (r?.type !== 'related' || typeof r.path !== 'string' || !list(r.links) || !list(r.folder)) return null;
   if (r.backlinks !== null && !list(r.backlinks)) return null;
-  return { type: 'related', path: r.path, links: r.links!, backlinks: r.backlinks ?? null, folder: r.folder! };
+  if (r.changed !== undefined && !list(r.changed)) return null;
+  return { type: 'related', path: r.path, links: r.links!, backlinks: r.backlinks ?? null, folder: r.folder!, ...(r.changed ? { changed: r.changed } : {}) };
 }

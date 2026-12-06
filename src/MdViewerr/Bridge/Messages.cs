@@ -44,7 +44,8 @@ public sealed record CopyRequest(string Format)
 /// background scan runs; a second message fills it in.
 /// </summary>
 public sealed record RelatedMessage(string Path, IReadOnlyList<MdViewerr.Services.RelatedEntry> Links,
-	IReadOnlyList<MdViewerr.Services.RelatedEntry>? Backlinks, IReadOnlyList<MdViewerr.Services.RelatedEntry> Folder)
+	IReadOnlyList<MdViewerr.Services.RelatedEntry>? Backlinks, IReadOnlyList<MdViewerr.Services.RelatedEntry> Folder,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<MdViewerr.Services.RelatedEntry>? Changed = null)
 {
 	public string Type => "related";
 }

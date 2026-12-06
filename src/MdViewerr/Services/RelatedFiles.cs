@@ -10,6 +10,8 @@ public sealed record RelatedEntry(string Path, string Label, string Kind)
 	/// <summary>Already listed higher up (a cycle or a second link): not expanded again.</summary>
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Seen { get; init; }
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<RelatedEntry>? Children { get; init; }
+	/// <summary>Task 67: for a changed file, "+3 −1" or "new to you".</summary>
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Detail { get; init; }
 }
 
 /// <summary>

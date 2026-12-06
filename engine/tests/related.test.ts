@@ -79,3 +79,31 @@ describe('related message validation', () => {
     expect(parseRelated({ ...msg, backlinks: 'nope' })).toBeNull();
   });
 });
+
+describe('changed files (Task 67)', () => {
+  it('listed first with their detail; a refresh keeps the keyboard focus', () => {
+    document.body.innerHTML = '';
+    window.HybridWebView = { SendRawMessage: send };
+    const r = bindRelated();
+    const changed: RelatedMessage = { ...msg, changed: [{ path: 'C:/r/b.md', label: 'b.md', kind: 'changed', detail: '+1 \u22121' }] };
+    expect(parseRelated(JSON.parse(JSON.stringify(changed)))).toEqual(changed);
+    r.show(changed);
+    const b = [...document.querySelectorAll<HTMLButtonElement>('.rel-changed button')].find((x) => x.dataset.path === 'C:/r/b.md')!;
+    expect(b.querySelector('.rel-detail')!.textContent).toBe('+1 \u22121');
+    expect(r.nextChanged()).toBe('C:/r/b.md');
+    b.focus();
+    r.show({ ...changed }); // the host refreshed the panel
+    expect((document.activeElement as HTMLElement).dataset.path).toBe('C:/r/b.md');
+    const item = document.createElement('button');
+    item.className = 'rel change';
+    const box = document.createElement('section');
+    box.append(item);
+    r.setChanges(box);
+    item.focus();
+    const item2 = item.cloneNode() as HTMLButtonElement;
+    const box2 = document.createElement('section');
+    box2.append(item2);
+    r.setChanges(box2);
+    expect(document.activeElement).toBe(item2);
+  });
+});
