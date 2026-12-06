@@ -387,6 +387,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
 /* Images: a soft frame, centred, never wider than the column. */
 img { display: block; margin-inline: auto; border-radius: var(--radius); }
 p img { display: inline; }
+img[hidden] { display: none; } /* a missing / refused image's placeholder stands in its place (the rules above beat [hidden]) */
 
 /* Footnotes: set apart, small, numbered quietly. */
 .footnotes { margin-top: 2.5em; padding-top: 1em; border-top: 1px solid var(--rule); font-size: 0.86em; }

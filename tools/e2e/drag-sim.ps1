@@ -2,9 +2,10 @@
 # onto the target window. Moves the user's mouse for ~3 s, then puts it back.
 # SAFETY: drops only if the window under the cursor belongs to the target's process;
 # otherwise Esc cancels the drag (it once landed on Windows Terminal and pasted a path).
-#   powershell -STA -File drag-sim.ps1 -File <path> -TargetHwnd <hwnd> [-QuickExit]
+#   powershell -STA -File drag-sim.ps1 -File <path> -TargetHwnd <hwnd> [-More "<path>|<path>"] [-QuickExit]
 # -QuickExit: the source process exits ~30 ms after the drop (crash regression for the target).
-param([string]$File, [long]$TargetHwnd, [switch]$QuickExit)
+# -More: further files in the same drag ('|'-separated; -File can't carry an array on the command line).
+param([string]$File, [long]$TargetHwnd, [switch]$QuickExit, [string]$More = "")
 Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing @"
 using System; using System.Drawing; using System.Threading; using System.Windows.Forms; using System.Runtime.InteropServices;
 public static class MdvDrag {
@@ -34,7 +35,7 @@ public static class MdvDrag {
     POINT p; GetCursorPos(out p); uint pid; GetWindowThreadProcessId(WindowFromPoint(p), out pid); return pid == targetPid;
   }
 
-  public static string Run(string file, IntPtr target, bool quickExit) {
+  public static string Run(string[] files, IntPtr target, bool quickExit) {
     SetProcessDPIAware();
     POINT home; GetCursorPos(out home);
     RECT r; GetWindowRect(target, out r);
@@ -45,7 +46,7 @@ public static class MdvDrag {
     var form = new Form { FormBorderStyle = FormBorderStyle.None, TopMost = true, ShowInTaskbar = false,
       StartPosition = FormStartPosition.Manual, Location = new Point(40, 40), Size = new Size(140, 60), BackColor = Color.Orange };
     form.MouseDown += (s, e) => {
-      var effect = form.DoDragDrop(new DataObject(DataFormats.FileDrop, new[] { file }), DragDropEffects.Copy | DragDropEffects.Link | DragDropEffects.Move);
+      var effect = form.DoDragDrop(new DataObject(DataFormats.FileDrop, files), DragDropEffects.Copy | DragDropEffects.Link | DragDropEffects.Move);
       result = "effect=" + effect;
     };
     Action restore = () => {
@@ -74,4 +75,5 @@ public static class MdvDrag {
   }
 }
 "@
-[MdvDrag]::Run($File, [IntPtr]$TargetHwnd, [bool]$QuickExit)
+$files = @($File) + @($More.Split('|') | Where-Object { $_ })
+[MdvDrag]::Run([string[]]$files, [IntPtr]$TargetHwnd, [bool]$QuickExit)

@@ -1543,7 +1543,7 @@ Check 'images-56' {
     $r = (Js $app 'JSON.stringify([...document.querySelectorAll("#doc .img-missing")].map(b => [b.querySelector(".img-blocked-why").textContent, b.querySelector("code").textContent, b.getBoundingClientRect().height > 0]))') | ConvertFrom-Json
     Assert ($r[0][0] -eq 'Image not found' -and $r[0][1] -like '*logo.png' -and $r[0][2]) "local: $($r[0] -join ' | ')"
     Assert ($r[1][0] -like 'Web image*' -and $r[1][1] -eq 'https://example.com/chart.png') "web: $($r[1] -join ' | ')"
-    Assert ((Js $app '[...document.querySelectorAll("#doc img")].every(i => i.hidden)') -eq $true) "a broken <img> is still visible"
+    Assert ((Js $app '[...document.querySelectorAll("#doc img")].every(i => i.hidden && i.getClientRects().length === 0)') -eq $true) "a broken <img> is still on screen (hidden but displayed: found in the Phase 8 walkthrough)"
     "logo.png -> 'Image not found $($r[0][1])'; web image -> not loaded (offline)"
   } finally { Stop-App $app }
 }
@@ -1787,7 +1787,21 @@ Check 'signoff-2-drag-drop' -SkipReason $mouseSkip -Body {
     Start-Sleep -Seconds 2
     Assert (-not $app.Process.HasExited) ("app crashed when the drag source vanished, exit 0x{0:X8}" -f $app.Process.ExitCode)
   } finally { Stop-App $app }
-  "real drag opens the file (overlay after $script:dragLatency ms); survives the source vanishing"
+  # Task 55 (checkpoint): a drop with no Markdown file says why; two Markdown files open in two tabs.
+  $app = Start-App $Exe $Run
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc .welcome")' } 15000
+    # Notices hide after 5 s, about when the drag tool returns: record them as they arrive.
+    $null = Js $app 'window.__notes = []; addEventListener("HybridWebViewMessageReceived", (e) => { try { const m = JSON.parse(e.detail?.message ?? "{}"); if (m.type === "notice") window.__notes.push(m.text); } catch {} }); true'
+    $r = powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$E2E\drag-sim.ps1" -File "$Run\secret.png" -TargetHwnd $app.Process.MainWindowHandle.ToInt64()
+    Assert ("$r" -notmatch 'CANCELLED') "drag cancelled by the safety guard: $r"
+    Assert (Wait-Until { Js $app '(window.__notes ?? []).some((t) => t.startsWith("MdViewerr opens Markdown files")) && document.querySelector(".notice")?.textContent.startsWith("MdViewerr opens Markdown files")' } 5000) "no notice for a drop without a Markdown file ($r)"
+    Assert ((Js $app '!!document.querySelector("#doc .welcome")') -eq $true) "a non-Markdown drop left the welcome screen"
+    $r = powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$E2E\drag-sim.ps1" -File "$Run\picked.md" -More "$Run\links.md" -TargetHwnd $app.Process.MainWindowHandle.ToInt64()
+    Assert ("$r" -notmatch 'CANCELLED') "drag cancelled by the safety guard: $r"
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll(".tab").length') -eq 2 } 8000) "two dropped Markdown files did not open two tabs ($r)"
+  } finally { Stop-App $app }
+  "real drag opens the file (overlay after $script:dragLatency ms); survives the source vanishing; a PNG drop -> notice; two files -> two tabs"
 }
 
 $perfSkip = if (-not $IncludePerf) { 'needs -IncludePerf' } elseif (-not $edge) { 'Microsoft Edge not found' } else { '' }
