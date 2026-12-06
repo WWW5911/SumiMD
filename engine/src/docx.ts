@@ -116,7 +116,7 @@ export function docxModel(root: Element, title: string, doc: Document = document
 
   const block = (el: Element, ctx: { quote: number; alert?: string }) => {
     const tag = el.tagName.toLowerCase();
-    if (el.matches('.review-bar, .review-deleted, .review-moved-from, .rv-del, .rv-fold')) return; // Task 42 / 63 / 68 review UI, not content
+    if (el.matches('.review-bar, .review-deleted, .review-moved-from, .review-added-mark, .rv-del, .rv-fold')) return; // Task 42 / 63 / 68 review UI, not content
     if (el.matches('.md-block')) { for (const c of el.children) block(c, ctx); return; }
     if (el.matches('.katex-display, .katex-block, .mdv-math-block')) {
       const k = el.querySelector('.katex') ?? el;

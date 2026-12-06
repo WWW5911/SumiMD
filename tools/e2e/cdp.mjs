@@ -130,6 +130,8 @@ if (cmd === 'eval') {
     if (motion === 'reduce') features.push({ name: 'prefers-reduced-motion', value: 'reduce' });
     if (motion === 'forced') features.push({ name: 'forced-colors', value: 'active' }); // Windows High Contrast, emulated
     await call('Emulation.setEmulatedMedia', { features });
+    // Task 74: "deuteranopia" / "protanopia" / "tritanopia" / "achromatopsia" simulate colour vision deficiencies.
+    if (['deuteranopia', 'protanopia', 'tritanopia', 'achromatopsia'].includes(motion)) await call('Emulation.setEmulatedVisionDeficiency', { type: motion });
     await new Promise((r) => setTimeout(r, 600)); // relayout + re-anchor
   }
   const r = await call('Page.captureScreenshot', { format: 'png' });

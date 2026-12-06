@@ -556,6 +556,19 @@ html.export-shot body.with-outline, html.export-shot body.with-related { --side:
   box-shadow: var(--review-shadow), var(--note-shadow, 0 0 0 0 transparent); }
 .md-block.review-added { background: color-mix(in srgb, var(--alert-tip) 5%, transparent); }
 .md-block.review-changed { --bar: var(--alert-warning); background: color-mix(in srgb, var(--alert-warning) 5%, transparent); }
+/* Task 74: kinds differ in shape, not only colour — new: bar + a "+" marker; changed: bar + a dashed frame; removed:
+   "−" marker; moved: double bar + "↷" (Task 69). Blocks clip what they draw outside themselves (content-visibility
+   implies paint containment), so the "+" is a zero-height sibling like the other markers; the frame is an outline
+   (the block's own decoration, not clipped). No layout either way. */
+.md-block.review-changed { outline: 1.5px dashed color-mix(in srgb, var(--alert-warning) 75%, transparent); outline-offset: 3px; }
+.review-added-mark { position: absolute; left: 0; right: 0; max-width: var(--measure); height: 0; margin: 0 auto; pointer-events: none; }
+.review-added-mark::before { content: "+"; position: absolute; left: -30px; top: 2px; width: 18px; height: 18px; border-radius: 50%;
+  font: 700 13px/18px var(--font-ui); text-align: center; color: var(--bg); background: var(--alert-tip); }
+@media print { .review-added-mark { display: none !important; } .md-block.review-changed { outline: none; } }
+html.export-shot .review-added-mark { display: none !important; }
+html.export-shot .md-block.review-changed { outline: none; }
+@media (forced-colors: active) { .md-block.review-changed { outline-color: CanvasText; }
+  .review-added-mark::before { forced-color-adjust: none; color: Canvas; background: CanvasText; } }
 /* Closed: out of the flow (absolute at its static position) — margins around it behave as if it weren't there. */
 .review-deleted { position: absolute; left: 0; right: 0; max-width: var(--measure); height: 0; margin: 0 auto; font-family: var(--font-ui); }
 .md-doc { position: relative; }

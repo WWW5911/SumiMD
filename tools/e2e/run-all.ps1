@@ -2094,6 +2094,40 @@ Check 'single-73' {
     Stop-App $app
   }
 }
+Check 'colorblind-74' {
+  # Task 74: every kind of change differs in shape, not only colour: new = solid bar + "+", changed = dashed bar,
+  # removed = "-" marker, moved = double bar + arrow marker, words underlined / struck (computed styles); the pill's
+  # tooltip and the shortcuts sheet explain them; screenshots under simulated deuteranopia / protanopia / tritanopia /
+  # achromatopsia, light and dark, for review.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $doc = "$Run\cb74.md"
+  $v1 = "# Plan`n`n## Steps`n`nFreeze the format first and record a run.`n`nUnchanged middle paragraph.`n`nThis paragraph will go away.`n`n## Risks`n`nThe old scheduler retries silently and the port must add retries.`n`nQueues may be slow.`n"
+  $v2 = "# Plan`n`n## Steps`n`nFreeze the format first and record two runs.`n`nUnchanged middle paragraph.`n`nThe old scheduler retries silently and the port must add retries.`n`n## Risks`n`nQueues may be slow.`n`nA brand new risk paragraph.`n"
+  [IO.File]::WriteAllText($doc, $v1, $utf8)
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    Start-Sleep -Milliseconds 700
+    [IO.File]::WriteAllText($doc, $v2, $utf8)
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .review-moved") && !!document.querySelector("#doc .review-added")' } 8000) "review kinds not all shown"
+    Start-Sleep -Milliseconds 400
+    $shape = (Js $app 'JSON.stringify((() => { const st = (sel, pseudo) => { const e = document.querySelector(sel); return e ? getComputedStyle(e, pseudo) : null; }; return {
+      changed: st("#doc .md-block.review-changed")?.outlineStyle === "dashed",
+      added: st("#doc .review-added-mark", "::before")?.content,
+      removed: st("#doc .review-deleted > summary", "::before")?.content,
+      moved: (st("#doc .md-block.review-moved")?.boxShadow.match(/px/g) ?? []).length >= 16,
+      movedFrom: st("#doc .review-moved-from", "::before")?.content,
+      ins: st("#doc ins.rv-ins")?.textDecorationLine, del: st("#doc .rv-del")?.textDecorationLine,
+      legend: document.querySelector("#doc .review-bar span").title }; })())') | ConvertFrom-Json
+    Assert ($shape.changed -and $shape.added -eq '"+"' -and $shape.removed -like '*' + [char]0x2212 + '*' -and $shape.moved -and $shape.movedFrom -like '*' + [char]0x21B7 + '*' -and $shape.ins -like '*underline*' -and $shape.del -like '*line-through*' -and $shape.legend -like '*dashed frame: changed*') "shapes: $($shape | ConvertTo-Json -Compress)"
+    $shots = Join-Path $Repo 'tools\design\out\task74'; New-Item -ItemType Directory $shots -Force | Out-Null
+    foreach ($scheme in 'light', 'dark') { foreach ($v in 'deuteranopia', 'protanopia', 'tritanopia', 'achromatopsia') { $null = Invoke-Cdp $app 'shot' "$shots\$v-$scheme.png|1280x800 $scheme $v" } }
+    $null = Invoke-Cdp $app 'key' 'f1'
+    Assert (Wait-Until { (Js $app '[...document.querySelectorAll("dialog.shortcuts h3")].some((h) => h.textContent === "Change marks")') -eq $true } 3000) "no legend on the shortcuts sheet"
+    $null = Invoke-Cdp $app 'key' 'escape'
+    "new +, changed dashed frame, removed -, moved double + arrow, words underline / strike; legend in the pill and on F1; 8 simulated-vision shots"
+  } finally { Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

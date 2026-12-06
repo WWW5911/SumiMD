@@ -40,6 +40,10 @@ supports ↑/↓ and ←/→ (fold). Focus is shown by a tint in the normal them
   `tools/design/out/task52/`. The decorative spine and find ticks keep their own colours (`aria-hidden`; the outline
   is their accessible equivalent).
 - Reduced motion: every animation and transition is off under `prefers-reduced-motion` (e2e `motion-28`).
+- Change marks never rely on colour alone (Task 74): new = bar + "+" marker, changed = bar + dashed frame, removed =
+  "−" marker, moved = double bar + "↷" marker, words underlined (added) / struck (removed). Legend: the review pill's
+  tooltip and the shortcuts sheet (F1). Checked with DevTools' simulated deuteranopia, protanopia, tritanopia and
+  achromatopsia in light and dark (e2e `colorblind-74`, screenshots `tools/design/out/task74/`).
 - The reading column reflows with the window (wide tables and code scroll inside their block, the page doesn't).
 - Zoom (Task 59): ⋯ > Text size, Ctrl+= / Ctrl+- / Ctrl+0 and Ctrl+wheel, 50–300 %, remembered between runs; the reader
   keeps their place. At 200 % (1440 px window) the side panels open over the text instead of squeezing it and nothing

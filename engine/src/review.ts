@@ -17,13 +17,16 @@ import { lineAt } from './editor';
  */
 export interface ReviewSummary { changed: number; added: number; removed: number; moved: number }
 
-export const REVIEW_UI = '.review-bar, .review-deleted, .review-moved-from'; // not content: find, copy, exports skip it
+/** Task 74: the marks, by shape (colour is never the only signal). Also on the shortcuts sheet. */
+export const LEGEND = 'Bar with + : new · bar with a dashed frame: changed · − in the margin: removed · double bar with ↷ : moved · underlined: added words · struck: removed words';
+
+export const REVIEW_UI = '.review-bar, .review-deleted, .review-moved-from, .review-added-mark'; // not content: find, copy, exports skip it
 
 export function clearReview(root: Element): void {
   clearWords(root); // Task 63
   clearFolds(root); // Task 68
   root.classList.remove('rv-hide-del');
-  for (const e of root.querySelectorAll(':scope > .review-bar, :scope > .review-deleted, :scope > .review-moved-from')) e.remove();
+  for (const e of root.querySelectorAll(':scope > .review-bar, :scope > .review-deleted, :scope > .review-moved-from, :scope > .review-added-mark')) e.remove();
   for (const e of root.querySelectorAll(':scope > .review-added, :scope > .review-changed, :scope > .review-moved')) {
     e.classList.remove('review-added', 'review-changed', 'review-moved', 'review-seen');
     e.removeAttribute('data-review-key');
@@ -136,6 +139,12 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
         continue;
       }
       els[k]?.classList.add(replaced ? 'review-changed' : 'review-added');
+      if (!replaced && els[k]) { // Task 74: the "+" beside a new block (a sibling: the block clips what it draws outside itself)
+        const plus = doc.createElement('span');
+        plus.className = 'review-added-mark';
+        plus.setAttribute('aria-hidden', 'true');
+        root.insertBefore(plus, els[k]);
+      }
       els[k]?.setAttribute('data-review-key', current[k].key); // Task 66: what "seen" remembers (content-based: a re-edit is new)
     }
     if (replaced) sum.changed += fresh.length;
@@ -207,6 +216,7 @@ function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, li
   const parts = [s.changed && `${s.changed} changed`, s.added && `${s.added} new`, s.removed && `${s.removed} removed`, s.moved && `${s.moved} moved`].filter(Boolean);
   const text = doc.createElement('span');
   text.textContent = `${since} · ${parts.join(' · ')}`; // Task 65: or since the write before, or since version n
+  text.title = LEGEND; // Task 74: what each mark means, by shape
   const button = doc.createElement('button');
   button.type = 'button';
   button.textContent = 'Mark as read';

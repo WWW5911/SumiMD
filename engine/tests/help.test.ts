@@ -27,7 +27,7 @@ describe('keyboard shortcuts sheet (Task 60)', () => {
     expect(document.querySelectorAll('dialog.shortcuts')).toHaveLength(1);
     const d = document.querySelector('dialog.shortcuts')!;
     expect(d.querySelector('h2')!.textContent).toBe('Keyboard shortcuts');
-    expect([...d.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(SHORTCUTS.map((g) => g.group));
+    expect([...d.querySelectorAll('h3')].map((h) => h.textContent)).toEqual([...SHORTCUTS.map((g) => g.group), 'Change marks']); // Task 74: the marks' legend last
     expect([...d.querySelectorAll('dt')][0].querySelectorAll('kbd')).toHaveLength(1);
     expect(document.activeElement?.textContent).toBe('Close');
     (d.querySelector('.shortcuts-close') as HTMLButtonElement).click();

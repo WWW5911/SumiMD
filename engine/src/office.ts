@@ -66,7 +66,7 @@ export function officeHtml(doc: Doc, selection: Range | null, d: Document = docu
     const e = n;
     const tag = e.tagName.toLowerCase();
     const kids = () => [...e.childNodes].map(node).join('');
-    if (e.matches('.review-bar, .review-deleted, .review-moved-from, .rv-del, .rv-fold, .img-blocked, .code-copy, .code-head, .fm-sep, .katex-html')) return '';
+    if (e.matches('.review-bar, .review-deleted, .review-moved-from, .review-added-mark, .rv-del, .rv-fold, .img-blocked, .code-copy, .code-head, .fm-sep, .katex-html')) return '';
     if (e.matches('.katex-display')) {
       const k = e.querySelector('.katex');
       return k ? `<p style="text-align:center;margin:6pt 0">${mathml(k, true)}</p>` : '';

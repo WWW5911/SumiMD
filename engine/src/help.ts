@@ -34,6 +34,16 @@ export const SHORTCUTS: ReadonlyArray<{ group: string; items: ReadonlyArray<[key
   ] },
 ];
 
+/** Task 74: what the review's marks mean, by shape. */
+export const MARKS: ReadonlyArray<[mark: string, what: string]> = [
+  ['▌ +', 'New: a bar and a "+" in the margin'],
+  ['┆', 'Changed: a bar and a dashed frame (and the changed words marked)'],
+  ['−', 'Removed: a "−" in the margin — click it for the old text'],
+  ['‖ ↷', 'Moved: a double bar; "↷" where it was'],
+  ['underlined', 'Words added'],
+  ['struck', 'Words removed'],
+];
+
 export function showShortcuts(doc: Document = document): HTMLDialogElement {
   const open = doc.querySelector<HTMLDialogElement>('dialog.shortcuts');
   if (open) return open;
@@ -62,6 +72,18 @@ export function showShortcuts(doc: Document = document): HTMLDialogElement {
     }
     dialog.append(g, dl);
   }
+  const mh = doc.createElement('h3');
+  mh.textContent = 'Change marks';
+  const ml = doc.createElement('dl');
+  ml.className = 'marks';
+  for (const [mark, what] of MARKS) {
+    const dt = doc.createElement('dt');
+    dt.textContent = mark;
+    const dd = doc.createElement('dd');
+    dd.textContent = what;
+    ml.append(dt, dd);
+  }
+  dialog.append(mh, ml);
   const close = doc.createElement('button');
   close.type = 'button';
   close.className = 'shortcuts-close';
