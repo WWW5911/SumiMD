@@ -2227,6 +2227,31 @@ Check 'panel-motion' {
     "c.md written: Changed files appeared above; $($m.anim.slide) rows slid ($($m.moved) px), $($m.anim.fade) faded in, all done within 400 ms"
   } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
 }
+Check 'jump-79' {
+  # Task 79: an outline click is seen as movement — the last screen glides (many intermediate scroll positions, in
+  # the direction of travel) — and still lands EXACTLY on the heading (Task 13), far down and back up.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $md = "# Jumps`n`n" + ((1..80 | ForEach-Object { "## Part $_`n`n" + ("Words about part $_. " * 40) + "`n" }) -join "`n")
+  [IO.File]::WriteAllText("$Run\jump79.md", $md, $utf8)
+  $app = Start-App $Exe $Run "$Run\jump79.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    if (Js $app 'document.querySelector("nav.outline").hidden') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+o' }
+    Start-Sleep -Milliseconds 500
+    $rec = 'window.__ys = []; (function rec(t0) { window.__ys.push(Math.round(scrollY)); if (performance.now() - t0 < 1500) requestAnimationFrame(() => rec(t0)); })(performance.now()); true'
+    foreach ($target in 'part-70', 'part-5') {
+      $null = Js $app $rec
+      $null = Invoke-Cdp $app 'click' "nav.outline a[href=`"#user-content-$target`"]"
+      Start-Sleep -Milliseconds 1600
+      $r = (Js $app "JSON.stringify({ top: Math.round(document.getElementById('user-content-$target').getBoundingClientRect().top), ys: window.__ys })") | ConvertFrom-Json
+      $ys = @($r.ys); $final = $ys[-1]
+      $glide = @($ys | Select-Object -Unique | Where-Object { $_ -ne $final -and $_ -ne $ys[0] }).Count
+      Assert ([math]::Abs($r.top) -le 1) "${target} landed at $($r.top), not exactly at the top"
+      Assert ($glide -ge 4) "${target}: no glide ($glide intermediate positions: $(($ys | Select-Object -Unique) -join ','))"
+    }
+    "part-70 (down) and part-5 (up): each glides the last screen through several positions and lands exactly"
+  } finally { Stop-App $app }
+}
 Check 'panes-resize' {
   # The user, 2026-12-07: a divider on each side panel drags its width (remembered, the column stays centred); a closed
   # panel's window edge shows a tab that opens it. Mouse steps go through CDP (the real cursor never moves).
