@@ -10,7 +10,7 @@ import { showNotice } from './screens';
  */
 export const LEVELS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 const KEY = 'mdv.zoom';
-const DOCKED_MIN = 1352; // keep in step with the html.narrow rules in styles.css
+export const DOCKED_MIN = 1352; // keep in step with the html.narrow rules in styles.css
 
 let zoom = 1;
 

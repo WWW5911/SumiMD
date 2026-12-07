@@ -22,20 +22,25 @@ code, pre, kbd, samp { text-autospace: no-autospace; text-spacing-trim: space-al
    they don't. The column is per block, not the page, so a wide table can grow between the panels (Task 19a).
    Plain block layout: no grid over 30k+ blocks. */
 body {
-  --panel-w: 264px;
+  --outline-w: 264px;  /* each panel's width: panes.ts (dragged, remembered) */
+  --related-w: 264px;
+  --ow: 0px;           /* the docked panels' widths (0 when not docked) */
+  --rw: 0px;
   --panel-gap: 32px;
-  --dock: calc(16px + var(--panel-w) + var(--panel-gap));   /* margin a docked panel needs */
+  --dock: calc(16px + max(var(--ow), var(--rw)) + var(--panel-gap));   /* margin a docked panel needs (both sides: centred) */
   --side: 64px;        /* #doc's side padding: symmetric, so the column stays centred; room for the spine */
   --tabs-h: 0px;
   --find-h: 0px;
   --top: calc(var(--tabs-h) + var(--find-h));
 }
 body.with-outline, body.with-related { --side: var(--dock); }
+body.with-outline { --ow: var(--outline-w); }
+body.with-related { --rw: var(--related-w); }
 /* The spine is bound at the content area's left edge, like a book's (window edge, or right of a docked outline);
    the related toggle mirrors it on the right. Wide tables / code stay inside --side, so nothing runs under them. */
 body { --spine-l: 16px; --toggle-r: 16px; }
-body.with-outline { --spine-l: calc(16px + var(--panel-w) + 8px); }
-body.with-related { --toggle-r: calc(16px + var(--panel-w) + 8px); }
+body.with-outline { --spine-l: calc(16px + var(--outline-w) + 8px); }
+body.with-related { --toggle-r: calc(16px + var(--related-w) + 8px); }
 body.with-tabs { --tabs-h: 38px; }
 body.find-open { --find-h: 44px; }
 #doc { padding: calc(24px + var(--top)) var(--side) 96px; }
@@ -194,7 +199,7 @@ dl dd { margin: 0.1em 0 0 1.4em; }
 .find-bar button svg { display: block; margin: auto; }
 
 /* Outline (Task 15). ponytail: functional look; Phase 5 owns the visual design. */
-.outline { font-family: var(--font-ui); position: fixed; top: var(--top); bottom: 0; width: var(--panel-w); overflow: auto;
+.outline { font-family: var(--font-ui); position: fixed; top: var(--top); bottom: 0; width: var(--outline-w); overflow: auto;
   left: 16px;
   padding: 24px 12px 48px 16px; font-size: 14px; line-height: 22px; background: var(--bg); box-sizing: border-box; z-index: 8;
   scrollbar-width: none; }
@@ -258,7 +263,7 @@ dl dd { margin: 0.1em 0 0 1.4em; }
    ponytail: functional look; Phase 5 owns the design. */
 /* Related panel: the outline's mirror on the right — same width, rows, active mark; sections at natural height,
    headers and entries on one left edge; the whole panel scrolls. */
-.related { font-family: var(--font-ui); position: fixed; top: var(--top); bottom: 0; width: var(--panel-w); overflow: auto;
+.related { font-family: var(--font-ui); position: fixed; top: var(--top); bottom: 0; width: var(--related-w); overflow: auto;
   right: 16px;
   padding: 24px 16px 48px 12px; font-size: 14px; line-height: 22px; background: var(--bg); box-sizing: border-box; z-index: 9;
   scrollbar-width: none; }
@@ -536,7 +541,7 @@ dialog.export button:focus-visible { outline: 2px solid var(--accent); outline-o
 
 /* Export ▸ PNG (Task 30c): the page alone — no chrome, every block painted (the host captures it in strips). */
 html.export-shot body { --tabs-h: 0px; --find-h: 0px; }
-html.export-shot :is(.tabbar, .find-bar, .outline, .related, .spine, .panel-toggle, .find-ticks, .img-blocked, .drop-overlay, .code-copy) { display: none !important; }
+html.export-shot :is(.tabbar, .find-bar, .outline, .related, .split, .edge-hint, .spine, .panel-toggle, .find-ticks, .img-blocked, .drop-overlay, .code-copy) { display: none !important; }
 html.export-shot .md-block { content-visibility: visible; }
 html.export-shot body.with-outline, html.export-shot body.with-related { --side: 64px; }
 
@@ -771,3 +776,41 @@ details.markdown-alert[open] > summary.markdown-alert-title { margin-bottom: 0.4
   /* Decorative maps (aria-hidden): keep their own colours so they stay visible. */
   .spine-map, .find-ticks { forced-color-adjust: none; }
 }
+/* Every clickable thing answers the pointer (the user, 2026-12-07): the ones that had no hover. */
+.outline .fold:hover { color: var(--fg); }
+.change-seen:hover, .related .follow-toggle:hover { color: var(--fg); background: var(--code-bg); border-color: var(--muted); }
+.change-seen[aria-pressed="true"]:hover, .related .follow-toggle[aria-pressed="true"]:hover,
+.shortcuts-close:hover, .sbs-close:hover { color: var(--bg); background: color-mix(in srgb, var(--accent) 80%, var(--fg)); }
+.review-deleted > summary:hover { background: color-mix(in srgb, var(--alert-caution) 80%, var(--fg)); }
+.versions-pick:hover, .versions label:hover .versions-pick { border-color: var(--muted); }
+:is(#doc, .sbs) details:not(.review-deleted) > summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Panel dividers (panes.ts): a line on the panel's inner edge, wider and accent on hover / focus / drag. Only while the
+   panel is on screen; the docked outline sits 16 px from the edge, the pop-over one at 0. */
+.split { position: fixed; top: var(--top); bottom: 0; width: 9px; z-index: 10; cursor: col-resize; display: none; touch-action: none; outline: none; }
+.split::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: var(--rule); }
+.split:hover::after, .split:focus-visible::after, .split.active::after { left: 3px; width: 3px; background: var(--accent); }
+.split-outline { left: calc(16px + var(--outline-w) - 4px); }
+html.narrow .split-outline { left: calc(var(--outline-w) - 4px); }
+.split-related { right: calc(16px + var(--related-w) - 5px); }
+body.outline-shown .split-outline, body.related-shown .split-related { display: block; }
+body.resizing { cursor: col-resize; user-select: none; }
+body.resizing :is(#doc, .outline, .related) { pointer-events: none; }
+/* A closed panel's window edge: the pointer there shows a tab that opens it (panes.ts sets .live when it can open). */
+.edge-hint { position: fixed; top: var(--top); bottom: 0; width: 10px; z-index: 11; display: none; }
+.edge-outline { left: 0; }
+.edge-related { right: 0; }
+body:not(.outline-shown) .edge-outline, body:not(.related-shown) .edge-related { display: block; }
+.edge-hint.live { cursor: pointer; }
+.edge-hint::before { content: ""; position: absolute; top: 0; bottom: 0; width: 3px; background: var(--accent); opacity: 0; }
+.edge-outline::before { left: 0; }
+.edge-related::before { right: 0; }
+.edge-pill { position: absolute; top: var(--y, 50%); transform: translateY(-50%); white-space: nowrap; padding: 4px 10px;
+  font: 600 12px/18px var(--font-ui); color: var(--fg); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px;
+  box-shadow: var(--shadow-pop); opacity: 0; pointer-events: none; }
+.edge-outline .edge-pill { left: 8px; }
+.edge-related .edge-pill { right: 8px; }
+.edge-hint.live:hover::before { opacity: 0.7; }
+.edge-hint.live:hover .edge-pill { opacity: 1; pointer-events: auto; }
+@media print { .split, .edge-hint { display: none !important; } }
+@media (forced-colors: active) { .split::after, .edge-hint::before { background: CanvasText; } .split:hover::after, .split.active::after { background: Highlight; } }

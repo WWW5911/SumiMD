@@ -38,6 +38,7 @@ import { blockSpan } from './copy';
 import { goTo } from './changes';
 import { bindShortcuts } from './shortcuts';
 import { bindSpine } from './spine';
+import { bindPanes } from './panes';
 import { wake } from './wake';
 import { restore, Tabs, topOf } from './tabs';
 import { bindZoom, currentZoom, setZoom, stepZoom } from './zoom';
@@ -80,6 +81,11 @@ document.addEventListener('keydown', (e) => {
   if (next) postEvent('open-related', next);
 });
 const spine = bindSpine(() => active()?.root ?? null, { outline: () => outline.toggle(), related: () => related.toggle() });
+// Panel widths (dividers) and the edge tabs that open a closed panel (the user, 2026-12-07).
+bindPanes({ outline: () => outline.toggle(), related: () => related.toggle() }, {
+  outline: () => (active()?.root?.querySelectorAll(':scope > .md-block > :is(h1, h2, h3, h4, h5, h6)').length ?? 0) > 1,
+  related: () => { const r = active()?.root; return !!r && !r.matches('.screen'); },
+});
 const drop = bindDropOverlay();
 (window as unknown as { __mdvDrop: typeof drop }).__mdvDrop = drop; // tools/e2e reads the overlay latency
 

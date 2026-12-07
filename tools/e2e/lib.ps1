@@ -85,7 +85,8 @@ function Start-App([string]$Exe, [string]$RunDir, [string]$File) {
   $deadline = (Get-Date).AddSeconds(30)
   do { Start-Sleep -Milliseconds 200; $p.Refresh() } until ($p.MainWindowHandle -ne 0 -or $p.HasExited -or (Get-Date) -gt $deadline)
   if ($p.HasExited) { throw ("app exited at startup, exit code 0x{0:X8}" -f $p.ExitCode) }
-  if ($p.MainWindowHandle -eq 0) { throw "no window within 30 s" }
+  # A slow start must not outlive the check: a leftover instance takes every later check's file (single instance).
+  if ($p.MainWindowHandle -eq 0) { Stop-Process -Id $p.Id -Confirm:$false -ErrorAction SilentlyContinue; throw "no window within 30 s" }
   [pscustomobject]@{ Process = $p; Port = $port }
 }
 

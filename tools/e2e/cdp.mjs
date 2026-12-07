@@ -6,6 +6,7 @@
 //   node cdp.mjs <port> ctrl-o                -> trusted Ctrl+O keystroke inside the page
 //   node cdp.mjs <port> rclick <b64 css>     -> trusted right-click (opens the native context menu)
 //   node cdp.mjs <port> key <b64 chord>     -> trusted chord, e.g. ctrl+shift+o
+//   node cdp.mjs <port> mouse <b64 "move x y; down x y; up x y"> -> trusted mouse steps in page px (hover, drag)
 //   node cdp.mjs <port> eval-as <b64 "WxH scheme -- js"> -> evaluate under emulated viewport/colour scheme
 //   node cdp.mjs <port> shot <b64 path[|WxH dark|light [reduce]]> -> viewport screenshot (PNG), optionally emulated
 //   node cdp.mjs <port> errors                -> reload; uncaught exceptions + console/log errors
@@ -72,6 +73,17 @@ if (cmd === 'eval') {
     await call('Input.dispatchMouseEvent', { type, x: r.value.x, y: r.value.y, button: cmd === 'rclick' ? 'right' : 'left', clickCount: 1 });
   }
   ws.close(); out({ ok: true, value: r.value });
+} else if (cmd === 'mouse') {
+  let down = false;
+  for (const step of decode(arg).split(';').map((x) => x.trim()).filter(Boolean)) {
+    const [what, x, y] = step.split(/\s+/);
+    const type = { move: 'mouseMoved', down: 'mousePressed', up: 'mouseReleased' }[what];
+    if (what === 'down') down = true;
+    if (what === 'up') down = false;
+    await call('Input.dispatchMouseEvent', { type, x: Number(x), y: Number(y), button: type === 'mouseMoved' && !down ? 'none' : 'left',
+      buttons: down || what === 'up' ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1 });
+  }
+  ws.close(); out({ ok: true });
 } else if (cmd === 'ctrl-o') {
   const key = { modifiers: 2, key: 'o', code: 'KeyO', windowsVirtualKeyCode: 79 };
   await call('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key });

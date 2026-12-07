@@ -136,6 +136,11 @@ public partial class MainPage : ContentPage
 	readonly Dictionary<string, DateTime> _written = new(StringComparer.OrdinalIgnoreCase);
 	readonly Dictionary<string, FileSystemWatcher> _rootWatchers = new(StringComparer.OrdinalIgnoreCase);
 	CancellationTokenSource? _writtenDebounce;
+	// The folder scans (changed files, backlinks) per document, reused until a Markdown file under a watched root is
+	// written, created, renamed or deleted, or a baseline changes: switching tabs quickly doesn't rescan.
+	// ponytail: one global generation, so a write in any root drops every entry; per-root if many roots are open at once.
+	int _relatedGen;
+	readonly Dictionary<string, (int Gen, List<RelatedEntry> Changed, List<RelatedEntry> Back)> _relatedCache = new(StringComparer.OrdinalIgnoreCase);
 
 	/// <summary>Watch every root that has an open document (and only those): a write there may be the agent's.</summary>
 	void WatchRoots()
@@ -152,6 +157,7 @@ public partial class MainPage : ContentPage
 					if (p is null || !DocumentLoader.Extensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase)) return;
 					var full = Path.GetFullPath(p);
 					lock (_written) _written[full] = DateTime.UtcNow;
+					Interlocked.Increment(ref _relatedGen);
 					if (full.Equals(_active, StringComparison.OrdinalIgnoreCase)) return; // its own watcher already refreshes the panel
 					var cts = new CancellationTokenSource();
 					Interlocked.Exchange(ref _writtenDebounce, cts)?.Cancel();
@@ -160,6 +166,7 @@ public partial class MainPage : ContentPage
 				w.Changed += (_, e) => Hit(e.FullPath);
 				w.Created += (_, e) => Hit(e.FullPath);
 				w.Renamed += (_, e) => Hit(e.FullPath);
+				w.Deleted += (_, _) => Interlocked.Increment(ref _relatedGen);
 				w.EnableRaisingEvents = true;
 				_rootWatchers[r] = w;
 			}
@@ -271,6 +278,13 @@ public partial class MainPage : ContentPage
 			var links = RelatedFiles.Links(root, path, text, RelatedFiles.TryRead);
 			var folder = RelatedFiles.Folder(root, path);
 			if (cts.IsCancellationRequested) return;
+			var gen = Volatile.Read(ref _relatedGen);
+			lock (_relatedCache)
+				if (_relatedCache.TryGetValue(path, out var hit) && hit.Gen == gen)
+				{
+					SendRelated(new RelatedMessage(path, links, hit.Back, folder, hit.Changed), cts);
+					return;
+				}
 			SendRelated(new RelatedMessage(path, links, null, folder), cts);
 			// Task 67: the files the agent touched under this root (differ from what was last read, or written while open).
 			Dictionary<string, DateTime> written;
@@ -278,6 +292,8 @@ public partial class MainPage : ContentPage
 			var changed = ChangedFiles.Find(root, path, f => _review.Has(f) ? _review.Load(f) : null, written, RelatedFiles.TryRead, cts.Token);
 			SendRelated(new RelatedMessage(path, links, null, folder, changed), cts);
 			var back = RelatedFiles.Backlinks(root, path, RelatedFiles.TryRead, cts.Token);
+			if (cts.IsCancellationRequested) return; // a cancelled scan may be partial: never cache it
+			lock (_relatedCache) _relatedCache[path] = (gen, changed, back);
 			SendRelated(new RelatedMessage(path, links, back, folder, changed), cts);
 		}, cts.Token).ContinueWith(t => System.Diagnostics.Debug.WriteLine($"[related] {t.Exception?.GetBaseException().Message}"),
 			TaskContinuationOptions.OnlyOnFaulted);
@@ -360,7 +376,7 @@ public partial class MainPage : ContentPage
 	// quits) or says so ("Mark as read"); the review shows what changed since.
 	readonly ReviewStore _review = new(ReviewStore.DefaultDir());
 
-	void MarkRead(OpenDoc? od) { if (od is not null) _review.Save(od.Doc.Path, od.Doc.Markdown); }
+	void MarkRead(OpenDoc? od) { if (od is not null) { _review.Save(od.Doc.Path, od.Doc.Markdown); Interlocked.Increment(ref _relatedGen); } }
 
 	/// <summary>Leaving the app: everything open has been read.</summary>
 	public void SaveReadState() { foreach (var od in _docs.Values) MarkRead(od); }

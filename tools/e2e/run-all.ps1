@@ -2167,6 +2167,43 @@ Check 'writing-75' {
     "bursts of 12 at 100 ms (folded by the host) and 300 ms (writing pill), each with an empty write: never empty, no removal flood, settled review with the final text; a plain burst shows the pill too"
   } finally { Stop-App $app }
 }
+Check 'panes-resize' {
+  # The user, 2026-12-07: a divider on each side panel drags its width (remembered, the column stays centred); a closed
+  # panel's window edge shows a tab that opens it. Mouse steps go through CDP (the real cursor never moves).
+  Add-Type -Namespace E2E -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);' -ErrorAction SilentlyContinue
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $md = "# Panes`n`n" + ((1..12 | ForEach-Object { "## Section $_`n`n" + ("Text about section $_. " * 30) + "`n" }) -join "`n")
+  [IO.File]::WriteAllText("$Run\panes.md", $md, $utf8)
+  $app = Start-App $Exe $Run "$Run\panes.md"
+  try {
+    [E2E.Win]::SetWindowPos($app.Process.MainWindowHandle, [IntPtr]::Zero, 40, 40, 1800, 1000, 0x0044) | Out-Null
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    Assert (Wait-Until { (Js $app '!document.documentElement.classList.contains("narrow")') -eq $true } 5000) "1800 px window is still narrow (panels can't dock)"
+    $null = Js $app '(() => { if (!document.body.classList.contains("related-shown")) document.querySelector(".toggle-related").click(); if (!document.body.classList.contains("outline-shown")) document.querySelector(".toggle-outline").click(); return true; })()'
+    Start-Sleep -Milliseconds 400
+    $r = (Js $app 'JSON.stringify({ o: document.querySelector(".split-outline").getBoundingClientRect().x + 4, r: document.querySelector(".split-related").getBoundingClientRect().x + 4, mid: (() => { const b = document.querySelector("#doc h1").getBoundingClientRect(); return b.x + b.width / 2; })() })') | ConvertFrom-Json
+    $null = Invoke-Cdp $app 'mouse' "move $($r.o) 400; down $($r.o) 400; move $($r.o + 50) 400; move $($r.o + 100) 400; up $($r.o + 100) 400"
+    $null = Invoke-Cdp $app 'mouse' "move $($r.r) 400; down $($r.r) 400; move $($r.r - 60) 400; up $($r.r - 60) 400"
+    Start-Sleep -Milliseconds 300
+    $a = (Js $app 'JSON.stringify({ o: document.querySelector(".outline").getBoundingClientRect().width, r: document.querySelector(".related").getBoundingClientRect().width, saved: localStorage.getItem("mdv.outline.w") + "/" + localStorage.getItem("mdv.related.w"), mid: (() => { const b = document.querySelector("#doc h1").getBoundingClientRect(); return b.x + b.width / 2; })() })') | ConvertFrom-Json
+    Assert ($a.o -eq 364 -and $a.r -eq 324 -and $a.saved -eq '364/324') "dragged widths: $($a | ConvertTo-Json -Compress) (expected outline 364, related 324, saved)"
+    Assert ([math]::Abs($a.mid - $r.mid) -le 1) "the reading column moved: $($r.mid) -> $($a.mid)"
+    # From the minimum, dragged far past the room there is (the user saw both panels collapse): it stops where it still docks.
+    $null = Js $app 'document.querySelector(".split-outline").dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true })); true'
+    $x = Js $app 'document.querySelector(".split-outline").getBoundingClientRect().x + 4'
+    $null = Invoke-Cdp $app 'mouse' "move $x 400; down $x 400; move $($x + 200) 400; move $($x + 500) 400; move $($x + 900) 400; up $($x + 900) 400"
+    Start-Sleep -Milliseconds 300
+    $f = (Js $app 'JSON.stringify({ narrow: document.documentElement.classList.contains("narrow"), o: document.body.classList.contains("outline-shown"), r: document.body.classList.contains("related-shown"), w: document.querySelector(".outline").getBoundingClientRect().width, fit: Math.min(560, Math.floor(264 + (innerWidth - 1352) / 2)) })') | ConvertFrom-Json
+    Assert (-not $f.narrow -and $f.o -and $f.r -and $f.w -eq $f.fit) "dragging the outline wide from its minimum: $($f | ConvertTo-Json -Compress) (expected both panels still docked, width = room $($f.fit))"
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+o'; Start-Sleep -Milliseconds 300
+    $null = Invoke-Cdp $app 'mouse' 'move 40 300; move 4 300'
+    Start-Sleep -Milliseconds 200
+    Assert ((Js $app 'getComputedStyle(document.querySelector(".edge-outline .edge-pill")).opacity === "1"') -eq $true) "no 'Outline' tab at the left edge while it is closed"
+    $null = Invoke-Cdp $app 'mouse' 'down 4 300; up 4 300'
+    Assert (Wait-Until { (Js $app 'document.body.classList.contains("outline-shown")') -eq $true } 3000) "clicking the left edge tab did not open the outline"
+    "dividers dragged the outline to 364 px and related to 324 px (remembered), column unmoved; from its minimum, dragged far wider, the outline stopped at the room ($($f.fit) px) with both panels docked; the left edge tab opened the closed outline"
+  } finally { Stop-App $app }
+}
 $edge = Find-Edge
 Check 'csp-layer' -SkipReason $(if (-not $edge) { 'Microsoft Edge not found' } else { '' }) -Body {
   $index = Join-Path (Split-Path $Exe) "webview\index.html"

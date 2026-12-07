@@ -11,6 +11,9 @@ public partial class MainPage
 	// Colours mirror engine/src/tokens.css (surface / fg / muted), light and dark.
 	static readonly Color SurfaceLight = Color.FromArgb("#f4f1ea"), SurfaceDark = Color.FromArgb("#1b1c1f");
 	static readonly Color InkLight = Color.FromArgb("#1f1d1a"), InkDark = Color.FromArgb("#e8e4dc");
+	// Hover / pressed tints for the title-bar buttons (a transparent MAUI button loses WinUI's own hover).
+	static readonly Color HoverLight = Color.FromArgb("#e4dfd3"), HoverDark = Color.FromArgb("#2e3035");
+	static readonly Color PressLight = Color.FromArgb("#d8d1c3"), PressDark = Color.FromArgb("#393b41");
 	static readonly Color MutedLight = Color.FromArgb("#625d55"), MutedDark = Color.FromArgb("#a39d92");
 
 	readonly MenuFlyout _menu = new();
@@ -83,8 +86,31 @@ public partial class MainPage
 
 		Button ChromeButton(string text, string name, string id)
 		{
-			var b = new Button { Text = text, FontSize = 14, Padding = new Thickness(12, 4), MinimumHeightRequest = 32, BorderWidth = 0, CornerRadius = 6, BackgroundColor = Colors.Transparent };
+			// No MAUI background: MAUI writes it into WinUI's rest / hover / pressed brushes alike (so no hover), and
+			// changing it per pointer event rebuilt the brushes (a flash). WinUI's own states with our brushes instead.
+			var b = new Button { Text = text, FontSize = 14, Padding = new Thickness(12, 4), MinimumHeightRequest = 32, BorderWidth = 0, CornerRadius = 6, BackgroundColor = null, Background = null }; // null beats the app style's Primary
 			b.SetAppThemeColor(Button.TextColorProperty, InkLight, InkDark);
+#if WINDOWS
+			b.HandlerChanged += (_, _) =>
+			{
+				if (b.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.Button native) return;
+				static Microsoft.UI.Xaml.Media.SolidColorBrush Brush(Color c) =>
+					new(Windows.UI.Color.FromArgb((byte)(c.Alpha * 255), (byte)(c.Red * 255), (byte)(c.Green * 255), (byte)(c.Blue * 255)));
+				static Microsoft.UI.Xaml.ResourceDictionary Theme(Color hover, Color press)
+				{
+					var d = new Microsoft.UI.Xaml.ResourceDictionary();
+					// "Transparent" is transparent black: WinUI's short fade to the tint went through grey (a flash). The tint at
+					// zero alpha fades in its own colour.
+					foreach (var k in new[] { "ButtonBackground", "ButtonBackgroundDisabled", "ButtonBorderBrush", "ButtonBorderBrushPointerOver", "ButtonBorderBrushPressed", "ButtonBorderBrushDisabled" })
+						d[k] = Brush(hover.WithAlpha(0));
+					d["ButtonBackgroundPointerOver"] = Brush(hover);
+					d["ButtonBackgroundPressed"] = Brush(press);
+					return d;
+				}
+				native.Resources.ThemeDictionaries["Light"] = Theme(HoverLight, PressLight);
+				native.Resources.ThemeDictionaries["Dark"] = Theme(HoverDark, PressDark);
+			};
+#endif
 			SemanticProperties.SetDescription(b, name);
 			b.AutomationId = id;
 			return b;
@@ -109,12 +135,16 @@ public partial class MainPage
 		UpdateTitle();
 	}
 
-	/// <summary>Left click opens the menu (MAUI wires a context flyout to right click only).</summary>
+	/// <summary>Left click opens the menu (MAUI wires a context flyout to right click only), dropping down from the
+	/// button's left edge like every desktop menu — not centred under it.</summary>
 	static void ShowMenu(Button button)
 	{
 #if WINDOWS
 		if (button.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.Button native && native.ContextFlyout is { } flyout)
-			flyout.ShowAt(native);
+			flyout.ShowAt(native, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions
+			{
+				Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft,
+			});
 #endif
 	}
 

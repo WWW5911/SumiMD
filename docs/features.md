@@ -45,7 +45,8 @@ cloud service.
 - **Large files:** no size cap; a 5 MB file paints its first screen fast, then completes.
 - **Navigation:** outline (Ctrl+Shift+O), related files — links, backlinks, this folder (Ctrl+Shift+F), find with
   match count and ticks (Ctrl+F), tabs (Ctrl+Tab, Ctrl+W), recent files on the welcome screen.
-- **Comfort:** light / dark (follows Windows), text size 50–300 % (Ctrl+= / Ctrl+-), keyboard-shortcuts sheet (F1).
+- **Comfort:** light / dark (follows Windows), text size 50–300 % (Ctrl+= / Ctrl+-), keyboard-shortcuts sheet (F1),
+  side panels you can widen (drag the divider; remembered), and a closed panel offers itself at the window's edge.
 
 ## 3. Sharing out
 
