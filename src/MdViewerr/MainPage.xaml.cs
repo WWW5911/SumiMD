@@ -19,6 +19,11 @@ public partial class MainPage : ContentPage
 		/// <summary>Task 50: the encoding the user forced for this file (null = auto-detect).</summary>
 		public int? CodePage;
 		public DocumentWatcher? Watcher;
+		/// <summary>Task 45: the git repository holding the file and the revisions offered for "Compare with" (the only ids
+		/// a git-show may ask for); <see cref="GitBusy"/> / <see cref="GitAgain"/> fold a burst of writes into one refresh.</summary>
+		public string? GitRepo;
+		public List<GitRevision>? GitRevs;
+		public bool GitBusy, GitAgain;
 	}
 
 	// Tabs live in the engine (order, rendering, reading position); the host owns files and watchers.
@@ -249,12 +254,14 @@ public partial class MainPage : ContentPage
 			if (!_docs.TryGetValue(full, out var still) || still != od) return; // closed meanwhile
 			od.Doc = changed;
 			Send(od, focus: false); // background tabs update too; the engine keeps the front tab
+			UpdateGit(od); // Task 45
 			if (od == Active) { UpdateRelated(); UpdateTitle(); } // links may have changed; so may the encoding
 		}), codePage: () => od.CodePage);
 		_active = full;
 		Send(od, focus: true);
 		Remember(full);
 		WatchRoots(); // Task 67
+		UpdateGit(od); // Task 45
 	}
 
 	void Remember(string path)
@@ -371,6 +378,65 @@ public partial class MainPage : ContentPage
 		if (_docs.Count == 0) { SendPlaceholder(); return; }
 		foreach (var od in _docs.Values) if (!od.Doc.Path.Equals(_active, StringComparison.OrdinalIgnoreCase)) Send(od, focus: true);
 		if (Active is { } a) Send(a, focus: true);
+		foreach (var od in _docs.Values) UpdateGit(od); // Task 45
+	}
+
+	// Task 45: git history for "Compare with". git.exe when installed, else LibGit2Sharp (bundled) — the user's choice;
+	// made once, lazily (finding git.exe walks PATH). Read-only: only rev-parse / log / for-each-ref / show.
+	readonly Lazy<IGitSource?> _git = new(GitSources.Create);
+
+	/// <summary>List the document's revisions in the background and tell the page; a write during a refresh asks for one
+	/// more afterwards (an agent writing in bursts starts one git run at a time, not one per write).</summary>
+	void UpdateGit(OpenDoc od)
+	{
+		if (od.GitBusy) { od.GitAgain = true; return; }
+		od.GitBusy = true;
+		var path = od.Doc.Path;
+		_ = Task.Run(() =>
+		{
+			var git = _git.Value;
+			var repo = git?.RepoRoot(path);
+			var revs = repo is null ? null : git!.Revisions(repo, path);
+			MainThread.BeginInvokeOnMainThread(() =>
+			{
+				od.GitBusy = false;
+				if (!_docs.TryGetValue(path, out var still) || still != od) return; // closed meanwhile
+				od.GitRepo = repo;
+				od.GitRevs = revs;
+				if (_engineReady && revs is { Count: > 0 }) Web.SendRawMessage(BridgeJson.Serialize(new GitMessage(path, revs)));
+				if (od.GitAgain) { od.GitAgain = false; UpdateGit(od); }
+			});
+		}).ContinueWith(t => System.Diagnostics.Debug.WriteLine($"[git] {t.Exception?.GetBaseException().Message}"), TaskContinuationOptions.OnlyOnFaulted);
+	}
+
+	/// <summary>The page asks for the document at a revision ({path, id}): only an open document, only an id we listed.</summary>
+	void ShowGit(string? data)
+	{
+		string? path, id;
+		try
+		{
+			using var d = System.Text.Json.JsonDocument.Parse(data ?? "");
+			path = d.RootElement.GetProperty("path").GetString();
+			id = d.RootElement.GetProperty("id").GetString();
+		}
+		catch (Exception e) when (e is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { return; }
+		if (path is null || id is null || !_docs.TryGetValue(path, out var od) || od.GitRepo is not { } repo
+			|| od.GitRevs?.Any(r => r.Id == id) != true || _git.Value is not { } git) return;
+		var codePage = od.CodePage;
+		_ = Task.Run(() =>
+		{
+			var bytes = git.Show(repo, id, path);
+			string? text = null;
+			if (bytes is { Length: <= 16 * 1024 * 1024 }) // ponytail: the same order as the largest documents we render
+			{
+				var decoded = DocumentLoader.Decode(bytes, codePage).Text;
+				if (!DocumentLoader.LooksBinary(decoded)) text = decoded;
+			}
+			MainThread.BeginInvokeOnMainThread(() =>
+			{
+				if (_engineReady && _docs.ContainsKey(path)) Web.SendRawMessage(BridgeJson.Serialize(new GitText(path, id, text)));
+			});
+		}).ContinueWith(t => System.Diagnostics.Debug.WriteLine($"[git] {t.Exception?.GetBaseException().Message}"), TaskContinuationOptions.OnlyOnFaulted);
 	}
 
 	// Task 42: what's been read. A document counts as read when the reader leaves it (switches away, closes it,
@@ -700,6 +766,9 @@ public partial class MainPage : ContentPage
 				break;
 			case "image-trust": // placeholder "Trust this folder": same check, then a native confirmation names the folder
 				if (WasBlocked(ev.Data)) MainThread.BeginInvokeOnMainThread(() => _ = TrustFolderAsync(ev.Data!));
+				break;
+			case "git-show": // Task 45: {path, id}: the document at a revision the host listed
+				MainThread.BeginInvokeOnMainThread(() => ShowGit(ev.Data));
 				break;
 			case "notes-save": // Task 44: {path, notes}: only for an open document; stored beside its baseline, never in the .md
 				MainThread.BeginInvokeOnMainThread(() =>

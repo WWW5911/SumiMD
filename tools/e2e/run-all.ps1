@@ -2252,6 +2252,41 @@ Check 'jump-79' {
     "part-70 (down) and part-5 (up): each glides the last screen through several positions and lands exactly"
   } finally { Stop-App $app }
 }
+Check 'git-diff-45' {
+  # Task 45: a document in a git repo can be compared with HEAD (and its commits / branches) — the rendered review of
+  # Task 42 against the committed text: a table cell, a formula and a list item change at block level; the pill says
+  # "Since HEAD". Once with git.exe, once with git hidden (MDV_GIT=none → LibGit2Sharp, bundled).
+  $git = (Get-Command git.exe -ErrorAction SilentlyContinue).Source
+  Assert ($null -ne $git) "git.exe not found (needed to build the fixture repo)"
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $repo = "$Run\git45"
+  New-Item -ItemType Directory $repo -Force | Out-Null
+  $gitRun = { param([string[]]$a) & $git -C $repo -c user.name=e2e -c user.email=e2e@example.invalid -c commit.gpgsign=false -c core.autocrlf=false -c core.safecrlf=false @a | Out-Null; if ($LASTEXITCODE) { throw "git $a failed" } }
+  & $gitRun @('init', '-q', '-b', 'main')
+  $v1 = "# Plan`n`n| Step | Owner |`n|---|---|`n| port | Ana |`n`n`$`$E = mc^2`$`$`n`n- one`n- two`n"
+  $v2 = "# Plan`n`n| Step | Owner |`n|---|---|`n| port | Ben |`n`n`$`$E = mc^3`$`$`n`n- one`n- two`n- three`n"
+  [IO.File]::WriteAllText("$repo\plan.md", $v1, $utf8)
+  & $gitRun @('add', 'plan.md'); & $gitRun @('commit', '-q', '-m', 'first')
+  [IO.File]::WriteAllText("$repo\plan.md", $v2, $utf8)
+  $results = @()
+  foreach ($mode in 'git.exe', 'libgit2') {
+    if ($mode -eq 'libgit2') { $env:MDV_GIT = 'none' }
+    try { $app = Start-App $Exe $Run "$repo\plan.md" } finally { Remove-Item Env:MDV_GIT -ErrorAction SilentlyContinue }
+    try {
+      $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+      if (Js $app 'document.querySelector("nav.related").hidden') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+f' }
+      Assert (Wait-Until { Js $app '!!document.querySelector(".versions-pick option[value=\"git:HEAD\"]")' } 10000) "${mode}: no 'Compare with' git choices"
+      $null = Js $app '(() => { const s = document.querySelector(".versions-pick"); s.value = "git:HEAD"; s.dispatchEvent(new Event("change")); return true; })()'
+      Assert (Wait-Until { Js $app '!!document.querySelector("#doc .review-bar")' } 10000) "${mode}: no review against HEAD"
+      Start-Sleep -Milliseconds 400
+      $r = (Js $app 'JSON.stringify({ bar: document.querySelector("#doc .review-bar").textContent, changed: document.querySelectorAll("#doc .review-changed").length, added: document.querySelectorAll("#doc .review-added").length, ins: [...document.querySelectorAll("#doc ins.rv-ins")].map((e) => e.textContent), table: !!document.querySelector("#doc .review-changed table, #doc table.review-changed, #doc .md-table.review-changed"), math: !!document.querySelector("#doc .review-changed .katex, #doc .review-changed.mdv-math-block, #doc .review-changed .mdv-math-block"), list: !!document.querySelector("#doc ul.review-changed, #doc .review-changed ul") })') | ConvertFrom-Json
+      Assert ($r.bar -like '*HEAD*') "${mode}: the pill doesn't say HEAD: $($r.bar)"
+      Assert ($r.changed -eq 3 -and $r.table -and $r.math -and $r.list -and (@($r.ins) -contains 'Ben')) "${mode}: block-level marks: $($r | ConvertTo-Json -Compress)" # a list is one block: an added item marks it changed
+      $results += "$mode $($r.changed) changed"
+    } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
+  }
+  "compared with HEAD: " + ($results -join '; ') + " (table cell Ana→Ben, formula, list item; pill 'Since HEAD')"
+}
 Check 'panes-resize' {
   # The user, 2026-12-07: a divider on each side panel drags its width (remembered, the column stays centred); a closed
   # panel's window edge shows a tab that opens it. Mouse steps go through CDP (the real cursor never moves).

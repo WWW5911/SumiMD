@@ -76,6 +76,8 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<!-- Task 45: git history where git.exe isn't installed (the user's choice: bundled, works offline). -->
+		<PackageReference Include="LibGit2Sharp" Version="0.32.0" />
 		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
 	</ItemGroup>

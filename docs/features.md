@@ -17,6 +17,7 @@ cloud service.
 | Changes since you last read | Reopen a file and what changed since you last read it is marked — by shape as well as colour: new (bar + "+"), changed (dashed frame), removed ("−" marker that opens to the old text), moved (double bar, "↷" where it was). Kept per file on this computer only. |
 | Changed words | Inside a changed paragraph, list item or table cell only the words are marked: new ones underlined, old ones struck beside them (CJK per character); code blocks by line ("+1 −1"). *Hide removed words* reads the new text alone. |
 | Every write, compared | Each version written while a file is open is kept for the session: compare with what you last read, the write before (what did the *last* write do?), or any earlier version. |
+| Compared with git | A file in a git repository can be compared with its last commit (HEAD), an earlier commit that touched it, or another branch — the same rendered review. Uses git if it's installed, a built-in library if not; read-only. |
 | Still being written | While an agent writes in bursts, a "Being written…" pill; the review settles once the writing stops, and a momentarily empty file never shows as "everything removed". |
 | The files it touched | *Changed files* in the side panel: the other Markdown files under the folder that changed since you read them, or were written while it was open — newest first; Ctrl+F7 opens the newest. |
 | A file written while it's open | An agent writing to an open document shows up as changes against the version first shown. |
@@ -86,5 +87,5 @@ auto-update yet.
 
 ## Not yet
 
-Git compare (Task 45, waiting on a decision), citations (Task 46, new dependencies), Mermaid diagrams, editing,
+Citations (Task 46, new dependencies), Mermaid diagrams (Task 82), editing,
 a folder tree, signing / installer / auto-update, macOS.

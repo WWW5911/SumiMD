@@ -7,7 +7,13 @@ import { currentLang, t } from './i18n';
 export interface Version { md: string; at: number }
 
 /** What the review compares the document with. */
-export type Compare = { kind: 'read' } | { kind: 'last' } | { kind: 'version'; at: number };
+export type Compare = { kind: 'read' } | { kind: 'last' } | { kind: 'version'; at: number } | { kind: 'git'; id: string; label: string };
+
+/** Task 45: a revision the host listed for this file (HEAD, a commit that touched it, a branch). */
+export interface GitRev { id: string; label: string }
+
+/** How a git revision reads in the pill: HEAD, a branch name, or a commit's short hash. */
+export const gitShort = (id: string): string => (id === 'HEAD' ? 'HEAD' : id.startsWith('branch:') ? id.slice(7) : id.slice(0, 7));
 
 export const MAX = 20;
 export const MAX_BYTES = 8 * 1024 * 1024;
@@ -41,14 +47,14 @@ export class Versions {
 
 const time = (at: number) => new Date(at).toLocaleTimeString([currentLang()], { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 
-/** "Version 5 of 5 · 14:02:11" and a "Compare with" choice; only when there's more than one version. */
-export function versionControl(doc: Document, list: readonly Version[], current: Compare, onChange: (c: Compare) => void): HTMLElement | null {
-  if (list.length < 2) return null;
+/** "Version 5 of 5 · 14:02:11" and a "Compare with" choice; when there's more than one version or the file is in git. */
+export function versionControl(doc: Document, list: readonly Version[], current: Compare, onChange: (c: Compare) => void, git: readonly GitRev[] = []): HTMLElement | null {
+  if (list.length < 2 && !git.length) return null;
   const box = doc.createElement('div');
   box.className = 'versions';
   const now = doc.createElement('p');
   now.className = 'versions-now';
-  now.textContent = t('Version {n} of {total} · {time}', { n: list.length, total: list.length, time: time(list[list.length - 1].at) });
+  if (list.length >= 2) now.textContent = t('Version {n} of {total} · {time}', { n: list.length, total: list.length, time: time(list[list.length - 1].at) });
   const label = doc.createElement('label');
   label.textContent = t('Compare with ');
   const pick = doc.createElement('select');
@@ -60,15 +66,28 @@ export function versionControl(doc: Document, list: readonly Version[], current:
     pick.append(o);
   };
   add('read', t('what you last read'));
-  add('last', t('the write before this one'));
+  if (list.length >= 2) add('last', t('the write before this one'));
   for (let i = list.length - 2; i >= 0; i--) add(String(list[i].at), t('version {n} · {time}', { n: i + 1, time: time(list[i].at) }));
-  pick.value = current.kind === 'version' ? String(current.at) : current.kind;
+  if (git.length) { // Task 45: the file's git history, as the host listed it
+    const group = doc.createElement('optgroup');
+    group.label = t('Git');
+    for (const r of git) {
+      const o = doc.createElement('option');
+      o.value = `git:${r.id}`;
+      o.textContent = r.label;
+      group.append(o);
+    }
+    pick.append(group);
+  }
+  pick.value = current.kind === 'version' ? String(current.at) : current.kind === 'git' ? `git:${current.id}` : current.kind;
   if (pick.selectedIndex < 0) pick.value = 'read';
   pick.addEventListener('change', () => {
     const v = pick.value;
-    onChange(v === 'read' ? { kind: 'read' } : v === 'last' ? { kind: 'last' } : { kind: 'version', at: Number(v) });
+    const g = v.startsWith('git:') ? git.find((r) => `git:${r.id}` === v) : undefined;
+    onChange(g ? { kind: 'git', id: g.id, label: g.label } : v === 'read' ? { kind: 'read' } : v === 'last' ? { kind: 'last' } : { kind: 'version', at: Number(v) });
   });
   label.append(pick);
-  box.append(now, label);
+  if (list.length >= 2) box.append(now); // one version: nothing to number
+  box.append(label);
   return box;
 }

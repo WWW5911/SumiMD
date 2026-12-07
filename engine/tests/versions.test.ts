@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { MAX, MAX_BYTES, versionControl, Versions } from '../src/versions';
+import { gitShort, MAX, MAX_BYTES, versionControl, Versions } from '../src/versions';
 
 describe('versions seen while open (Task 65)', () => {
   it('one version per change; an unchanged save is not one; the comparison texts', () => {
@@ -47,5 +47,24 @@ describe('versions seen while open (Task 65)', () => {
     sel.value = sel.options[3].value;
     sel.dispatchEvent(new Event('change'));
     expect(pick).toHaveBeenCalledWith({ kind: 'version', at: v.list('a')[0].at });
+  });
+
+  it('Task 45: a file in git offers its revisions even with one version; choosing one asks for that revision', () => {
+    const v = new Versions();
+    v.push('a', '# one', 1000);
+    const git = [{ id: 'HEAD', label: 'the last commit (HEAD)' }, { id: 'a'.repeat(40), label: 'aaaaaaa · first · 2026-12-01' }, { id: 'branch:draft', label: 'branch draft' }];
+    expect(versionControl(document, v.list('a'), { kind: 'read' }, () => {})).toBeNull(); // no git, one version: nothing to choose
+    const pick = vi.fn();
+    const box = versionControl(document, v.list('a'), { kind: 'read' }, pick, git)!;
+    const sel = box.querySelector('select')!;
+    expect(box.querySelector('.versions-now')).toBeNull(); // one version: no "Version 1 of 1"
+    expect([...sel.querySelectorAll('optgroup option')].map((o) => o.textContent)).toEqual(git.map((g) => g.label));
+    expect([...sel.options].some((o) => o.value === 'last')).toBe(false); // no write before the only version
+    sel.value = 'git:branch:draft';
+    sel.dispatchEvent(new Event('change'));
+    expect(pick).toHaveBeenCalledWith({ kind: 'git', id: 'branch:draft', label: 'branch draft' });
+    const again = versionControl(document, v.list('a'), { kind: 'git', id: 'HEAD', label: 'x' }, () => {}, git)!;
+    expect(again.querySelector('select')!.value).toBe('git:HEAD'); // the current choice stays selected
+    expect([gitShort('HEAD'), gitShort('branch:draft'), gitShort('a'.repeat(40))]).toEqual(['HEAD', 'draft', 'aaaaaaa']);
   });
 });

@@ -43,7 +43,7 @@ import { wake } from './wake';
 import { restore, Tabs, topOf } from './tabs';
 import { bindZoom, currentZoom, setZoom, stepZoom } from './zoom';
 import { bindHelp, showShortcuts } from './help';
-import { versionControl, Versions, type Compare } from './versions';
+import { gitShort, versionControl, Versions, type Compare, type GitRev } from './versions';
 import { clearFolds, foldUnchanged } from './fold';
 import { bindSideBySide, closeSideBySide, openSideBySide } from './sbs';
 import { changeReport } from './report';
@@ -257,13 +257,18 @@ const notes = new Map<string, Note[]>();
 // Task 65: the versions seen this session, and what each document is compared with (default: what you last read).
 const versions = new Versions();
 const compare = new Map<string, Compare>();
+// Task 45: per document, the git revisions the host listed and the texts fetched (null: the file isn't in that revision).
+const gitRevs = new Map<string, GitRev[]>();
+const gitText = new Map<string, string | null>();
+const gitKey = (path: string, id: string) => `${path}\n${id}`;
 
 function showChanges(): void {
   const tab = active();
   const control = tab?.path ? versionControl(document, versions.list(tab.path), compare.get(tab.path) ?? { kind: 'read' }, (c) => {
     compare.set(tab.path, c);
-    review(tab.path);
-  }) : null;
+    if (c.kind === 'git' && !gitText.has(gitKey(tab.path, c.id))) postEvent('git-show', JSON.stringify({ path: tab.path, id: c.id })); // reviewed when it arrives
+    else review(tab.path);
+  }, gitRevs.get(tab.path)) : null;
   related.setChanges(changes.section(control), commentsSection());
   outline.marks(); // Task 70
   spine.refresh();
@@ -345,16 +350,18 @@ document.addEventListener('keydown', (e) => {
 function review(path: string): void {
   const tab = tabs.get(path);
   const mode = compare.get(path) ?? { kind: 'read' };
-  const chosen = mode.kind === 'read' ? undefined : versions.base(path, mode);
-  if (mode.kind !== 'read' && chosen === undefined) compare.delete(path); // that version is no longer kept
+  // Task 45: a git revision's text once the host sent it ('' when the file isn't in that revision: all of it is new)
+  const fromGit = mode.kind === 'git' && gitText.has(gitKey(path, mode.id)) ? gitText.get(gitKey(path, mode.id)) ?? '' : undefined;
+  const chosen = mode.kind === 'read' ? undefined : mode.kind === 'git' ? fromGit : versions.base(path, mode);
+  if ((mode.kind === 'last' || mode.kind === 'version') && chosen === undefined) compare.delete(path); // that version is no longer kept
   const baseline = chosen ?? baselines.get(path);
   if (!tab) return;
   // Task 63: struck old words take room, so a changed paragraph above the screen can grow — hold the first visible block.
   const top = tab === tabs.active && !changes.follow ? [...tab.root.children].find((c) => c.classList.contains('md-block') && c.getBoundingClientRect().bottom > 0) : undefined;
   const was = top?.getBoundingClientRect().top;
   const nth = versions.list(path).findIndex((v) => mode.kind === 'version' && v.at === mode.at) + 1;
-  const sinceText = chosen === undefined ? undefined : mode.kind === 'last' ? t('Since the write before') : t('Since version {n}', { n: nth });
-  const sinceLabel = chosen === undefined ? undefined : mode.kind === 'last' ? t('The write before') : t('Version {n}', { n: nth });
+  const sinceText = chosen === undefined ? undefined : mode.kind === 'git' ? t('Since {rev}', { rev: gitShort(mode.id) }) : mode.kind === 'last' ? t('Since the write before') : t('Since version {n}', { n: nth });
+  const sinceLabel = chosen === undefined ? undefined : mode.kind === 'git' ? mode.label : mode.kind === 'last' ? t('The write before') : t('Version {n}', { n: nth });
   if (baseline === undefined || baseline === tab.markdown) clearReview(tab.root);
   else applyReview(tab.root, tab.blocks, baseline, path, tab.base, {
     read: () => { baselines.set(path, tab.markdown); compare.delete(path); seen.delete(path); showChanges(); }, // this version is now "read"
@@ -534,6 +541,17 @@ const hosted = connect((m: HostMessage) => {
   if (m.type === 'close') return tabs.closeActive();
   if (m.type === 'help') return void showShortcuts();
   if (m.type === 'lang') return setLang(m.lang); // Task 77
+  if (m.type === 'git') { // Task 45: what this file can be compared with in git
+    gitRevs.set(m.path, m.revisions);
+    if (active()?.path === m.path) showChanges();
+    return;
+  }
+  if (m.type === 'git-text') {
+    gitText.set(gitKey(m.path, m.id), m.text);
+    const c = compare.get(m.path);
+    if (c?.kind === 'git' && c.id === m.id) review(m.path);
+    return;
+  }
   if (m.type === 'zoom') return setZoom(stepZoom(currentZoom(), m.step), keepPlace);
   if (m.type === 'notice') return void showNotice(m.text, m.action && m.path ? { label: m.action, run: () => postEvent('show-in-folder', m.path) } : undefined);
   if (m.type === 'screen') return showScreen(m);

@@ -65,14 +65,29 @@ export interface ZoomRequest {
   step: -1 | 0 | 1;
 }
 
+/** Task 45: the document is in a git repository — what it can be compared with (HEAD, commits that touched it, branches). */
+export interface GitRevision { id: string; label: string }
+export interface GitMessage {
+  type: 'git';
+  path: string;
+  revisions: GitRevision[];
+}
+/** Task 45: the document's text at one of those revisions; null when the file isn't in it. */
+export interface GitText {
+  type: 'git-text';
+  path: string;
+  id: string;
+  text: string | null;
+}
+
 /** The host's View > Strict math menu item. */
 export interface MathToggle {
   type: 'math-toggle';
 }
 
-export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | CloseRequest | NoticeMessage | ZoomRequest | HelpRequest | MathToggle | LangMessage | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage | Transclusion;
+export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | CloseRequest | NoticeMessage | ZoomRequest | HelpRequest | MathToggle | LangMessage | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage | Transclusion | GitMessage | GitText;
 
-export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save' | 'copy-office' | 'wiki-link' | 'transclude' | 'show-in-folder' | 'recent-remove' | 'recent-clear' | 'seen-save';
+export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save' | 'copy-office' | 'wiki-link' | 'transclude' | 'show-in-folder' | 'recent-remove' | 'recent-clear' | 'seen-save' | 'git-show';
 
 declare global {
   interface Window {
@@ -101,6 +116,14 @@ export function parseHostMessage(raw: string): HostMessage | null {
     }
     if (m?.type === 'transclusion') return parseTransclusion(m);
     if (m?.type === 'math-toggle') return { type: 'math-toggle' };
+    if (m?.type === 'git' && typeof m.path === 'string' && Array.isArray(m.revisions)) {
+      const revisions = m.revisions.filter((r: unknown): r is GitRevision =>
+        !!r && typeof (r as GitRevision).id === 'string' && typeof (r as GitRevision).label === 'string');
+      return { type: 'git', path: m.path, revisions };
+    }
+    if (m?.type === 'git-text' && typeof m.path === 'string' && typeof m.id === 'string' && (typeof m.text === 'string' || m.text === null)) {
+      return { type: 'git-text', path: m.path, id: m.id, text: m.text };
+    }
     if (m?.type === 'screen') return parseScreen(m);
     if (m?.type === 'drag') return parseDrag(m);
     if (m?.type === 'image-blocked' || m?.type === 'image-retry') return parseImageMessage(m);

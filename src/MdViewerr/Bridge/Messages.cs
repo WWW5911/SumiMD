@@ -77,6 +77,22 @@ public sealed record HelpRequest
 	public string Type => "help";
 }
 
+/// <summary>Task 45: one thing a document in git can be compared with — "HEAD", a full commit hash or "branch:&lt;name&gt;"; the
+/// host only accepts back the ids it listed.</summary>
+public sealed record GitRevision(string Id, string Label);
+
+/// <summary>C# → JS: {"type":"git","path":…,"revisions":[{id,label}]} — the document's git history (Task 45).</summary>
+public sealed record GitMessage(string Path, IReadOnlyList<GitRevision> Revisions)
+{
+	public string Type => "git";
+}
+
+/// <summary>C# → JS: {"type":"git-text","path":…,"id":…,"text":…|null} — the document at one revision (null: not in it).</summary>
+public sealed record GitText(string Path, string Id, string? Text)
+{
+	public string Type => "git-text";
+}
+
 /// <summary>C# → JS: {"type":"lang","lang":"en"|"zh-TW"|"zh-CN"} — the UI language (Task 77), at start and on ⋯ > Language.</summary>
 public sealed record LangMessage(string Lang)
 {
@@ -184,6 +200,10 @@ public static class BridgeJson
 	public static string Serialize(ZoomRequest request) => JsonSerializer.Serialize(request, Options);
 
 	public static string Serialize(LangMessage message) => JsonSerializer.Serialize(message, Options);
+
+	public static string Serialize(GitMessage message) => JsonSerializer.Serialize(message, Options);
+
+	public static string Serialize(GitText message) => JsonSerializer.Serialize(message, Options);
 
 	public static string Serialize(Notice notice) => JsonSerializer.Serialize(notice, Options);
 

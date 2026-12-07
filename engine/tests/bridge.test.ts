@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { parseHostMessage } from '../src/bridge';
 
 describe('parseHostMessage', () => {
+  it("Task 45: git revisions and a revision's text; anything malformed is dropped", () => {
+    expect(parseHostMessage(JSON.stringify({ type: 'git', path: 'C:\\a.md', revisions: [{ id: 'HEAD', label: 'h' }, { id: 1 }, null] })))
+      .toEqual({ type: 'git', path: 'C:\\a.md', revisions: [{ id: 'HEAD', label: 'h' }] });
+    expect(parseHostMessage(JSON.stringify({ type: 'git-text', path: 'a', id: 'HEAD', text: null }))).toEqual({ type: 'git-text', path: 'a', id: 'HEAD', text: null });
+    expect(parseHostMessage(JSON.stringify({ type: 'git-text', path: 'a', id: 'HEAD', text: 3 }))).toBeNull();
+    expect(parseHostMessage(JSON.stringify({ type: 'git', path: 'a' }))).toBeNull();
+  });
+
   it('accepts a well-formed load', () => {
     const raw = JSON.stringify({ type: 'load', path: 'a.md', markdown: '# hi' });
     expect(parseHostMessage(raw)).toEqual({ type: 'load', path: 'a.md', markdown: '# hi' });
