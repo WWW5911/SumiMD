@@ -1,3 +1,4 @@
+import { flip } from './flip';
 import { postEvent } from './bridge';
 import { peekable, PANEL_QUERY } from './peek';
 import { onLang, t, tx } from './i18n';
@@ -110,7 +111,7 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
     again?.focus({ preventScroll: true });
   };
 
-  const paint = () => keepFocus(paintNow);
+  const paint = () => keepFocus(() => flip(nav, paintNow)); // rows slide to their new places instead of jumping
   onLang(() => paint()); // Task 77: section names and states in the new language
   const paintNow = () => {
     if (!last) return nav.replaceChildren(...changes);

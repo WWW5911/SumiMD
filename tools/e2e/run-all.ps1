@@ -2202,6 +2202,31 @@ Check 'i18n-77' {
     "zh-TW at start (page, review bar, native menu); ⋯ > Language > 简体中文 relabelled the page live with the review intact; Copy changes in zh-CN"
   } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
 }
+Check 'panel-motion' {
+  # The user, 2026-12-07: when the related panel's content changes it animates (rows slide, new rows fade in) instead
+  # of jumping. Another file written in the folder adds "Changed files" above the rest: the rows below must move by
+  # animation, the new ones fade in, and the panel ends exactly as before (only transforms / opacity, nothing left over).
+  $utf8 = New-Object Text.UTF8Encoding $false
+  New-Item -ItemType Directory "$Run\motion" -Force | Out-Null
+  [IO.File]::WriteAllText("$Run\motion\a.md", "# A`n`nSee [b](b.md).`n", $utf8)
+  [IO.File]::WriteAllText("$Run\motion\b.md", "# B`n", $utf8)
+  $app = Start-App $Exe $Run "$Run\motion\a.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    if (Js $app 'document.querySelector("nav.related").hidden') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+f' }
+    Assert (Wait-Until { Js $app '!!document.querySelector("nav.related .rel-bottom button")' } 8000) "related panel not filled"
+    Start-Sleep -Milliseconds 500
+    $null = Js $app '(() => { window.__anim = { slide: 0, fade: 0 }; const a = Element.prototype.animate; Element.prototype.animate = function (f, o) { if (this.closest && this.closest("nav.related")) { if (f?.[0]?.opacity === 0) window.__anim.fade++; else if (String(f?.[0]?.transform ?? "").startsWith("translate")) window.__anim.slide++; } return a.call(this, f, o); }; window.__y0 = document.querySelector("nav.related .rel-bottom h2").getBoundingClientRect().top; return true; })()'
+    [IO.File]::WriteAllText("$Run\motion\c.md", "# C`n", $utf8)
+    Assert (Wait-Until { Js $app '!!document.querySelector("nav.related .rel-changed:not([hidden]) button")' } 8000) "Changed files did not appear"
+    Start-Sleep -Milliseconds 400
+    $m = (Js $app 'JSON.stringify({ anim: window.__anim, running: document.getAnimations().filter((a) => a.effect?.target?.closest?.("nav.related") && a.playState === "running").length, moved: Math.round(document.querySelector("nav.related .rel-bottom h2").getBoundingClientRect().top - window.__y0), transform: [...document.querySelectorAll("nav.related *")].filter((e) => e.style.transform || e.style.opacity).length })') | ConvertFrom-Json
+    Assert ($m.moved -gt 0) "the rows below did not move down (Changed files above them): $($m | ConvertTo-Json -Compress)"
+    Assert ($m.anim.slide -gt 0 -and $m.anim.fade -gt 0) "no slide / fade-in animations: $($m | ConvertTo-Json -Compress)"
+    Assert ($m.running -eq 0 -and $m.transform -eq 0) "animations left running or styles left behind after 400 ms: $($m | ConvertTo-Json -Compress)"
+    "c.md written: Changed files appeared above; $($m.anim.slide) rows slid ($($m.moved) px), $($m.anim.fade) faded in, all done within 400 ms"
+  } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
+}
 Check 'panes-resize' {
   # The user, 2026-12-07: a divider on each side panel drags its width (remembered, the column stays centred); a closed
   # panel's window edge shows a tab that opens it. Mouse steps go through CDP (the real cursor never moves).
