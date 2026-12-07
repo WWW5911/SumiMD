@@ -77,6 +77,13 @@ export function officeHtml(doc: Doc, selection: Range | null, d: Document = docu
       const tex = e.getAttribute('data-tex') ?? '';
       return svg ? `<img alt="${esc(tex)}" src="${svgData(svg.outerHTML)}" style="vertical-align:middle">` : esc(tex);
     }
+    if (e.matches('.mermaid-block[data-state="done"]')) { // Task 82: the drawn diagram as a picture
+      const svg = e.querySelector('.mermaid-diagram svg');
+      if (svg) {
+        const w = Math.round(svg.getBoundingClientRect().width);
+        return `<p style="text-align:center;margin:6pt 0"><img alt="diagram" src="${svgData(svg.outerHTML)}"${w ? ` width="${w}"` : ''}></p>`;
+      }
+    }
     if (e.matches('.code-block')) {
       const code = e.querySelector('pre code') ?? e.querySelector('pre');
       return `<pre style="font-family:Consolas,'Courier New',monospace;font-size:10pt;line-height:1.4;background:${token('--code-bg', '#f4f1ea')};padding:8pt;margin:0 0 8pt;white-space:pre-wrap">${code ? [...code.childNodes].map(node).join('') : ''}</pre>`;

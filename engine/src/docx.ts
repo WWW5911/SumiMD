@@ -135,6 +135,9 @@ export function docxModel(root: Element, title: string, doc: Document = document
     }
     if (tag === 'blockquote') { for (const c of el.children) block(c, { ...ctx, quote: ctx.quote + 1 }); return; }
     if (tag === 'ul' || tag === 'ol') return list(el, 0, ctx);
+    // Task 82: a drawn diagram → a picture of it (the host captures the rect, as for strict math); not drawn → its source.
+    const diagram = el.matches('.mermaid-block[data-state="done"]') ? el.querySelector('.mermaid-diagram svg') : null;
+    if (diagram) return para({ style: 'Normal', align: 'center', quote: ctx.quote || undefined, runs: [{ img: { src: '', alt: 'diagram', rect: rect(diagram) } }] });
     if (el.matches('.code-block, pre')) { // the header (language tag, Copy) isn't content
       const code = el.querySelector('pre code') ?? el.querySelector('pre') ?? el;
       // One paragraph per line, the token colours kept.

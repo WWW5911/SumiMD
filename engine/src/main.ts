@@ -5,6 +5,7 @@ import { connect, postEvent, type HostMessage, type LoadDocument } from './bridg
 import { bindCopy, copyText, type CopyFormat } from './copy';
 import { renderDocument } from './core';
 import { mathMode, setMathMode, typesetStrict } from './core/render/math';
+import { bindDiagrams, redrawDiagrams, renderDiagrams } from './core/render/diagram';
 import { matchBlock, type Rendered } from './core/anchor';
 import { patchBlocks } from './core/patch';
 import { hasLateDefinitions, PROGRESSIVE_MIN, safePrefixEnd } from './core/progressive';
@@ -150,7 +151,13 @@ function markChanged(blocks: Element[]): void {
 let mode = mathMode();
 const typeset = (root: Element) => {
   if (mode === 'strict') void typesetStrict(root).then(() => root === active()?.root && find.refresh());
+  void renderDiagrams(root).then((n) => n && root === active()?.root && find.refresh()); // Task 82: mermaid, after paint
 };
+// Task 82: diagrams follow light / dark / High Contrast; the Source / Diagram toggle.
+bindDiagrams();
+for (const q of ['(prefers-color-scheme: dark)', '(forced-colors: active)']) {
+  matchMedia(q).addEventListener?.('change', () => { for (const tab of tabs.list) void redrawDiagrams(tab.root); void redrawDiagrams(document.querySelector('.sbs')); });
+}
 
 /** Switch channels: every tab re-renders (the reader keeps their place), the host's menu follows. */
 function toggleMath(): void {

@@ -2307,6 +2307,45 @@ Check 'csp-81' {
     "local image from $local loads; a planted https://example.com image is refused by img-src (securitypolicyviolation, nothing drawn)"
   } finally { Stop-App $app }
 }
+Check 'mermaid-82' {
+  # Task 82: mermaid fences are drawn — flowchart, sequence, class, state, gantt, ER; a broken one keeps its source and
+  # says why; the hostile corpus (markup and script in labels, click callbacks, javascript: links, %%{init}%% asking for
+  # securityLevel loose + HTML labels) leaves nothing that runs; an edited diagram is reviewed on its source (changed,
+  # "+n" in its header, Source shows the marked lines); a document without diagrams never loads mermaid.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $f = '```'
+  $types = @("flowchart LR`n  A[Start] --> B{Ready?}`n  B -->|yes| C[Ship]", "sequenceDiagram`n  Alice->>Bob: Hello", "classDiagram`n  class Plan { +steps }`n  Plan <|-- Task",
+    "stateDiagram-v2`n  [*] --> Draft`n  Draft --> [*]", "gantt`n  dateFormat YYYY-MM-DD`n  section A`n  Port :a1, 2026-12-01, 3d", "erDiagram`n  PLAN ||--o{ TASK : has")
+  $hostile = @("flowchart LR`n  X[`"<img src=x onerror=alert(1)><script>alert(2)</script>`"] --> Y`n  click X call alert(3)`n  click Y href `"javascript:alert(4)`"",
+    "%%{init: {`"securityLevel`": `"loose`", `"flowchart`": {`"htmlLabels`": true}}}%%`nflowchart LR`n  P[`"<b onmouseover=alert(5)>bold</b>`"] --> Q")
+  $body = (($types + @("flowchart LR`n  A -->") + $hostile) | ForEach-Object { "$f mermaid`n$_`n$f" }) -join "`n`n"
+  [IO.File]::WriteAllText("$Run\mermaid82.md", "# Diagrams`n`n$body`n", $utf8)
+  [IO.File]::WriteAllText("$Run\plain82.md", "# Plain`n`n$f js`nlet x = 1`n$f`n", $utf8)
+  $app = Start-App $Exe $Run "$Run\plain82.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    Start-Sleep -Milliseconds 800
+    Assert ((Js $app 'performance.getEntriesByType("resource").some((e) => /mermaid-engine/.test(e.name))') -eq $false) "a document without diagrams loaded mermaid"
+  } finally { Stop-App $app }
+  $app = Start-App $Exe $Run "$Run\mermaid82.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    $null = Js $app 'window.__alerts = []; window.alert = (m) => window.__alerts.push(String(m)); true'
+    Assert (Wait-Until { Js $app '[...document.querySelectorAll(".mermaid-block")].every((b) => b.dataset.state === "done" || b.dataset.state === "error")' } 30000) "diagrams never settled"
+    $r = (Js $app 'JSON.stringify({ states: [...document.querySelectorAll(".mermaid-block")].map((b) => b.dataset.state), err: document.querySelectorAll(".mermaid-block")[6].querySelector(".mermaid-error").textContent, alerts: window.__alerts, bad: [...document.querySelectorAll(".mermaid-diagram *")].filter((e) => /^(script|a|foreignobject|img|iframe)$/i.test(e.tagName) || [...e.attributes].some((a) => /^on/i.test(a.name) || /javascript:/i.test(a.value))).length })') | ConvertFrom-Json
+    Assert ((@($r.states) -join ',') -eq 'done,done,done,done,done,done,error,done,done') "states: $(@($r.states) -join ',')"
+    Assert ($r.err -like '*Parse error*') "the broken diagram doesn't say why: $($r.err)"
+    Assert (@($r.alerts).Count -eq 0 -and $r.bad -eq 0) "hostile corpus: $($r | ConvertTo-Json -Compress)"
+    # an edit to the first diagram: reviewed on its source
+    Start-Sleep -Milliseconds 500
+    [IO.File]::WriteAllText("$Run\mermaid82.md", "# Diagrams`n`n" + $body.Replace("B -->|yes| C[Ship]", "B -->|yes| C[Ship]`n  C --> D[Done]") + "`n", $utf8)
+    Assert (Wait-Until { Js $app '!!document.querySelector("#doc .mermaid-block.review-changed .rv-code-sum, #doc .review-changed .mermaid-block .rv-code-sum")' } 10000) "the edited diagram isn't reviewed on its source"
+    $sum = Js $app 'document.querySelector("#doc .rv-code-sum").textContent'
+    $null = Js $app '(() => { const b = document.querySelector("#doc .rv-code-sum").closest(".mermaid-block"); b.querySelector(".mermaid-toggle").click(); return b.dataset.view; })()'
+    Assert ((Js $app 'getComputedStyle(document.querySelector("#doc .rv-code-sum").closest(".mermaid-block").querySelector("pre")).display !== "none"') -eq $true) "Source didn't show the marked source"
+    "6 types drawn, the broken one says '$(($r.err -split ':')[0])…', hostile corpus inert (0 alerts, 0 scripts / links / handlers); an edit reviewed on its source ($sum); no mermaid chunk for a plain document"
+  } finally { Stop-App $app }
+}
 Check 'panes-resize' {
   # The user, 2026-12-07: a divider on each side panel drags its width (remembered, the column stays centred); a closed
   # panel's window edge shows a tab that opens it. Mouse steps go through CDP (the real cursor never moves).

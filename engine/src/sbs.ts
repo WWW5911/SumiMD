@@ -1,3 +1,4 @@
+import { renderDiagrams } from './core/render/diagram';
 import { parseBlocks, renderBlocks } from './core';
 import type { Block } from './core/blocks';
 import { commonBlocks } from './core/patch';
@@ -87,6 +88,7 @@ export function openSideBySide(baseline: string, markdown: string, title: string
   doc.body.append(box);
   doc.body.classList.add('with-sbs');
   close.focus();
+  void renderDiagrams(box); // Task 82: the old and the new diagram, side by side
   return box;
 }
 

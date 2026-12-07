@@ -37,6 +37,8 @@ cloud service.
   metadata card, GitHub alerts and Obsidian callouts (foldable), `==highlight==`, sub/superscript, emoji shortcodes,
   definition lists, heading anchors.
 - **Code:** syntax highlighting (CodeMirror 6), a Copy button per block.
+- **Diagrams:** Mermaid (flowchart, sequence, class, state, gantt, ER, …) drawn in light / dark / High Contrast, the
+  source one click away; loaded only for documents that have a diagram; locked down (no scripts, no links out).
 - **Math:** KaTeX by default; MathJax ("exact layout", Ctrl+Shift+M) for full LaTeX coverage; screen-reader MathML.
 - **Cross-references:** pandoc-crossref style `{#eq:…}`, `{#fig:…}`, `{#tbl:…}` numbered, `@eq:…` linked.
 - **CJK:** automatic CJK–Latin spacing, punctuation trimming, strict line breaks, no stray space at a line break inside
@@ -87,5 +89,5 @@ auto-update yet.
 
 ## Not yet
 
-Citations (Task 46, new dependencies), Mermaid diagrams (Task 82), editing,
+Citations (Task 46, new dependencies), editing,
 a folder tree, signing / installer / auto-update, macOS.

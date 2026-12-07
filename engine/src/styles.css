@@ -829,3 +829,15 @@ body:not(.outline-shown) .edge-outline, body:not(.related-shown) .edge-related {
 .edge-hint.live:hover .edge-pill { opacity: 1; pointer-events: auto; }
 @media print { .split, .edge-hint { display: none !important; } }
 @media (forced-colors: active) { .split::after, .edge-hint::before { background: CanvasText; } .split:hover::after, .split.active::after { background: Highlight; } }
+
+/* Task 82: mermaid diagrams — the source shows until the drawing is ready (never a blank block), then the drawing,
+   the source one click away (Source / Diagram). An error keeps the source and says why. */
+.mermaid-tools { display: inline-flex; gap: 2px; }
+.mermaid-block:not([data-state="done"]) .mermaid-toggle { display: none; }
+.mermaid-diagram { display: none; padding: 12px 16px 16px; text-align: center; overflow-x: auto; }
+.mermaid-block[data-state="done"][data-view="diagram"] .mermaid-diagram { display: block; }
+.mermaid-block[data-state="done"][data-view="diagram"] pre { display: none; }
+.mermaid-diagram svg { max-width: 100%; height: auto; }
+.mermaid-error { margin: 0; padding: 4px 1.2rem 10px; font: var(--small) var(--font-ui); color: var(--alert-caution); }
+.mermaid-block[data-state="drawing"] pre, .mermaid-block[data-state="pending"] pre { opacity: 0.7; }
+@media print { .mermaid-toggle { display: none !important; } }

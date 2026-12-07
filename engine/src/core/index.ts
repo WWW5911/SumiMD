@@ -2,9 +2,11 @@ import { toBlocks, type Block } from './blocks';
 import { createParser } from './parse';
 import { markdownHtml, overrideFor, registerRenderer, sanitizedRenderer, type RenderMode } from './render/registry';
 import { codeRenderer } from './render/code';
+import { diagramRenderer, isMermaid } from './render/diagram';
 import { hasRawHtml } from './sanitize';
 
-registerRenderer('fence', codeRenderer);
+// Task 82: a mermaid fence is a diagram (drawn after paint); every other fence is code.
+registerRenderer('fence', (block, ctx) => (isMermaid(block.tokens[0].info) ? diagramRenderer(block, ctx) : codeRenderer(block, ctx)));
 
 export interface DocumentView {
   root: HTMLElement;
