@@ -1251,7 +1251,7 @@ Check 'math-modes-22' {
   # the four constructs MathJax 3 does not implement (\intertext \csname \numberwithin \char).
   $bad = '(() => { const f = [...document.querySelectorAll("#doc .mdv-math")]; return JSON.stringify({ n: f.length, done: f.filter((e) => e.dataset.done).length, bad: f.filter((e) => e.querySelector("[data-mjx-error], [data-mml-node=\"mtext\"][fill=\"red\"]")).length, katexErr: document.querySelectorAll("#doc .katex-error").length }); })()'
   $results = @()
-  foreach ($case in @(@('mathjax-vs-katex.md', 0), @('math-renderer-test.md', 4))) {
+  foreach ($case in @(@('mathjax-vs-katex.md', 0), @('math-renderer-test.md', 3))) { # Task 83: MathJax 4 renders one more (4 → 3)
     $app = Start-App $Exe $Run "$Run\math-modes\$($case[0])"
     try {
       Assert (Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000) "$($case[0]) not rendered"
@@ -2345,6 +2345,21 @@ Check 'mermaid-82' {
     Assert ((Js $app 'getComputedStyle(document.querySelector("#doc .rv-code-sum").closest(".mermaid-block").querySelector("pre")).display !== "none"') -eq $true) "Source didn't show the marked source"
     "6 types drawn, the broken one says '$(($r.err -split ':')[0])…', hostile corpus inert (0 alerts, 0 scripts / links / handlers); an edit reviewed on its source ($sum); no mermaid chunk for a plain document"
   } finally { Stop-App $app }
+}
+Check 'mathjax-83' {
+  # Task 83: MathJax 4 in the strict channel, checked where jsdom can't look: every formula draws its glyphs (each
+  # <use> resolves inside its SVG — once lost to a scrub, caught by a screenshot) and its assistive MathML is there for
+  # screen readers but visually hidden (MathJax 4 leaves that CSS to the page: without it each formula showed twice).
+  $app = Start-App $Exe $Run "$Run\math.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    Start-Sleep -Milliseconds 500
+    if ((Js $app 'document.querySelectorAll("#doc .mdv-math").length') -eq 0) { $null = Invoke-Cdp $app 'key' 'ctrl+shift+m' } # strict may be remembered already
+    Assert (Wait-Until { Js $app '(() => { const m = [...document.querySelectorAll("#doc .mdv-math")]; return m.length > 0 && m.every((e) => e.dataset.done); })()' } 30000) "strict typesetting did not finish"
+    $r = (Js $app 'JSON.stringify((() => { const m = [...document.querySelectorAll("#doc .mdv-math")]; return { n: m.length, drawn: m.filter((e) => { const svg = e.querySelector("svg"); return svg && [...svg.querySelectorAll("use")].every((u) => svg.querySelector(u.getAttribute("href") || u.getAttribute("xlink:href"))) && svg.getBoundingClientRect().width > 2; }).length, mml: m.filter((e) => e.querySelector("mjx-assistive-mml math")).length, shown: m.filter((e) => { const a = e.querySelector("mjx-assistive-mml"); return a && a.getBoundingClientRect().width > 2 && getComputedStyle(a).clipPath === "none"; }).length, errs: document.querySelectorAll("#doc [data-mjx-error]").length }; })())') | ConvertFrom-Json
+    Assert ($r.n -gt 0 -and $r.drawn -eq $r.n -and $r.mml -eq $r.n -and $r.shown -eq 0 -and $r.errs -eq 0) "strict formulas: $($r | ConvertTo-Json -Compress)"
+    "$($r.n) formulas: glyphs drawn, MathML present and visually hidden, 0 errors (MathJax 4)"
+  } finally { $null = Js $app 'localStorage.removeItem("mdv.math"); true'; Stop-App $app }
 }
 Check 'panes-resize' {
   # The user, 2026-12-07: a divider on each side panel drags its width (remembered, the column stays centred); a closed

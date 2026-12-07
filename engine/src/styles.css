@@ -841,3 +841,10 @@ body:not(.outline-shown) .edge-outline, body:not(.related-shown) .edge-related {
 .mermaid-error { margin: 0; padding: 4px 1.2rem 10px; font: var(--small) var(--font-ui); color: var(--alert-caution); }
 .mermaid-block[data-state="drawing"] pre, .mermaid-block[data-state="pending"] pre { opacity: 0.7; }
 @media print { .mermaid-toggle { display: none !important; } }
+
+/* Task 83: MathJax 4 leaves hiding its assistive MathML to the page (3 did it itself) — visually hidden, still read by
+   screen readers (Task 52). MathJax's own rule. */
+mjx-container { position: relative; }
+mjx-assistive-mml { position: absolute !important; top: 0; left: 0; clip: rect(1px, 1px, 1px, 1px); clip-path: inset(50%);
+  padding: 1px 0 0 0 !important; border: 0 !important; display: block !important; width: auto !important;
+  overflow: hidden !important; user-select: none; }

@@ -18,9 +18,9 @@ const hostile = [
 ];
 
 describe('strict channel (MathJax) under hostile TeX', () => {
-  it.each(hostile)('%s', (tex) => {
+  it.each(hostile)('%s', async (tex) => {
     for (const display of [false, true]) {
-      const el = texToElement(tex, display);
+      const el = await texToElement(tex, display);
       const html = el.outerHTML;
       expect(el.querySelector('a, script, foreignObject, img, iframe')).toBeNull();
       // The hidden MathML for screen readers (Task 52) carries \text{…} as escaped TEXT ("&lt;img … onerror=…"),
@@ -35,14 +35,14 @@ describe('strict channel (MathJax) under hostile TeX', () => {
     }
   });
 
-  it('screen readers get MathML: hidden assistive MathML beside an aria-hidden SVG (Task 52)', () => {
-    const el = texToElement('\\frac{a}{b}', true);
+  it('screen readers get MathML: hidden assistive MathML beside an aria-hidden SVG (Task 52)', async () => {
+    const el = await texToElement('\\frac{a}{b}', true);
     expect(el.querySelector('mjx-assistive-mml math mfrac')).not.toBeNull();
     expect(el.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('a normal formula renders as SVG whose glyph references all resolve inside it', () => {
-    const el = texToElement('\\frac{a}{b} + \\sqrt{x^2}', true);
+  it('a normal formula renders as SVG whose glyph references all resolve inside it', async () => {
+    const el = await texToElement('\\frac{a}{b} + \\sqrt{x^2}', true);
     expect(el.querySelector('svg')).not.toBeNull();
     const uses = [...el.querySelectorAll('use')];
     expect(uses.length).toBeGreaterThan(0); // every glyph is a <use> of a path in <defs>
@@ -55,7 +55,7 @@ describe('strict channel (MathJax) under hostile TeX', () => {
 });
 
 describe('strict render path', () => {
-  it('fast is the default and untouched: KaTeX, no placeholders', () => {
+  it('fast is the default and untouched: KaTeX, no placeholders', async () => {
     const root = renderDocument('$x^2$\n\n$$\ny\n$$').root;
     expect(root.querySelector('.katex')).not.toBeNull();
     expect(root.querySelector('.mdv-math')).toBeNull();
@@ -67,7 +67,7 @@ describe('strict render path', () => {
     expect(spans.map((s) => [s.dataset.tex, s.hasAttribute('data-display')])).toEqual([['a<b', false], ['\\frac{1}{2}', true], ['x', false]]);
     expect(root.querySelector('.katex')).toBeNull();
     expect(await typesetStrict(root)).toBe(3);
-    expect(root.querySelectorAll('.mdv-math[data-done] svg')).toHaveLength(3);
+    expect([...root.querySelectorAll('.mdv-math[data-done]')].filter((m) => m.querySelector('svg'))).toHaveLength(3); // MathJax 4 may nest an svg
     expect(await typesetStrict(root)).toBe(0); // nothing left
   });
 });
@@ -86,22 +86,22 @@ describe('copy in strict mode', () => {
 describe('strict channel coverage (all bundled extensions, html under Safe)', () => {
   const red = (el: Element) => el.querySelectorAll('[data-mjx-error], [data-mml-node="mtext"][fill="red"]').length;
 
-  it('\\href to http(s) stays a link (handled by links.ts like any other); other schemes do not', () => {
-    const ok = texToElement(String.raw`\href{https://example.com}{x}`, false);
+  it('\\href to http(s) stays a link (handled by links.ts like any other); other schemes do not', async () => {
+    const ok = await texToElement(String.raw`\href{https://example.com}{x}`, false);
     expect([...ok.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['https://example.com']);
     for (const bad of ['javascript:alert(1)', 'file:///C:/x', 'data:text/html,x', 'mailto:a@b.c']) {
-      expect(texToElement(String.raw`\href{` + bad + '}{x}', false).querySelector('a')).toBeNull();
+      expect((await texToElement(String.raw`\href{` + bad + '}{x}', false)).querySelector('a')).toBeNull();
     }
   });
 
-  it('extensions the combined build would autoload are simply there; \\require is a harmless no-op', () => {
+  it('extensions the combined build would autoload are simply there; \\require is a harmless no-op', async () => {
     const cases = [String.raw`\bbox[5px]{x}`, String.raw`\enclose{circle}{x}`, String.raw`\unicode{x263A}`,
       String.raw`\require{cancel}\cancel{x}`, String.raw`\mmlToken{mi}{x}`, String.raw`\style{color:red}{x}`];
-    for (const t of cases) expect(red(texToElement(t, true)), t).toBe(0);
+    for (const t of cases) expect(red(await texToElement(t, true)), t).toBe(0);
   });
 
-  it('\\style keeps safe properties only', () => {
-    const html = texToElement(String.raw`\style{color: red; background-image: url(https://evil.test/x.png); position: fixed}{x}`, false).outerHTML;
+  it('\\style keeps safe properties only', async () => {
+    const html = (await texToElement(String.raw`\style{color: red; background-image: url(https://evil.test/x.png); position: fixed}{x}`, false)).outerHTML;
     expect(html).not.toMatch(/url\(|position:\s*fixed/);
   });
 
@@ -115,10 +115,11 @@ describe('strict channel coverage (all bundled extensions, html under Safe)', ()
     }
   });
 
-  it('known MathJax 3 gaps (not a configuration problem): \\intertext \\csname \\numberwithin \\char', () => {
+  it('known MathJax 4 gaps (not a configuration problem): \\intertext \\csname \\numberwithin; \\char now works (Task 83)', async () => {
     const gaps = [String.raw`\begin{align} a &= b \\ \intertext{x} c &= d \end{align}`, String.raw`\csname alpha\endcsname`,
-      String.raw`\numberwithin{equation}{section}`, String.raw`\char"41`];
-    for (const t of gaps) expect(red(texToElement(t, true)), t).toBeGreaterThan(0);
+      String.raw`\numberwithin{equation}{section}`];
+    for (const t of gaps) expect(red(await texToElement(t, true)), t).toBeGreaterThan(0);
+    expect(red(await texToElement(String.raw`\char"41`, true))).toBe(0); // a MathJax 3 gap, closed by 4
   });
 });
 

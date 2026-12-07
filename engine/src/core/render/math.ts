@@ -34,7 +34,7 @@ export async function typesetStrict(root: Element, sliceMs = 12): Promise<number
     const until = performance.now() + sliceMs;
     while (i < work.length && performance.now() < until) {
       const el = work[i++];
-      el.replaceChildren(texToElement(el.dataset.tex ?? '', el.hasAttribute('data-display')));
+      el.replaceChildren(await texToElement(el.dataset.tex ?? '', el.hasAttribute('data-display')));
       el.dataset.done = '1';
     }
     if (i < work.length) await new Promise((r) => requestAnimationFrame(r));
