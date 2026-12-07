@@ -53,6 +53,13 @@ export interface HelpRequest {
 }
 
 /** The host's ⋯ > Text size items (Task 59): one step bigger / smaller, or actual size (0). */
+/** Task 77: the page's language — Windows' display language or ⋯ > Language (the host decides). */
+export interface LangMessage {
+  type: 'lang';
+  lang: 'en' | 'zh-TW' | 'zh-CN';
+}
+const LANGS: ReadonlyArray<LangMessage['lang']> = ['en', 'zh-TW', 'zh-CN'];
+
 export interface ZoomRequest {
   type: 'zoom';
   step: -1 | 0 | 1;
@@ -63,7 +70,7 @@ export interface MathToggle {
   type: 'math-toggle';
 }
 
-export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | CloseRequest | NoticeMessage | ZoomRequest | HelpRequest | MathToggle | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage | Transclusion;
+export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | CloseRequest | NoticeMessage | ZoomRequest | HelpRequest | MathToggle | LangMessage | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage | Transclusion;
 
 export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save' | 'copy-office' | 'wiki-link' | 'transclude' | 'show-in-folder' | 'recent-remove' | 'recent-clear' | 'seen-save';
 
@@ -85,6 +92,7 @@ export function parseHostMessage(raw: string): HostMessage | null {
     if (m?.type === 'editor') return { type: 'editor' };
     if (m?.type === 'close') return { type: 'close' };
     if (m?.type === 'help') return { type: 'help' };
+    if (m?.type === 'lang' && LANGS.includes(m.lang)) return { type: 'lang', lang: m.lang };
     if (m?.type === 'zoom' && (m.step === 1 || m.step === -1 || m.step === 0)) return { type: 'zoom', step: m.step };
     if (m?.type === 'notice' && typeof m.text === 'string') {
       return typeof m.action === 'string' && typeof m.path === 'string'

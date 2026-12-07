@@ -41,7 +41,7 @@ public partial class MainPage : ContentPage
 		Platforms.Windows.WebViewGuard.Attach(Web,
 			files => MainThread.BeginInvokeOnMainThread(async () =>
 			{
-				if (files.Count == 0) Notify("MdViewerr opens Markdown files (.md, .markdown, .txt)."); // Task 55: never a silent drop
+				if (files.Count == 0) Notify(L.T("MdViewerr opens Markdown files (.md, .markdown, .txt).")); // Task 55: never a silent drop
 				foreach (var f in files) await OpenFileAsync(f); // each in its own tab; the last one in front
 			}),
 			state => { if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new DragMessage(state, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))); },
@@ -54,6 +54,7 @@ public partial class MainPage : ContentPage
 			});
 #endif
 
+		L.Set(L.Initial(DataDir, System.Globalization.CultureInfo.CurrentUICulture)); // Task 77: before anything is labelled
 		BuildMenu();
 		RebuildRecentMenu();
 		Loaded += (_, _) => InstallTitleBar();
@@ -115,14 +116,14 @@ public partial class MainPage : ContentPage
 	async Task ReopenWithEncodingAsync()
 	{
 		if (Active is not { } od) return;
-		const string auto = "Auto-detect";
-		var pick = await DisplayActionSheetAsync($"Strange symbols instead of letters? Pick the file's encoding (now {od.Doc.Encoding ?? "UTF-8"})", "Cancel", null,
+		var auto = L.T("Auto-detect");
+		var pick = await DisplayActionSheetAsync(L.T("Strange symbols instead of letters? Pick the file's encoding (now {enc})", ("enc", od.Doc.Encoding ?? "UTF-8")), L.T("Cancel"), null,
 			[auto, .. DocumentLoader.Choices.Select(c => c.Name)]);
-		if (pick is null || pick == "Cancel") return;
+		if (pick is null || pick == L.T("Cancel")) return;
 		int? codePage = pick == auto ? null : DocumentLoader.Choices.First(c => c.Name == pick).CodePage;
 		LoadDocument doc;
 		try { doc = await DocumentLoader.ReadAsync(od.Doc.Path, codePage); }
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { await DisplayAlertAsync("Couldn't reopen", DocumentLoader.Explain(ex), "OK"); return; }
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { await DisplayAlertAsync(L.T("Couldn't reopen"), DocumentLoader.Explain(ex), L.T("OK")); return; }
 		_encodings.Set(od.Doc.Path, codePage);
 		od.CodePage = codePage;
 		od.Doc = doc;
@@ -191,9 +192,9 @@ public partial class MainPage : ContentPage
 	async Task TrustFolderAsync(string image)
 	{
 		var folder = Path.GetDirectoryName(image)!;
-		var ok = await DisplayAlertAsync("Trust this folder?",
-			$"Images in\n{folder}\nand its subfolders will show in every document and in exports.\n\nYou can remove it later: ⋯ > Image folders you allowed.",
-			"Trust", "Cancel");
+		var ok = await DisplayAlertAsync(L.T("Trust this folder?"),
+			L.T("Images in\n{folder}\nand its subfolders will show in every document and in exports.\n\nYou can remove it later: ⋯ > Image folders you allowed.", ("folder", folder)),
+			L.T("Trust"), L.T("Cancel"));
 		if (ok && _trusted.Add(folder)) RetryImages();
 	}
 
@@ -202,12 +203,12 @@ public partial class MainPage : ContentPage
 		var folders = _trusted.Load();
 		if (folders.Count == 0)
 		{
-			await DisplayAlertAsync("Image folders you allowed", "None yet. An image from outside the document's folder offers \"Trust this folder\".", "OK");
+			await DisplayAlertAsync(L.T("Image folders you allowed"), L.T("None yet. An image from outside the document's folder offers \"Trust this folder\"."), L.T("OK"));
 			return;
 		}
-		var pick = await DisplayActionSheetAsync("Image folders you allowed — choose one to remove", "Close", null, [.. folders]);
+		var pick = await DisplayActionSheetAsync(L.T("Image folders you allowed — choose one to remove"), L.T("Close"), null, [.. folders]);
 		if (pick is null || !folders.Contains(pick)) return;
-		if (await DisplayAlertAsync("Remove trusted folder?", pick, "Remove", "Cancel")) _trusted.Remove(pick);
+		if (await DisplayAlertAsync(L.T("Remove trusted folder?"), pick, L.T("Remove"), L.T("Cancel"))) _trusted.Remove(pick);
 	}
 
 	/// <summary>Open (or bring to the front) a document under <paramref name="root"/>; links keep their tab's root.</summary>
@@ -320,7 +321,7 @@ public partial class MainPage : ContentPage
 		var items = _recent.Existing();
 		if (items.Count == 0)
 		{
-			RecentMenu.Add(new MenuFlyoutItem { Text = "No recent files", IsEnabled = false });
+			RecentMenu.Add(new MenuFlyoutItem { Text = L.T("No recent files"), IsEnabled = false });
 			return;
 		}
 		foreach (var path in items)
@@ -330,7 +331,7 @@ public partial class MainPage : ContentPage
 			RecentMenu.Add(item);
 		}
 		RecentMenu.Add(new MenuFlyoutSeparator());
-		var clear = new MenuFlyoutItem { Text = "Clear Recent" };
+		var clear = new MenuFlyoutItem { Text = L.T("Clear Recent") };
 		clear.Clicked += (_, _) => { _recent.Clear(); RebuildRecentMenu(); };
 		RecentMenu.Add(clear);
 	});
@@ -383,8 +384,11 @@ public partial class MainPage : ContentPage
 
 	async Task ClearReviewHistoryAsync()
 	{
-		if (await DisplayAlertAsync("Forget what you've read?", "MdViewerr forgets what you last read in every file (kept only on this computer). Changes will show again from the next time you read a file.", "Clear", "Cancel"))
+		if (await DisplayAlertAsync(L.T("Forget what you've read?"), L.T("MdViewerr forgets what you last read in every file (kept only on this computer). Changes will show again from the next time you read a file."), L.T("Clear"), L.T("Cancel")))
+		{
 			_review.Clear();
+			Interlocked.Increment(ref _relatedGen);
+		}
 	}
 
 	/// <summary>A short message in the page (Task 55): for things that happened without a document changing.</summary>
@@ -422,11 +426,11 @@ public partial class MainPage : ContentPage
 #if WINDOWS
 			// In-process common dialog: MAUI's FilePicker goes through PickerHost.exe (~1–1.6 s per open).
 			var hwnd = WinRT.Interop.WindowNative.GetWindowHandle((Microsoft.UI.Xaml.Window)Window!.Handler!.PlatformView!);
-			var path = await Platforms.Windows.NativeFilePicker.PickFileAsync(hwnd, "Open Markdown", DocumentLoader.Extensions);
+			var path = await Platforms.Windows.NativeFilePicker.PickFileAsync(hwnd, L.T("Open Markdown"), DocumentLoader.Extensions);
 #else
 			var path = (await FilePicker.Default.PickAsync(new PickOptions
 			{
-				PickerTitle = "Open Markdown",
+				PickerTitle = L.T("Open Markdown"),
 				FileTypes = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
 				{
 					[DevicePlatform.MacCatalyst] = ["net.daringfireball.markdown", "public.plain-text"],
@@ -469,7 +473,7 @@ public partial class MainPage : ContentPage
 		try
 		{
 			var hwnd = WinRT.Interop.WindowNative.GetWindowHandle((Microsoft.UI.Xaml.Window)Window!.Handler!.PlatformView!);
-			var path = await Platforms.Windows.NativeFilePicker.SaveFileAsync(hwnd, "Export Word", "Word document", ".docx", Path.ChangeExtension(Path.GetFileName(doc.Doc.Path), ".docx"));
+			var path = await Platforms.Windows.NativeFilePicker.SaveFileAsync(hwnd, L.T("Export Word"), L.T("Word document"), ".docx", Path.ChangeExtension(Path.GetFileName(doc.Doc.Path), ".docx"));
 			if (path is null) return;
 			await Platforms.Windows.WebViewGuard.EmulateSchemeAsync("light"); // pictures of formulas / images for a white page
 			try
@@ -481,12 +485,12 @@ public partial class MainPage : ContentPage
 				Web.SendRawMessage(BridgeJson.Serialize(new ExportDocx()));
 				if (await Task.WhenAny(_exportDocx.Task, Task.Delay(60_000)) != _exportDocx.Task || DocxDoc.Parse(_exportDocx.Task.Result) is not { } model)
 				{
-					await DisplayAlertAsync("Export Word", "The document couldn't be read for export.", "OK");
+					await DisplayAlertAsync(L.T("Export Word"), L.T("The document couldn't be read for export."), L.T("OK"));
 					return;
 				}
 				var pictures = await Platforms.Windows.WebViewGuard.DocxPicturesAsync(model);
 				try { await File.WriteAllBytesAsync(path, DocxWriter.Write(model, pictures)); }
-				catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await DisplayAlertAsync("Export Word", $"Couldn't write {path}.", "OK"); }
+				catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await DisplayAlertAsync(L.T("Export Word"), L.T("Couldn't write {path}.", ("path", path)), L.T("OK")); }
 			}
 			finally
 			{
@@ -512,7 +516,7 @@ public partial class MainPage : ContentPage
 		try
 		{
 			var hwnd = WinRT.Interop.WindowNative.GetWindowHandle((Microsoft.UI.Xaml.Window)Window!.Handler!.PlatformView!);
-			var path = await Platforms.Windows.NativeFilePicker.SaveFileAsync(hwnd, "Export PNG", "PNG image", ".png", Path.ChangeExtension(Path.GetFileName(doc.Doc.Path), ".png"));
+			var path = await Platforms.Windows.NativeFilePicker.SaveFileAsync(hwnd, L.T("Export PNG"), L.T("PNG image"), ".png", Path.ChangeExtension(Path.GetFileName(doc.Doc.Path), ".png"));
 			if (path is null) return;
 			_exportReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 			Web.SendRawMessage(BridgeJson.Serialize(new ExportPrepare(false, "follow", Shot: true)));
@@ -520,7 +524,7 @@ public partial class MainPage : ContentPage
 			string? error;
 			try { error = await Platforms.Windows.WebViewGuard.ExportPngAsync(path); }
 			finally { Web.SendRawMessage(BridgeJson.Serialize(new ExportDone())); }
-			if (error is not null) await DisplayAlertAsync("Export PNG", error, "OK");
+			if (error is not null) await DisplayAlertAsync(L.T("Export PNG"), error, L.T("OK"));
 		}
 		finally
 		{
@@ -540,14 +544,14 @@ public partial class MainPage : ContentPage
 		try
 		{
 			var hwnd = WinRT.Interop.WindowNative.GetWindowHandle((Microsoft.UI.Xaml.Window)Window!.Handler!.PlatformView!);
-			var path = await Platforms.Windows.NativeFilePicker.SaveFileAsync(hwnd, "Export HTML", "Web page", ".html", Path.ChangeExtension(Path.GetFileName(doc.Doc.Path), ".html"));
+			var path = await Platforms.Windows.NativeFilePicker.SaveFileAsync(hwnd, L.T("Export HTML"), L.T("Web page"), ".html", Path.ChangeExtension(Path.GetFileName(doc.Doc.Path), ".html"));
 			if (path is null) return;
 			_exportHtml = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
 			Web.SendRawMessage(BridgeJson.Serialize(new ExportHtml()));
 			if (await Task.WhenAny(_exportHtml.Task, Task.Delay(60_000)) != _exportHtml.Task) return;
 			var html = await Platforms.Windows.WebViewGuard.InlineAsync(_exportHtml.Task.Result);
 			try { await File.WriteAllTextAsync(path, html, new System.Text.UTF8Encoding(false)); }
-			catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await DisplayAlertAsync("Export HTML", $"Couldn't write {path}.", "OK"); }
+			catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await DisplayAlertAsync(L.T("Export HTML"), L.T("Couldn't write {path}.", ("path", path)), L.T("OK")); }
 		}
 		finally
 		{
@@ -579,7 +583,7 @@ public partial class MainPage : ContentPage
 			settings.Save(_exportFile);
 			var hwnd = WinRT.Interop.WindowNative.GetWindowHandle((Microsoft.UI.Xaml.Window)Window!.Handler!.PlatformView!);
 			var name = Path.ChangeExtension(Path.GetFileName(doc.Doc.Path), ".pdf");
-			var path = await Platforms.Windows.NativeFilePicker.SaveFileAsync(hwnd, "Export PDF", "PDF", ".pdf", name);
+			var path = await Platforms.Windows.NativeFilePicker.SaveFileAsync(hwnd, L.T("Export PDF"), "PDF", ".pdf", name);
 			if (path is null) return;
 			_exportReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 			Web.SendRawMessage(BridgeJson.Serialize(new ExportPrepare(settings.Toc, settings.Theme)));
@@ -587,7 +591,7 @@ public partial class MainPage : ContentPage
 			var dark = _exportReady.Task.IsCompletedSuccessfully && _exportReady.Task.Result;
 			var ok = await Platforms.Windows.WebViewGuard.ExportPdfAsync(path, settings, dark);
 			Web.SendRawMessage(BridgeJson.Serialize(new ExportDone()));
-			if (!ok) await DisplayAlertAsync("Export PDF", $"Couldn't write {path}.", "OK");
+			if (!ok) await DisplayAlertAsync(L.T("Export PDF"), L.T("Couldn't write {path}.", ("path", path)), L.T("OK"));
 		}
 		finally
 		{
@@ -613,11 +617,11 @@ public partial class MainPage : ContentPage
 					if (Active is not { } from || LinkPolicy.LocalLink(from.Root, from.Doc.Path, ev.Data) is not { } t) return;
 					var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(t.Path));
 					if (t.Kind == LinkPolicy.LinkTarget.Markdown) _ = OpenInTabAsync(t.Path, from.Root);
-					else if (t.Kind == LinkPolicy.LinkTarget.Missing) Notify($"{name} isn't there. It may have been moved, renamed or deleted.");
+					else if (t.Kind == LinkPolicy.LinkTarget.Missing) Notify(L.T("{name} isn't there. It may have been moved, renamed or deleted.", ("name", name)));
 					else
 					{
 						lock (_offeredFolders) _offeredFolders.Add(t.Path);
-						Notify($"{name} isn't a Markdown file, so MdViewerr doesn't open it.", "Show in folder", t.Path);
+						Notify(L.T("{name} isn't a Markdown file, so MdViewerr doesn't open it.", ("name", name)), L.T("Show in folder"), t.Path);
 					}
 				});
 				break;
@@ -677,7 +681,7 @@ public partial class MainPage : ContentPage
 				break;
 			case "math-mode": // the engine's channel (on start and after every switch): the menu shows it
 				MainThread.BeginInvokeOnMainThread(() =>
-					StrictMathItem.Text = ev.Data == "strict" ? "✓ " + MathItemText : MathItemText);
+					{ _strictMath = ev.Data == "strict"; UpdateMathItem(); });
 				break;
 			case "tab-closed":
 				MainThread.BeginInvokeOnMainThread(() => { if (ev.Data is { } p) CloseTab(p); });
@@ -686,6 +690,7 @@ public partial class MainPage : ContentPage
 				MainThread.BeginInvokeOnMainThread(() =>
 				{
 					_engineReady = true;
+					Web.SendRawMessage(BridgeJson.Serialize(new LangMessage(L.Lang))); // Task 77: before the documents
 					SendAll();
 					UpdateRelated();
 				});

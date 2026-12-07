@@ -1,4 +1,5 @@
 import type { MarkdownIt as Parser, Token } from 'markdown-it';
+import { t } from '../i18n';
 
 /**
  * Cross-references, pandoc-crossref style (Task 47): labels `{#fig:x}` after an image, `{#eq:x}` after display
@@ -168,7 +169,7 @@ export function numberXrefs(root: Element): { labels: Map<string, string>; missi
     const label = a.dataset.xref ?? '';
     const ref = labels.get(label);
     a.classList.toggle('xref-missing', !ref);
-    a.title = ref ? '' : `Nothing labelled {#${label}} in this document`;
+    a.title = ref ? '' : t('Nothing labelled {#{label}} in this document', { label });
     // "(@eq:x)" written with its own parentheses: "(1)", not "((1))".
     const wrapped = ref?.startsWith('(') && /\($/.test(a.previousSibling?.textContent ?? '') && /^\)/.test(a.nextSibling?.textContent ?? '');
     a.textContent = ref ? (wrapped ? ref.slice(1, -1) : ref) : `@${label}`;

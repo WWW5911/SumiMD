@@ -47,6 +47,7 @@ import { versionControl, Versions, type Compare } from './versions';
 import { clearFolds, foldUnchanged } from './fold';
 import { bindSideBySide, closeSideBySide, openSideBySide } from './sbs';
 import { changeReport } from './report';
+import { onLang, setLang, t, tn } from './i18n';
 
 bindSideBySide(); // Task 71
 const tabs = new Tabs(document.getElementById('doc')!, (fresh) => {
@@ -90,7 +91,9 @@ const drop = bindDropOverlay();
 (window as unknown as { __mdvDrop: typeof drop }).__mdvDrop = drop; // tools/e2e reads the overlay latency
 
 /** Welcome / error: the placeholder tab (path ''), replaced by the first real document. */
+let lastScreen: ScreenMessage | undefined; // Task 77: shown again in a new language
 function showScreen(m: ScreenMessage): void {
+  lastScreen = m;
   const root = m.screen === 'welcome' ? welcomeScreen(m.recent ?? []) : errorScreen(m.path ?? '', m.message ?? '');
   tabs.add({ path: '', markdown: '', blocks: [], root });
 }
@@ -244,7 +247,7 @@ function paintSeen(path: string): void {
     count.className = 'review-seen-count';
     bar.querySelector('span')?.after(count);
   }
-  count.textContent = n ? `${n} of ${list.length} seen` : '';
+  count.textContent = n ? t('{n} of {total} seen', { n, total: list.length }) : '';
   bar.classList.toggle('all-seen', list.length > 0 && n === list.length);
 }
 // Task 44: comments per file (from the host on open; saved back through it).
@@ -277,9 +280,9 @@ function commentsSection(): HTMLElement | null {
   const head = document.createElement('div');
   head.className = 'changes-head';
   const h = document.createElement('h2');
-  h.textContent = `Comments · ${list.length}`;
-  const copy = Object.assign(document.createElement('button'), { type: 'button', className: 'follow-toggle', textContent: 'Copy as prompt' });
-  copy.title = 'Every comment with its lines and quoted source, for an agent';
+  h.textContent = t('Comments · {n}', { n: list.length });
+  const copy = Object.assign(document.createElement('button'), { type: 'button', className: 'follow-toggle', textContent: t('Copy as prompt') });
+  copy.title = t('Every comment with its lines and quoted source, for an agent');
   copy.addEventListener('click', () => postEvent('copy-text', promptText(tab.path, tab.markdown, tab.blocks, placed)));
   head.append(h, copy);
   const ul = document.createElement('ul');
@@ -288,15 +291,16 @@ function commentsSection(): HTMLElement | null {
     li.className = 'note-entry';
     const go = Object.assign(document.createElement('button'), { type: 'button', className: `rel note${p.outdated ? ' note-outdated' : ''}` });
     const [a, b] = p.outdated ? p.note.lines : sourceOf(tab.markdown, tab.blocks, p.first, p.last).lines;
-    go.textContent = `${a === b ? `L${a}` : `L${a}–${b}`}${p.outdated ? ' (changed)' : ''} · ${p.note.comment}`;
+    const at = a === b ? `L${a}` : `L${a}–${b}`;
+    go.textContent = p.outdated ? t('{lines} (changed) · {comment}', { lines: at, comment: p.note.comment }) : `${at} · ${p.note.comment}`;
     if (!p.outdated) {
       const blocks = [...tab.root.children].filter((c) => c.classList.contains('md-block'));
       go.addEventListener('click', () => blocks[p.first] && goTo(blocks[p.first]));
     }
     go.title = p.note.comment;
     const del = Object.assign(document.createElement('button'), { type: 'button', className: 'note-delete', textContent: '×' });
-    del.setAttribute('aria-label', `Delete comment: ${p.note.comment}`);
-    del.title = 'Delete this comment'; // Task 61
+    del.setAttribute('aria-label', t('Delete comment: {comment}', { comment: p.note.comment }));
+    del.title = t('Delete this comment'); // Task 61
     del.addEventListener('click', () => {
       const next = list.filter((n) => n !== p.note);
       notes.set(tab.path, next);
@@ -348,15 +352,15 @@ function review(path: string): void {
   // Task 63: struck old words take room, so a changed paragraph above the screen can grow — hold the first visible block.
   const top = tab === tabs.active && !changes.follow ? [...tab.root.children].find((c) => c.classList.contains('md-block') && c.getBoundingClientRect().bottom > 0) : undefined;
   const was = top?.getBoundingClientRect().top;
-  const sinceText = chosen === undefined ? undefined : mode.kind === 'last' ? 'Since the write before'
-    : `Since version ${versions.list(path).findIndex((v) => mode.kind === 'version' && v.at === mode.at) + 1}`;
-  const sinceLabel = sinceText?.replace(/^Since /, '').replace(/^the/, 'The').replace(/^version/, 'Version');
+  const nth = versions.list(path).findIndex((v) => mode.kind === 'version' && v.at === mode.at) + 1;
+  const sinceText = chosen === undefined ? undefined : mode.kind === 'last' ? t('Since the write before') : t('Since version {n}', { n: nth });
+  const sinceLabel = chosen === undefined ? undefined : mode.kind === 'last' ? t('The write before') : t('Version {n}', { n: nth });
   if (baseline === undefined || baseline === tab.markdown) clearReview(tab.root);
   else applyReview(tab.root, tab.blocks, baseline, path, tab.base, {
     read: () => { baselines.set(path, tab.markdown); compare.delete(path); seen.delete(path); showChanges(); }, // this version is now "read"
     list: () => related.reveal(),
     only: { on: onlyChanges, toggle: toggleOnly },
-    sideBySide: () => openSideBySide(baseline, tab.markdown, sinceLabel ?? 'What you last read', tab.base),
+    sideBySide: () => openSideBySide(baseline, tab.markdown, sinceLabel ?? t('What you last read'), tab.base),
     since: sinceText,
   });
   const moved = top?.isConnected && was !== undefined ? top.getBoundingClientRect().top - was : 0;
@@ -365,7 +369,7 @@ function review(path: string): void {
   // Task 71: open side by side follows the document (a live reload, another comparison).
   if (tab === tabs.active && document.querySelector('.sbs')) {
     if (baseline === undefined || baseline === tab.markdown) closeSideBySide();
-    else openSideBySide(baseline, tab.markdown, sinceLabel ?? 'What you last read', tab.base);
+    else openSideBySide(baseline, tab.markdown, sinceLabel ?? t('What you last read'), tab.base);
   }
   if (onlyChanges && tab === tabs.active && tab.root.querySelector('.review-bar')) foldUnchanged(tab.root); // Task 68
   if (tab === tabs.active) { showChanges(); changes.refollow(); }
@@ -390,7 +394,7 @@ function writing(path: string, n: number): void {
     pill.setAttribute('role', 'status');
     document.body.append(pill);
   }
-  pill.textContent = `Being written\u2026 (${n} write${n === 1 ? '' : 's'})`;
+  pill.textContent = tn(n, 'Being written… ({n} write)', 'Being written… ({n} writes)');
 }
 const doneWriting = () => document.querySelector('.writing-pill')?.remove();
 /** Review now, or — in a burst — once the writing has stopped. */
@@ -512,12 +516,24 @@ function show(doc: LoadDocument, quiet = false, since?: number, settled = false)
   if (tab === tabs.active) find.refresh();
 }
 
+// Task 77: a language change. tx() has re-labelled the chrome and the panels re-paint themselves; what each document
+// shows is rebuilt through the usual paths: the welcome / error screen, every review (bar, marks, side by side), the tab
+// strip, the change list and comments, the spine.
+onLang(() => {
+  if (active()?.path === '' && lastScreen) showScreen(lastScreen);
+  for (const tab of tabs.list) if (tab.path && tab.root.querySelector('.review-bar')) review(tab.path);
+  tabs.paint();
+  showChanges();
+  spine.refresh();
+});
+
 bindShortcuts();
 bindLinks();
 const hosted = connect((m: HostMessage) => {
   if (m.type === 'math-toggle') return toggleMath();
   if (m.type === 'close') return tabs.closeActive();
   if (m.type === 'help') return void showShortcuts();
+  if (m.type === 'lang') return setLang(m.lang); // Task 77
   if (m.type === 'zoom') return setZoom(stepZoom(currentZoom(), m.step), keepPlace);
   if (m.type === 'notice') return void showNotice(m.text, m.action && m.path ? { label: m.action, run: () => postEvent('show-in-folder', m.path) } : undefined);
   if (m.type === 'screen') return showScreen(m);

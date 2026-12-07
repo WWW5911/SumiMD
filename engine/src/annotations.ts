@@ -1,6 +1,7 @@
 import { postEvent } from './bridge';
 import type { Block } from './core/blocks';
 import { lineAt } from './editor';
+import { t } from './i18n';
 
 /**
  * Task 44: comments on blocks — kept on this machine beside the review baseline, never written into the .md — and
@@ -53,11 +54,14 @@ export function newNote(markdown: string, blocks: Block[], first: number, last: 
 /** The review as a prompt: one entry per comment, in document order (outdated ones last, marked). */
 export function promptText(path: string, markdown: string, blocks: Block[], placed: Placed[]): string {
   const order = [...placed].sort((a, b) => (a.outdated === b.outdated ? a.first - b.first : a.outdated ? 1 : -1));
-  const out = [`Review comments on ${path}`, ''];
+  const out = [t('Review comments on {path}', { path }), ''];
   order.forEach((p, n) => {
     const { quote, lines } = p.outdated ? p.note : sourceOf(markdown, blocks, p.first, p.last);
-    const range = lines[0] === lines[1] ? `Line ${lines[0]}` : `Lines ${lines[0]}-${lines[1]}`;
-    out.push(`${n + 1}. ${range}${p.outdated ? ' (the text has changed since this comment; quoted as it was)' : ''}:`);
+    const [a, b] = lines;
+    const head = p.outdated
+      ? (a === b ? t('Line {a} (the text has changed since this comment; quoted as it was):', { a }) : t('Lines {a}-{b} (the text has changed since this comment; quoted as it was):', { a, b }))
+      : (a === b ? t('Line {a}:', { a }) : t('Lines {a}-{b}:', { a, b }));
+    out.push(`${n + 1}. ${head}`);
     for (const l of quote.split(/\r\n|\r|\n/)) out.push(`   > ${l}`);
     for (const l of p.note.comment.split(/\r\n|\r|\n/)) out.push(`   ${l}`);
     out.push('');
@@ -70,7 +74,7 @@ export function askComment(quote: string, doc: Document = document): Promise<str
   return new Promise((resolve) => {
     const dialog = doc.createElement('dialog');
     dialog.className = 'note-dialog';
-    dialog.setAttribute('aria-label', 'Comment');
+    dialog.setAttribute('aria-label', t('Comment'));
     const form = doc.createElement('form');
     form.method = 'dialog';
     const q = doc.createElement('blockquote');
@@ -78,10 +82,10 @@ export function askComment(quote: string, doc: Document = document): Promise<str
     const text = doc.createElement('textarea');
     text.name = 'comment';
     text.rows = 4;
-    text.placeholder = 'Comment for whoever edits this next…';
-    text.setAttribute('aria-label', 'Comment');
-    const cancel = Object.assign(doc.createElement('button'), { type: 'submit', value: 'cancel', textContent: 'Cancel' });
-    const save = Object.assign(doc.createElement('button'), { type: 'submit', value: 'save', textContent: 'Save', className: 'primary' });
+    text.placeholder = t('Comment for whoever edits this next…');
+    text.setAttribute('aria-label', t('Comment'));
+    const cancel = Object.assign(doc.createElement('button'), { type: 'submit', value: 'cancel', textContent: t('Cancel') });
+    const save = Object.assign(doc.createElement('button'), { type: 'submit', value: 'save', textContent: t('Save'), className: 'primary' });
     const actions = doc.createElement('div');
     actions.className = 'actions';
     actions.append(cancel, save);

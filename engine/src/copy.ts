@@ -1,5 +1,6 @@
 import { postEvent } from './bridge';
 import type { Block } from './core/blocks';
+import { t } from './i18n';
 
 /**
  * Copy in the formats a Markdown reader actually wants (Task 17):
@@ -141,10 +142,10 @@ export function bindCopy(doc: Document = document): { target(): Node | null } {
     const plain = code.cloneNode(true) as Element;
     for (const d of plain.querySelectorAll('.rv-del')) d.remove(); // Task 64: never the struck old lines
     postEvent('copy-text', plain.textContent ?? '');
-    btn.textContent = 'Copied';
+    btn.textContent = t('Copied');
     btn.classList.add('done');
     setTimeout(() => {
-      btn.textContent = 'Copy';
+      btn.textContent = t('Copy');
       btn.classList.remove('done');
     }, 1200);
   });

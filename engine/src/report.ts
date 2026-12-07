@@ -1,6 +1,7 @@
 import type { Block } from './core/blocks';
 import { changesIn, sectionsOf } from './changes';
 import { lineAt } from './editor';
+import { t, tn } from './i18n';
 
 /**
  * Task 72: the review as text to hand on — a PR description, a chat, the agent. Per change: its section, kind and
@@ -10,7 +11,9 @@ import { lineAt } from './editor';
 export interface ReportDoc { path: string; markdown: string; blocks: Block[]; root: Element }
 
 const quote = (md: string) => md.split(/\r\n|\n|\r/).map((l) => `> ${l}`).join('\n');
-const range = (a: number, b: number) => (a === b ? `line ${a}` : `lines ${a}-${b}`);
+const range = (a: number | string, b: number | string) => (a === b ? t('line {a}', { a }) : t('lines {a}-{b}', { a, b }));
+/** The old lines the review kept on a mark ("9" or "3-5"), in words. */
+const was = (v: string | null) => { if (!v) return '?'; const [a, b] = v.split('-'); return range(a, b ?? a); };
 
 /** The block's text with its word marks spelled out: ~~removed~~ **added**. */
 function words(el: Element): string | null {
@@ -25,7 +28,7 @@ function words(el: Element): string | null {
 export function changeReport(doc: ReportDoc, since: string, comments?: string): string {
   const list = changesIn(doc.root);
   const { of } = sectionsOf(doc.root);
-  const out = [`Changes in ${doc.path} (${since.toLowerCase()}): ${list.length} change${list.length === 1 ? '' : 's'}`, ''];
+  const out = [tn(list.length, 'Changes in {path} ({since}): {n} change', 'Changes in {path} ({since}): {n} changes', { path: doc.path, since: since.toLowerCase() }), ''];
   let section: Element | null | undefined;
   list.forEach((c, n) => {
     const h = of.get(c.el) ?? null;
@@ -35,8 +38,8 @@ export function changeReport(doc: ReportDoc, since: string, comments?: string): 
     const now = block ? range(lineAt(doc.markdown, block.sourceStart), lineAt(doc.markdown, block.sourceEnd)) : '';
     const old = c.el.getAttribute('data-review-old');
     const oldLines = c.el.getAttribute('data-review-lines');
-    const label = c.kind === 'removed' ? `Removed (was ${oldLines ?? '?'})` : c.kind === 'added' ? `New (${now})`
-      : c.kind === 'moved' ? `Moved (${now}; was ${oldLines ?? '?'})` : `Changed (${now})`;
+    const label = c.kind === 'removed' ? t('Removed (was {old})', { old: was(oldLines) }) : c.kind === 'added' ? t('New ({now})', { now })
+      : c.kind === 'moved' ? t('Moved ({now}; was {old})', { now, old: was(oldLines) }) : t('Changed ({now})', { now });
     out.push(`${n + 1}. ${label}`);
     const src = block ? doc.markdown.slice(block.sourceStart, block.sourceEnd) : '';
     if (c.kind === 'removed') out.push(quote(old ?? c.text));
@@ -44,8 +47,8 @@ export function changeReport(doc: ReportDoc, since: string, comments?: string): 
       const w = words(c.el);
       if (w) out.push(`   ${w}`);
       else {
-        if (old && c.kind !== 'added') out.push('   Before:', quote(old));
-        out.push(c.kind === 'added' ? quote(src) : `   After:\n${quote(src)}`);
+        if (old && c.kind !== 'added') out.push(`   ${t('Before:')}`, quote(old));
+        out.push(c.kind === 'added' ? quote(src) : `   ${t('After:')}\n${quote(src)}`);
       }
     }
     out.push('');

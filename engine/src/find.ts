@@ -1,4 +1,5 @@
 import { revealBlock } from './fold';
+import { N_, tx } from './i18n';
 /**
  * Find in document (Ctrl+F). Matches are painted with the CSS Custom Highlight API: no DOM
  * mutation, so blocks keep their identity (live-reload patching, V2 editing) and content-visibility
@@ -79,24 +80,24 @@ export function bindFind(root: () => Element | null, doc: Document = document): 
   bar.setAttribute('role', 'search');
   const input = doc.createElement('input');
   input.type = 'search';
-  input.placeholder = 'Find';
-  input.setAttribute('aria-label', 'Find in document');
+  tx(input, 'Find', 'placeholder');
+  tx(input, 'Find in document', 'aria-label');
   const count = doc.createElement('output');
   count.setAttribute('aria-live', 'polite');
   const button = (label: string, text: string, onClick: () => void) => {
     const b = doc.createElement('button');
     b.type = 'button';
     b.textContent = text;
-    b.title = label;
-    b.setAttribute('aria-label', label);
+    tx(b, label, 'title'); // labels below are N_-marked keys
+    tx(b, label, 'aria-label');
     b.addEventListener('click', onClick);
     return b;
   };
   // Stroke icons (same set as the panel toggles), not text glyphs.
   const svg = (d: string) => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const prev = button('Previous (Shift+Enter)', '', () => step(-1));
-  const next = button('Next (Enter)', '', () => step(1));
-  const shut = button('Close (Esc)', '', () => close());
+  const prev = button(N_('Previous (Shift+Enter)'), '', () => step(-1));
+  const next = button(N_('Next (Enter)'), '', () => step(1));
+  const shut = button(N_('Close (Esc)'), '', () => close());
   prev.innerHTML = svg('M4 10l4-4 4 4');
   next.innerHTML = svg('M4 6l4 4 4-4');
   shut.innerHTML = svg('M4.5 4.5l7 7M11.5 4.5l-7 7');

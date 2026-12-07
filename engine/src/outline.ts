@@ -8,6 +8,7 @@
 import { peekable, PANEL_QUERY } from './peek';
 import { readingY } from './spine';
 import { sectionsOf } from './changes';
+import { onLang, t, tn, tx } from './i18n';
 
 const HEADINGS = ':scope > .md-block > :is(h1, h2, h3, h4, h5, h6)';
 const KEY = 'mdv.outline';
@@ -32,7 +33,7 @@ export function bindOutline(root: () => Element | null, doc: Document = document
   const nav = doc.createElement('nav');
   nav.className = 'outline';
   nav.hidden = true; // until a document with headings builds it (welcome / error screens never do)
-  nav.setAttribute('aria-label', 'Outline');
+  tx(nav, 'Outline', 'aria-label');
   doc.body.prepend(nav);
 
   let headings: HTMLElement[] = [];
@@ -52,6 +53,14 @@ export function bindOutline(root: () => Element | null, doc: Document = document
     doc.querySelector('.toggle-outline')?.setAttribute('aria-expanded', String(shown)); // Task 52: its state, for screen readers
     doc.body.classList.toggle('outline-docked', !nav.hidden && !peek.narrow());
   };
+
+  const labelFold = (fold: Element) => {
+    const expanded = fold.getAttribute('aria-expanded') === 'true';
+    fold.setAttribute('aria-label', expanded ? t('Collapse') : t('Expand'));
+    fold.setAttribute('title', expanded ? t('Hide the headings under this one') : t('Show the headings under this one'));
+  };
+  // Task 77: a language change re-labels the folds and the change counts (tx() covers the rest).
+  onLang(() => { nav.querySelectorAll('button.fold').forEach(labelFold); marks(); });
 
   let stale = true; // built lazily: a closed outline costs nothing per load
   const build = () => {
@@ -80,8 +89,7 @@ export function bindOutline(root: () => Element | null, doc: Document = document
         fold.type = 'button';
         fold.className = 'fold';
         fold.setAttribute('aria-expanded', 'true');
-        fold.setAttribute('aria-label', 'Collapse');
-        fold.title = 'Hide the headings under this one'; // Task 61
+        labelFold(fold); // Task 61: says what it hides
         parent.li.prepend(fold);
         parent = { ...parent, list: sub };
         stack[stack.length - 1] = parent;
@@ -89,7 +97,9 @@ export function bindOutline(root: () => Element | null, doc: Document = document
       const li = doc.createElement('li');
       const a = doc.createElement('a');
       a.href = `#${h.id}`;
-      a.textContent = headingText(h) || '(untitled)';
+      const text = headingText(h);
+      if (text) a.textContent = text;
+      else tx(a, '(untitled)');
       a.className = `h${level}`;
       li.append(a);
       parent.list.append(li);
@@ -149,8 +159,7 @@ export function bindOutline(root: () => Element | null, doc: Document = document
     if (!fold) return;
     const expanded = fold.getAttribute('aria-expanded') !== 'true';
     fold.setAttribute('aria-expanded', String(expanded));
-    fold.setAttribute('aria-label', expanded ? 'Collapse' : 'Expand');
-    fold.setAttribute('title', expanded ? 'Hide the headings under this one' : 'Show the headings under this one');
+    labelFold(fold);
     (fold.parentElement!.querySelector(':scope > ul') as HTMLElement).hidden = !expanded;
   });
 
@@ -185,7 +194,7 @@ export function bindOutline(root: () => Element | null, doc: Document = document
       badge.textContent = String(n);
       badge.setAttribute('aria-hidden', 'true');
       a.after(badge);
-      a.setAttribute('aria-label', `${a.textContent}, ${n} change${n > 1 ? 's' : ''}`);
+      a.setAttribute('aria-label', tn(n, '{heading}, {n} change', '{heading}, {n} changes', { heading: a.textContent ?? '' }));
     });
   }
 

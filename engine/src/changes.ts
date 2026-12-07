@@ -1,4 +1,5 @@
 import { readingY } from './spine';
+import { t } from './i18n';
 
 /**
  * Task 43: the review's changes (Task 42) as a list — a "Changes" section at the top of the related panel, one
@@ -23,7 +24,7 @@ export function changesIn(root: Element | null | undefined): Change[] {
     const text = (plain.textContent ?? '').replace(/\s+/g, ' ').trim();
     // A replacement listed once: its key is the new block's (seen follows what's on screen now).
     const key = el.getAttribute('data-review-key') ?? '';
-    return { kind, text: text.length > 60 ? `${text.slice(0, 59)}…` : text || '(empty)', el, key };
+    return { kind, text: text.length > 60 ? `${text.slice(0, 59)}…` : text || t('(empty)'), el, key };
   });
 }
 
@@ -108,12 +109,12 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
     const head = doc.createElement('div');
     head.className = 'changes-head';
     const h = doc.createElement('h2');
-    h.textContent = `Changes · ${list.length}`;
+    h.textContent = t('Changes · {n}', { n: list.length });
     const toggle = doc.createElement('button');
     toggle.type = 'button';
     toggle.className = 'follow-toggle';
-    toggle.textContent = 'Follow';
-    toggle.title = 'Follow: on a live reload, go to what changed';
+    toggle.textContent = t('Follow');
+    toggle.title = t('Follow: on a live reload, go to what changed');
     toggle.setAttribute('aria-pressed', String(follow));
     toggle.addEventListener('click', () => {
       follow = !follow;
@@ -125,8 +126,8 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
       const c = doc.createElement('button');
       c.type = 'button';
       c.className = 'copy-changes';
-      c.textContent = 'Copy changes';
-      c.title = 'Every change with its section, lines, before and after, as text';
+      c.textContent = t('Copy changes');
+      c.title = t('Every change with its section, lines, before and after, as text');
       c.addEventListener('click', () => seen.copy!());
       head.insertBefore(c, toggle);
     }
@@ -136,7 +137,7 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
     if (!list.length) {
       const none = doc.createElement('li');
       none.className = 'rel-empty';
-      none.textContent = 'No changes against this version';
+      none.textContent = t('No changes against this version');
       ul.append(none);
     }
     for (const c of list) {
@@ -152,23 +153,23 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
       const b = doc.createElement('button');
       b.type = 'button';
       b.className = `rel change change-${c.kind}`;
-      b.title = `${c.kind[0].toUpperCase()}${c.kind.slice(1)} · F7 / Shift+F7`;
+      b.title = { changed: t('Changed · F7 / Shift+F7'), added: t('Added · F7 / Shift+F7'), removed: t('Removed · F7 / Shift+F7'), moved: t('Moved · F7 / Shift+F7') }[c.kind];
       b.textContent = c.text;
       b.addEventListener('click', () => goTo(c.el));
       const li = doc.createElement('li');
       li.append(b);
       if (seen && c.key) { // Task 66: tick it off
         const on = seen.isSeen(c.key);
-        const t = doc.createElement('button');
-        t.type = 'button';
-        t.className = 'change-seen';
-        t.textContent = '\u2713';
-        t.title = on ? 'Seen — click to show it as new again' : 'Mark this change as seen (Space, after F7)';
-        t.setAttribute('aria-label', `Seen: ${c.text}`);
-        t.setAttribute('aria-pressed', String(on));
-        t.addEventListener('click', () => seen.toggle(c.key));
+        const tick = doc.createElement('button');
+        tick.type = 'button';
+        tick.className = 'change-seen';
+        tick.textContent = '\u2713';
+        tick.title = on ? t('Seen — click to show it as new again') : t('Mark this change as seen (Space, after F7)');
+        tick.setAttribute('aria-label', t('Seen: {text}', { text: c.text }));
+        tick.setAttribute('aria-pressed', String(on));
+        tick.addEventListener('click', () => seen.toggle(c.key));
         if (on) li.classList.add('seen');
-        li.append(t);
+        li.append(tick);
       }
       ul.append(li);
     }

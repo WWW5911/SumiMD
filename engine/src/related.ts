@@ -1,5 +1,6 @@
 import { postEvent } from './bridge';
 import { peekable, PANEL_QUERY } from './peek';
+import { onLang, t, tx } from './i18n';
 
 /**
  * Related-files panel (Task 18c, Ctrl+Shift+F). Two sections, as decided by the user:
@@ -33,7 +34,7 @@ const KEY = 'mdv.related';
 export function bindRelated(doc: Document = document): { show(m: RelatedMessage): void; toggle(): void; reveal(): void; nextChanged(): string | undefined; setChanges(...sections: (HTMLElement | null | undefined)[]): void } {
   const nav = doc.createElement('nav');
   nav.className = 'related';
-  nav.setAttribute('aria-label', 'Related files');
+  tx(nav, 'Related files', 'aria-label');
   doc.body.append(nav);
   let open = localStorage.getItem(KEY) === '1';
   let last: RelatedMessage | undefined;
@@ -62,7 +63,7 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
       el = doc.createElement('span');
     }
     el.className = `rel rel-${e.kind}${e.missing ? ' rel-missing' : ''}${e.seen ? ' rel-seen' : ''}${e.path === current ? ' rel-current' : ''}`;
-    el.title = e.missing ? `${e.label} (not found)` : e.seen ? `${e.label} (listed above)` : e.label;
+    el.title = e.missing ? t('{name} (not found)', { name: e.label }) : e.seen ? t('{name} (listed above)', { name: e.label }) : e.label;
     if (dir) {
       const d = doc.createElement('span');
       d.className = 'rel-dir';
@@ -90,7 +91,7 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
     const h = doc.createElement('h2');
     h.textContent = title;
     const body: HTMLElement = list && list.length ? doc.createElement('ul') : doc.createElement('p');
-    if (list === null) body.textContent = 'Scanning…';
+    if (list === null) body.textContent = t('Scanning…');
     else if (!list.length) body.textContent = empty;
     else body.append(...list.map((e) => entry(e, current)));
     if (!(list && list.length)) body.className = 'rel-empty';
@@ -110,21 +111,22 @@ export function bindRelated(doc: Document = document): { show(m: RelatedMessage)
   };
 
   const paint = () => keepFocus(paintNow);
+  onLang(() => paint()); // Task 77: section names and states in the new language
   const paintNow = () => {
     if (!last) return nav.replaceChildren(...changes);
     const touched = doc.createElement('section'); // Task 67: what the agent touched, first
     touched.className = 'rel-changed';
-    if (last.changed?.length) touched.append(...section(`Changed files · ${last.changed.length}`, last.changed, last.path, ''));
+    if (last.changed?.length) touched.append(...section(t('Changed files · {n}', { n: last.changed.length }), last.changed, last.path, ''));
     else touched.hidden = true;
     const top = doc.createElement('section');
     top.className = 'rel-top';
     // Empty sections are left out (no filler text); backlinks still say they're being looked for.
-    if (last.links.length) top.append(...section('Links', last.links, last.path, ''));
-    if (last.backlinks === null || last.backlinks.length) top.append(...section('Backlinks', last.backlinks, last.path, ''));
+    if (last.links.length) top.append(...section(t('Links'), last.links, last.path, ''));
+    if (last.backlinks === null || last.backlinks.length) top.append(...section(t('Backlinks'), last.backlinks, last.path, ''));
     if (!top.childElementCount) top.hidden = true;
     const bottom = doc.createElement('section');
     bottom.className = 'rel-bottom';
-    bottom.append(...section('This folder', last.folder, last.path, 'No Markdown files'));
+    bottom.append(...section(t('This folder'), last.folder, last.path, t('No Markdown files')));
     nav.replaceChildren(...changes, touched, top, bottom);
   };
 

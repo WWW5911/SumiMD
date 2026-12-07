@@ -1,6 +1,7 @@
 import { postEvent } from './bridge';
 import { renderDocument } from './core';
 import type { RenderMode } from './core/render/registry';
+import { t } from './i18n';
 
 // Task 51: ![[note]] embeds. The engine never reads files: it asks the host ("transclude": the tab, the note it's
 // written in, the name) and renders the text it gets back. The host resolves the name inside the tab's root only,
@@ -36,8 +37,8 @@ export function requestEmbeds(root: Element, tab: string): void {
   for (const el of root.querySelectorAll<HTMLElement>('.wiki-embed:not([data-asked])')) {
     el.dataset.asked = '';
     const up = owners(el);
-    if (!el.dataset.name) { mark(el, 'embeds of this note are not supported'); continue; }
-    if (up.length >= MAX_DEPTH) { mark(el, `embedded more than ${MAX_DEPTH} deep`); continue; }
+    if (!el.dataset.name) { mark(el, t('embeds of this note are not supported')); continue; }
+    if (up.length >= MAX_DEPTH) { mark(el, t('embedded more than {n} deep', { n: MAX_DEPTH })); continue; }
     const id = nextId++;
     pending.set(id, el);
     el.dataset.tab = tab;
@@ -64,10 +65,10 @@ export function fillEmbed(m: Transclusion, mode: RenderMode): HTMLElement | null
   const el = pending.get(m.id);
   pending.delete(m.id);
   if (!el) return null; // (a background tab's root is detached: still filled, for when it's shown)
-  if (m.error || m.markdown === undefined || !m.path) { mark(el, m.error ?? 'not found'); return null; }
+  if (m.error || m.markdown === undefined || !m.path) { mark(el, m.error ?? t('not found')); return null; }
   const path = m.path.toLowerCase();
   if ([el.dataset.tab ?? '', ...owners(el).map((o) => o.dataset.path ?? '')].some((p) => p.toLowerCase() === path)) {
-    mark(el, 'cycle: already embedded above');
+    mark(el, t('cycle: already embedded above'));
     return null;
   }
   const view = renderDocument(m.markdown, mode, m.base);
@@ -75,7 +76,7 @@ export function fillEmbed(m: Transclusion, mode: RenderMode): HTMLElement | null
   const sub = el.dataset.sub ?? '';
   if (sub && el.hasAttribute('data-block')) blocks = blocks.filter((b) => [b, ...b.querySelectorAll('[id]')].some((e) => e.id === `^${sub}`));
   else if (sub) blocks = section(blocks, sub);
-  if (!blocks.length) { mark(el, `no ${el.hasAttribute('data-block') ? 'block' : 'heading'} "${sub}"`); return null; }
+  if (!blocks.length) { mark(el, el.hasAttribute('data-block') ? t('no block "{sub}"', { sub }) : t('no heading "{sub}"', { sub })); return null; }
   for (const b of blocks) {
     b.className = 'wiki-embed-block'; // not an .md-block of THIS document (source ranges, review, comments, outline)
     b.removeAttribute('data-key');

@@ -1,4 +1,5 @@
 import { postEvent } from './bridge';
+import { t, tn } from './i18n';
 
 /**
  * Export ▸ PDF (Task 30a), the page's half:
@@ -71,32 +72,32 @@ export function showExportDialog(s: PdfSettings, doc: Document = document): HTML
   const text = (name: string, value: string) => h(doc, 'input', { type: 'text', name, value, spellcheck: false });
 
   const custom = h(doc, 'input', { type: 'number', name: 'customMm', min: '0', max: '50', step: '0.5', value: String(s.customMm) });
-  custom.setAttribute('aria-label', 'Custom margin in millimetres');
+  custom.setAttribute('aria-label', t('Custom margin in millimetres'));
   const form = h(doc, 'form', { method: 'dialog' });
   form.append(
-    h(doc, 'h2', {}, 'Export PDF'),
-    row('Paper', radios('paper', PAPERS, ['A4', 'Letter', 'Legal', 'B5'], s.paper)),
-    row('Margins', radios('margins', MARGINS, ['Default', 'Narrow', 'None', 'Custom'], s.margins), h(doc, 'span', { className: 'mm' }, custom, 'mm')),
-    row('Header', check('header', '', s.header), text('headerText', s.headerText)),
-    row('Footer', check('footer', '', s.footer), text('footerText', s.footerText)),
+    h(doc, 'h2', {}, t('Export PDF')),
+    row(t('Paper'), radios('paper', PAPERS, ['A4', 'Letter', 'Legal', 'B5'], s.paper)), // paper names: as printed on the box
+    row(t('Margins'), radios('margins', MARGINS, [t('Default'), t('Narrow'), t('None'), t('Custom')], s.margins), h(doc, 'span', { className: 'mm' }, custom, 'mm')),
+    row(t('Header'), check('header', '', s.header), text('headerText', s.headerText)),
+    row(t('Footer'), check('footer', '', s.footer), text('footerText', s.footerText)),
     h(doc, 'p', { className: 'hint' }, '{title}  {page}  {total}  {date}'),
-    row('Contents', check('toc', 'Table of contents (H1–H3)', s.toc)),
-    row('Theme', radios('theme', ['light', 'follow'], ['Light', 'Current theme'], s.theme)),
+    row(t('Contents'), check('toc', t('Table of contents (H1–H3)'), s.toc)),
+    row(t('Theme'), radios('theme', ['light', 'follow'], [t('Light'), t('Current theme')], s.theme)),
   );
   // Images the preview isn't showing: not in the PDF unless the user includes them (same trust step).
   const blocked = [...doc.querySelectorAll('#doc .img-blocked')].filter((b) => b.querySelector('button'));
   if (blocked.length) {
     const list = h(doc, 'ul', { className: 'blocked' }, ...blocked.map((b) => {
       const path = b.querySelector('code')?.textContent ?? '';
-      const include = h(doc, 'button', { type: 'button' }, 'Include…');
+      const include = h(doc, 'button', { type: 'button' }, t('Include…'));
       include.addEventListener('click', () => postEvent('image-trust', path));
       return h(doc, 'li', {}, h(doc, 'code', {}, path), include);
     }));
     form.append(h(doc, 'div', { className: 'row blocked-row' },
-      h(doc, 'span', { className: 'row-label' }, `${blocked.length} image${blocked.length > 1 ? 's' : ''} not included`), list));
+      h(doc, 'span', { className: 'row-label' }, tn(blocked.length, '{n} image not included', '{n} images not included')), list));
   }
-  const exportBtn = h(doc, 'button', { type: 'submit', value: 'export', className: 'primary' }, 'Export');
-  const cancel = h(doc, 'button', { type: 'submit', value: 'cancel' }, 'Cancel');
+  const exportBtn = h(doc, 'button', { type: 'submit', value: 'export', className: 'primary' }, t('Export'));
+  const cancel = h(doc, 'button', { type: 'submit', value: 'cancel' }, t('Cancel'));
   cancel.formNoValidate = true;
   form.append(h(doc, 'div', { className: 'actions' }, cancel, exportBtn));
 
@@ -105,7 +106,7 @@ export function showExportDialog(s: PdfSettings, doc: Document = document): HTML
   sync();
 
   const dialog = h(doc, 'dialog', { className: 'export' }, form);
-  dialog.setAttribute('aria-label', 'Export PDF');
+  dialog.setAttribute('aria-label', t('Export PDF'));
   dialog.addEventListener('close', () => {
     if (dialog.returnValue === 'export') postEvent('export-pdf', JSON.stringify(readSettings(form)));
     dialog.remove();

@@ -192,7 +192,7 @@ static class WebViewGuard
 	/// </summary>
 	public static async Task<string?> ExportPngAsync(string path)
 	{
-		if (_core is null) return "The page isn't ready.";
+		if (_core is null) return L.T("The page isn't ready.");
 		var metrics = System.Text.Json.JsonDocument.Parse(await _core.CallDevToolsProtocolMethodAsync("Page.getLayoutMetrics", "{}")).RootElement.GetProperty("cssContentSize");
 		var (w, h) = ((int)Math.Ceiling(metrics.GetProperty("width").GetDouble()), (int)Math.Ceiling(metrics.GetProperty("height").GetDouble()));
 		byte[]? pixels = null;
@@ -208,7 +208,7 @@ static class WebViewGuard
 				// Output pixels per CSS pixel (the display's scale): sizes the canvas and the ceiling in real pixels.
 				scale = (double)decoder.PixelWidth / w;
 				(outW, outH) = (decoder.PixelWidth, (uint)Math.Ceiling(h * scale));
-				if (outH > MaxPngHeight) return $"Too long for one image ({outH:N0} px; the limit is {MaxPngHeight:N0}). Export a PDF instead.";
+				if (outH > MaxPngHeight) return L.T("Too long for one image ({h} px; the limit is {max}). Export a PDF instead.", ("h", outH.ToString("N0")), ("max", MaxPngHeight.ToString("N0")));
 				pixels = new byte[(long)outW * outH * 4];
 			}
 			var strip = (await decoder.GetPixelDataAsync(global::Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, global::Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
@@ -221,7 +221,7 @@ static class WebViewGuard
 				Buffer.BlockCopy(strip, (int)(r * decoder.PixelWidth * 4), pixels, (int)((filled + r) * outW * 4), rowBytes);
 			filled += rows;
 		}
-		if (pixels is null) return "The document is empty.";
+		if (pixels is null) return L.T("The document is empty.");
 		try
 		{
 			using var file = File.Create(path);
@@ -232,7 +232,7 @@ static class WebViewGuard
 		}
 		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
 		{
-			return $"Couldn't write {path}.";
+			return L.T("Couldn't write {path}.", ("path", path));
 		}
 	}
 
@@ -348,7 +348,7 @@ static class WebViewGuard
 		var at = 0;
 		for (var i = 0; i < items.Count; i++) if (items[i].Name == "copy") at = i + 1;
 		var selection = e.ContextMenuTarget.HasSelection;
-		foreach (var (label, format, enabled) in new[] { ("Copy as Markdown", "markdown", selection), ("Copy as HTML", "html", selection), ("Copy for Word / Outlook", "office", true), ("Copy formula (LaTeX)", "tex", true) })
+		foreach (var (label, format, enabled) in new[] { (L.T("Copy as Markdown"), "markdown", selection), (L.T("Copy as HTML"), "html", selection), (L.T("Copy for Word / Outlook"), "office", true), (L.T("Copy formula (LaTeX)"), "tex", true) })
 		{
 			var item = core.Environment.CreateContextMenuItem(label, null, CoreWebView2ContextMenuItemKind.Command);
 			item.IsEnabled = enabled;

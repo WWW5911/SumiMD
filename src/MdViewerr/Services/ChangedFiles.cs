@@ -37,7 +37,7 @@ public static class ChangedFiles
 				if (read(file) is not { } now || now == old) continue;
 				detail = Counts(old, now);
 			}
-			else if (written.ContainsKey(file)) detail = "new to you";
+			else if (written.ContainsKey(file)) detail = L.T("new to you");
 			else continue;
 			var label = Path.GetRelativePath(root, file).Replace('\\', '/');
 			found.Add((new RelatedEntry(file, label, "changed") { Detail = detail }, written.TryGetValue(file, out var at) ? at : info.LastWriteTimeUtc));
@@ -57,7 +57,7 @@ public static class ChangedFiles
 			else added++;
 		}
 		var removed = bag.Values.Sum();
-		return added + removed == 0 ? "changed" : string.Join(" ", new[] { added > 0 ? $"+{added}" : null, removed > 0 ? $"−{removed}" : null }.Where(s => s is not null));
+		return added + removed == 0 ? L.T("changed") : string.Join(" ", new[] { added > 0 ? $"+{added}" : null, removed > 0 ? $"−{removed}" : null }.Where(s => s is not null));
 	}
 
 	static IEnumerable<string> Lines(string s) => s.Replace("\r\n", "\n").Split('\n').Where(l => l.Trim().Length > 0);

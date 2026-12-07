@@ -1,5 +1,6 @@
 import { postEvent } from './bridge';
 import type { Rendered } from './core/anchor';
+import { t, tx } from './i18n';
 
 /**
  * Open documents as tabs (Task 18a). Each tab keeps its rendered article (never re-rendered on switch)
@@ -18,8 +19,8 @@ export interface Tab extends Rendered {
   updated?: boolean;
 }
 
-const nameOf = (t: Tab) =>
-  t.path ? t.path.split(/[\\/]/).pop()! : (t.root.querySelector('h1')?.textContent?.trim() || 'Untitled');
+const nameOf = (tab: Tab) =>
+  tab.path ? tab.path.split(/[\\/]/).pop()! : (tab.root.querySelector('h1')?.textContent?.trim() || t('Untitled'));
 
 /** Task 58: a long name loses its middle, not its end — "meeting…inal-v2.md" — so similar names stay apart. */
 export const shortName = (name: string) => (name.length > 18 ? `${name.slice(0, 7)}…${name.slice(-10)}` : name);
@@ -38,7 +39,7 @@ export class Tabs {
     this.bar = doc.createElement('div');
     this.bar.className = 'tabbar';
     this.bar.setAttribute('role', 'tablist');
-    this.bar.setAttribute('aria-label', 'Open documents');
+    tx(this.bar, 'Open documents', 'aria-label');
     doc.body.prepend(this.bar);
     this.bar.addEventListener('click', (e) => {
       const el = (e.target as Element).closest<HTMLElement>('[data-path]');
@@ -172,30 +173,30 @@ export class Tabs {
     const show = this.list.length > 1;
     this.bar.hidden = !show;
     this.bar.ownerDocument.body.classList.toggle('with-tabs', show);
-    this.bar.replaceChildren(...this.list.map((t) => {
-      const on = t === this.active;
+    this.bar.replaceChildren(...this.list.map((tab) => {
+      const on = tab === this.active;
       const el = document.createElement('div');
-      el.className = `tab${t.updated ? ' updated' : ''}${on ? ' active' : ''}`;
-      el.dataset.path = t.path;
+      el.className = `tab${tab.updated ? ' updated' : ''}${on ? ' active' : ''}`;
+      el.dataset.path = tab.path;
       el.setAttribute('role', 'presentation'); // the label button is the tab (a tab can't contain other buttons)
-      el.title = t.path;
+      el.title = tab.path;
       const label = document.createElement('button');
       label.type = 'button';
       label.className = 'tab-label';
-      const full = nameOf(t);
+      const full = nameOf(tab);
       label.textContent = on ? full : shortName(full); // the front tab keeps its whole name
       label.setAttribute('role', 'tab');
       label.setAttribute('aria-selected', String(on));
       label.setAttribute('aria-controls', 'doc');
       label.tabIndex = on ? 0 : -1; // roving: Tab enters the strip once, arrows move inside it
-      if (t.updated || label.textContent !== full) label.setAttribute('aria-label', `${full}${t.updated ? ' (updated)' : ''}`);
+      if (tab.updated || label.textContent !== full) label.setAttribute('aria-label', tab.updated ? t('{name} (updated)', { name: full }) : full);
       const x = document.createElement('button');
       x.type = 'button';
       x.className = 'tab-close';
       x.textContent = '×';
       x.tabIndex = -1; // Delete on the tab closes it; the × stays for the mouse
-      x.setAttribute('aria-label', `Close ${nameOf(t)}`);
-      x.title = 'Close (Ctrl+W)'; // Task 61: icon-only buttons say what they do
+      x.setAttribute('aria-label', t('Close {name}', { name: nameOf(tab) }));
+      x.title = t('Close (Ctrl+W)'); // Task 61: icon-only buttons say what they do
       el.append(label, x);
       return el;
     }));

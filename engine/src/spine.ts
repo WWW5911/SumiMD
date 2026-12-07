@@ -8,6 +8,7 @@
  * Cost: segments are measured once per layout change (ResizeObserver on #doc, debounced) and drawn into a mask;
  * scrolling only updates one CSS variable (--p), no layout.
  */
+import { N_, tx } from './i18n';
 /** Where "the section you are reading" is decided: this fraction of the window from the top (outline + spine). */
 export const READING_LINE = 0.25;
 
@@ -33,15 +34,15 @@ export function bindSpine(
   const button = (cls: string, label: string, svg: string, run: () => void) => {
     const b = doc.createElement('button');
     b.className = `panel-toggle ${cls}`;
-    b.title = label;
-    b.setAttribute('aria-label', label);
+    tx(b, label, 'title'); // N_-marked keys below
+    tx(b, label, 'aria-label');
     b.innerHTML = svg; // static, ours
     b.addEventListener('click', run);
     return b;
   };
   const icon = (d: string) => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
-  const outlineBtn = button('toggle-outline', 'Outline (Ctrl+Shift+O)', icon('M3 4h10M5.5 8h7.5M5.5 12h7.5'), () => panels.outline());
-  const relatedBtn = button('toggle-related', 'Related files (Ctrl+Shift+F)', icon('M4 4.5a1.5 1.5 0 100-.01M12 4.5a1.5 1.5 0 100-.01M8 12a1.5 1.5 0 100-.01M5.2 5.4L7 10.6M10.8 5.4L9 10.6M5.5 4.5h5'), () => panels.related());
+  const outlineBtn = button('toggle-outline', N_('Outline (Ctrl+Shift+O)'), icon('M3 4h10M5.5 8h7.5M5.5 12h7.5'), () => panels.outline());
+  const relatedBtn = button('toggle-related', N_('Related files (Ctrl+Shift+F)'), icon('M4 4.5a1.5 1.5 0 100-.01M12 4.5a1.5 1.5 0 100-.01M8 12a1.5 1.5 0 100-.01M5.2 5.4L7 10.6M10.8 5.4L9 10.6M5.5 4.5h5'), () => panels.related());
   const here = doc.createElement('div');
   here.className = 'spine-here';
   const label = doc.createElement('div');

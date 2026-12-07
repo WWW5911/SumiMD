@@ -4,6 +4,7 @@
  * And while a panel is closed, the pointer at that window edge shows a tab that opens it.
  */
 import { currentZoom, DOCKED_MIN } from './zoom';
+import { tx } from './i18n';
 
 export const MIN_W = 180;
 export const MAX_W = 560;
@@ -11,7 +12,6 @@ export const DEFAULT_W = 264; // keep in step with styles.css (--outline-w / --r
 export const clampW = (w: number): number => Math.round(Math.min(MAX_W, Math.max(MIN_W, w)));
 
 type Side = 'outline' | 'related';
-const LABEL: Record<Side, string> = { outline: 'Outline', related: 'Related files' };
 
 export function bindPanes(
   panels: Record<Side, () => void>,
@@ -48,10 +48,10 @@ export function bindPanes(
     split.tabIndex = 0;
     split.setAttribute('role', 'separator');
     split.setAttribute('aria-orientation', 'vertical');
-    split.setAttribute('aria-label', `${LABEL[side]} width`);
+    if (side === 'outline') tx(split, 'Outline width', 'aria-label'); else tx(split, 'Related files width', 'aria-label'); // literal keys: tests/i18n.test.ts reads them
     split.setAttribute('aria-valuemin', String(MIN_W));
     split.setAttribute('aria-valuemax', String(MAX_W));
-    split.title = 'Drag to resize · double-click to reset';
+    tx(split, 'Drag to resize · double-click to reset', 'title');
     splits[side] = split;
 
     let start: { x: number; w: number; k: number } | null = null;
@@ -101,7 +101,7 @@ export function bindPanes(
     edge.setAttribute('aria-hidden', 'true');
     const pill = doc.createElement('span');
     pill.className = 'edge-pill';
-    pill.textContent = side === 'outline' ? `${LABEL[side]} ›` : `‹ ${LABEL[side]}`;
+    if (side === 'outline') tx(pill, 'Outline ›'); else tx(pill, '‹ Related files');
     edge.append(pill);
     edge.addEventListener('pointerenter', () => edge.classList.toggle('live', canOpen[side]()));
     edge.addEventListener('pointermove', (e) => { if (e.target === edge) edge.style.setProperty('--y', `${e.offsetY}px`); }); // the tab follows the pointer

@@ -1,4 +1,5 @@
 import { showNotice } from './screens';
+import { t } from './i18n';
 
 /**
  * Task 59: bigger or smaller text — Ctrl+= / Ctrl+- / Ctrl+0, Ctrl+wheel, and the host's ⋯ menu ({"type":"zoom"}).
@@ -43,7 +44,7 @@ export function setZoom(z: number, keep: (apply: () => void) => void = (a) => a(
     narrow(doc);
   });
   try { if (zoom === 1) localStorage.removeItem(KEY); else localStorage.setItem(KEY, String(zoom)); } catch { /* storage off */ }
-  if (announce) showNotice(`Zoom ${Math.round(zoom * 100)} %`, undefined, doc);
+  if (announce) showNotice(t('Zoom {pct} %', { pct: Math.round(zoom * 100) }), undefined, doc);
 }
 
 /** Restore the saved zoom and bind the keys / wheel. */

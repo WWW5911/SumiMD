@@ -5,6 +5,7 @@ import { commonBlocks } from './core/patch';
 import { clearWords, markWords } from './worddiff';
 import { clearFolds } from './fold';
 import { lineAt } from './editor';
+import { N_, t } from './i18n';
 
 /**
  * "Changes since last read" (Task 42). The host keeps, per file, the source the reader last saw (on this machine
@@ -18,7 +19,7 @@ import { lineAt } from './editor';
 export interface ReviewSummary { changed: number; added: number; removed: number; moved: number }
 
 /** Task 74: the marks, by shape (colour is never the only signal). Also on the shortcuts sheet. */
-export const LEGEND = 'Bar with + : new · bar with a dashed frame: changed · − in the margin: removed · double bar with ↷ : moved · underlined: added words · struck: removed words';
+export const LEGEND = N_('Bar with + : new · bar with a dashed frame: changed · − in the margin: removed · double bar with ↷ : moved · underlined: added words · struck: removed words');
 
 export const REVIEW_UI = '.review-bar, .review-deleted, .review-moved-from, .review-added-mark'; // not content: find, copy, exports skip it
 
@@ -28,11 +29,11 @@ export function clearReview(root: Element): void {
   root.classList.remove('rv-hide-del');
   for (const e of root.querySelectorAll(':scope > .review-bar, :scope > .review-deleted, :scope > .review-moved-from, :scope > .review-added-mark')) e.remove();
   for (const e of root.querySelectorAll(':scope > .review-added, :scope > .review-changed, :scope > .review-moved')) {
+    if (e.classList.contains('review-moved')) e.removeAttribute('title'); // "Moved from …" (in whatever language)
     e.classList.remove('review-added', 'review-changed', 'review-moved', 'review-seen');
     e.removeAttribute('data-review-key');
     e.removeAttribute('data-review-old');
     e.removeAttribute('data-review-lines');
-    if (e.getAttribute('title')?.startsWith('Moved')) e.removeAttribute('title');
   }
 }
 
@@ -115,7 +116,7 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
   const srcOf = (bs: Block[]) => bs.map((b) => baseline.slice(b.sourceStart, b.sourceEnd)).join('\n\n');
   const linesOf = (bs: Block[]) => {
     const a = lineAt(baseline, bs[0].sourceStart), z = lineAt(baseline, bs[bs.length - 1].sourceEnd);
-    return a === z ? `line ${a}` : `lines ${a}-${z}`;
+    return a === z ? `${a}` : `${a}-${z}`; // numbers only: report.ts words them in the current language
   };
   const keepOld = (el: Element | undefined, bs: Block[]) => {
     if (!el || !bs.length) return;
@@ -135,7 +136,7 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
         els[k]?.classList.add('review-moved');
         els[k]?.setAttribute('data-review-key', current[k].key);
         const where = sectionOf(old, from);
-        els[k]?.setAttribute('title', where ? `Moved from \u201C${where}\u201D` : 'Moved from further away');
+        els[k]?.setAttribute('title', where ? t('Moved from \u201C{where}\u201D', { where }) : t('Moved from further away'));
         if (old[from].key !== current[k].key) markWords(renderBlocks([old[from]], 'fast', base).children[0], els[k]);
         keepOld(els[k], [old[from]]);
         sum.moved++;
@@ -164,7 +165,7 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
       marker.type = 'button';
       marker.className = 'review-moved-from';
       const where = sectionOf(current, to);
-      marker.title = where ? `Moved to \u201C${where}\u201D` : 'Moved';
+      marker.title = where ? t('Moved to \u201C{where}\u201D', { where }) : t('Moved');
       marker.setAttribute('aria-label', marker.title);
       marker.addEventListener('click', () => goToEl(els[to]));
       root.insertBefore(marker, els[pj] ?? null);
@@ -180,7 +181,7 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
       const ghost = doc.createElement('details');
       ghost.className = 'review-deleted';
       const label = doc.createElement('summary'); // a "−" marker in the margin; the words for screen readers
-      label.title = replaced ? 'Earlier text (replaced)' : gone.length === 1 ? 'Removed' : `Removed · ${gone.length} blocks`;
+      label.title = replaced ? t('Earlier text (replaced)') : gone.length === 1 ? t('Removed') : t('Removed · {n} blocks', { n: gone.length });
       const words = doc.createElement('span');
       words.className = 'review-label';
       words.textContent = label.title;
@@ -196,7 +197,7 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
         p.append(...h.childNodes);
         h.replaceWith(p);
       }
-      ghost.setAttribute('aria-label', 'Removed since you last read');
+      ghost.setAttribute('aria-label', t('Removed since you last read'));
       ghost.setAttribute('data-review-key', `-${gone.map((b) => b.key).join(' ')}`);
       keepOld(ghost, gone);
       ghost.append(label, body);
@@ -211,27 +212,27 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
   return sum;
 }
 
-function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, list?: () => void, root?: Element, since = 'Since you last read',
+function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, list?: () => void, root?: Element, since = t('Since you last read'),
   only?: { on: boolean; toggle: () => void }, sideBySide?: () => void): HTMLElement {
   const el = doc.createElement('div');
   el.className = 'review-bar';
   el.setAttribute('role', 'status');
-  const parts = [s.changed && `${s.changed} changed`, s.added && `${s.added} new`, s.removed && `${s.removed} removed`, s.moved && `${s.moved} moved`].filter(Boolean);
+  const parts = [s.changed && t('{n} changed', { n: s.changed }), s.added && t('{n} new', { n: s.added }), s.removed && t('{n} removed', { n: s.removed }), s.moved && t('{n} moved', { n: s.moved })].filter(Boolean);
   const text = doc.createElement('span');
   text.textContent = `${since} · ${parts.join(' · ')}`; // Task 65: or since the write before, or since version n
-  text.title = LEGEND; // Task 74: what each mark means, by shape
+  text.title = t(LEGEND); // Task 74: what each mark means, by shape
   const button = doc.createElement('button');
   button.type = 'button';
-  button.textContent = 'Mark as read';
-  button.title = 'I\u2019ve read this: next time, changes are shown from this version'; // Task 61: says what happens
+  button.textContent = t('Mark as read');
+  button.title = t('I\u2019ve read this: next time, changes are shown from this version'); // Task 61: says what happens
   button.addEventListener('click', () => { read(); postEvent('review-read', path); });
   el.append(text);
   if (list) {
     const show = doc.createElement('button');
     show.type = 'button';
     show.className = 'review-list';
-    show.textContent = 'Changes';
-    show.title = 'List the changes (F7 / Shift+F7 to step through them)';
+    show.textContent = t('Changes');
+    show.title = t('List the changes (F7 / Shift+F7 to step through them)');
     show.addEventListener('click', list);
     el.append(show);
   }
@@ -239,8 +240,8 @@ function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, li
     const b = doc.createElement('button');
     b.type = 'button';
     b.className = 'review-sbs';
-    b.textContent = 'Side by side';
-    b.title = 'Old and new in two columns (Esc to come back)';
+    b.textContent = t('Side by side');
+    b.title = t('Old and new in two columns (Esc to come back)');
     b.addEventListener('click', sideBySide);
     el.append(b);
   }
@@ -248,8 +249,8 @@ function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, li
     const b = doc.createElement('button');
     b.type = 'button';
     b.className = 'review-only';
-    b.textContent = 'Only changes';
-    b.title = 'Fold the unchanged parts away (Ctrl+Shift+H)';
+    b.textContent = t('Only changes');
+    b.title = t('Fold the unchanged parts away (Ctrl+Shift+H)');
     b.setAttribute('aria-pressed', String(only.on));
     b.addEventListener('click', () => only.toggle());
     el.append(b);
@@ -260,10 +261,10 @@ function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, li
     hide.className = 'review-words';
     const paint = () => {
       const on = root.classList.contains('rv-hide-del');
-      hide.textContent = on ? 'Show removed words' : 'Hide removed words';
+      hide.textContent = on ? t('Show removed words') : t('Hide removed words');
       hide.setAttribute('aria-pressed', String(on));
     };
-    hide.title = 'Struck words are what the agent took out; hide them to read the new text alone';
+    hide.title = t('Struck words are what the agent took out; hide them to read the new text alone');
     hide.addEventListener('click', () => { root.classList.toggle('rv-hide-del'); paint(); });
     paint();
     el.append(hide);

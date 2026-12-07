@@ -51,7 +51,7 @@ static class NativeFilePicker
 			dialog.SetFileTypes(2,
 			[
 				new() { pszName = typeName, pszSpec = string.Join(';', extensions.Select(e => "*" + e)) },
-				new() { pszName = "All files", pszSpec = "*.*" },
+				new() { pszName = MdViewerr.Services.L.T("All files"), pszSpec = "*.*" },
 			]);
 			dialog.SetOptions(options);
 			if (fileName is not null)

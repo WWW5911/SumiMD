@@ -1,5 +1,6 @@
 import { revealBlock } from './fold';
 import { postEvent } from './bridge';
+import { t } from './i18n';
 
 const EXTERNAL = /^(https?:|mailto:)/i;
 const SCHEME = /^[a-z][a-z0-9+.-]*:|^\/\//i;
@@ -36,6 +37,8 @@ export function bindLinks(doc: Document = document): void {
   });
 }
 
+const titled = new WeakSet<Element>(); // links whose title is our "Not found" note
+
 /**
  * Task 57: links whose target the host found missing (its related-files scan; `missing` = full paths) get a dotted
  * underline and a "not found" tooltip — before the click, not after. Relative links only: "/x.md" (root-relative)
@@ -56,8 +59,8 @@ export function markMissingLinks(root: Element, docPath: string, missing: readon
       try { off = gone.has(norm(decodeURIComponent(new URL(href, dir).pathname).replace(/^\//, ''))); } catch { /* not a path */ }
     }
     a.classList.toggle('link-missing', off);
-    if (off) a.title = 'Not found — this file isn’t there';
-    else if (a.title.startsWith('Not found')) a.removeAttribute('title');
+    if (off) { a.title = t('Not found — this file isn’t there'); titled.add(a); }
+    else if (titled.delete(a)) a.removeAttribute('title'); // ours, in whichever language it was set
   }
 }
 

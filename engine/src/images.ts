@@ -1,4 +1,5 @@
 import { postEvent } from './bridge';
+import { t } from './i18n';
 
 /**
  * Images the host refused (Task 30): in the image's place, a placeholder with the path — and, for a local file outside
@@ -41,12 +42,12 @@ export function showBlocked(m: ImageBlocked, doc: Document = document): void {
     const box = doc.createElement('span');
     box.className = 'img-blocked';
     box.setAttribute('role', 'group');
-    box.setAttribute('aria-label', m.canAllow ? 'Image outside this folder, not loaded' : 'Network image, never loaded');
+    box.setAttribute('aria-label', m.canAllow ? t('Image outside this folder, not loaded') : t('Network image, never loaded'));
     const path = doc.createElement('code');
     path.textContent = m.path; // text, never markup
     const why = doc.createElement('span');
     why.className = 'img-blocked-why';
-    why.textContent = m.canAllow ? 'Outside this document’s folder' : 'Network path — never loaded';
+    why.textContent = m.canAllow ? t('Outside this document’s folder') : t('Network path — never loaded');
     box.append(why, path);
     if (m.canAllow) {
       const button = (label: string, kind: 'image-load' | 'image-trust') => {
@@ -56,7 +57,7 @@ export function showBlocked(m: ImageBlocked, doc: Document = document): void {
         b.addEventListener('click', () => postEvent(kind, m.path));
         return b;
       };
-      box.append(button('Load this image', 'image-load'), button('Trust this folder', 'image-trust'));
+      box.append(button(t('Load this image'), 'image-load'), button(t('Trust this folder'), 'image-trust'));
     }
     img.hidden = true;
     img.before(box);
@@ -84,10 +85,10 @@ export function bindMissingImages(doc: Document = document): void {
     box.setAttribute('role', 'img');
     const why = doc.createElement('span');
     why.className = 'img-blocked-why';
-    why.textContent = ours ? 'Image not found' : 'Web image — not loaded (MdViewerr works offline)';
+    why.textContent = ours ? t('Image not found') : t('Web image — not loaded (MdViewerr works offline)');
     const path = doc.createElement('code');
     path.textContent = name; // text, never markup
-    box.setAttribute('aria-label', `${img.alt ? `${img.alt}: ` : ''}${why.textContent} — ${name}`);
+    box.setAttribute('aria-label', img.alt ? t('{alt}: {why} — {name}', { alt: img.alt, why: why.textContent ?? '', name }) : t('{why} — {name}', { why: why.textContent ?? '', name }));
     box.append(why, path);
     img.hidden = true;
     img.before(box);

@@ -13,6 +13,7 @@ Everything lives in one folder on this computer: `%LOCALAPPDATA%\MdViewerr` (tes
 |---|---|---|
 | `recent.txt` | the last 10 documents you opened (paths) | delete the file |
 | `trusted.txt` | folders you chose to trust for images ("Trust this folder") | ⋯ > Image folders you allowed… |
+| `language.txt` | the language you chose in ⋯ > Language (only once you choose one; otherwise Windows' display language is used) | delete the file |
 | `encodings.txt` | files you reopened with a specific encoding (code page + path) | ⋯ > Fix garbled text… > Auto-detect |
 | `export.json` | your last PDF export settings | delete the file |
 | `review\*.notes.json` | **comments you add** ("Copy as prompt"), per document, beside its last-read text; never written into the document | delete a comment in the panel, or ⋯ > Forget what I've read… |

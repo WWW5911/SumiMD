@@ -5,6 +5,8 @@
  * and link jumps open the fold they need (revealBlock); print and every export show the whole document.
  */
 
+import { t, tn } from './i18n';
+
 const blocksOf = (root: Element) => [...root.children].filter((c) => c.classList.contains('md-block')) as HTMLElement[];
 
 /** Remove every fold (the mode off, a new review). */
@@ -50,8 +52,8 @@ export function foldUnchanged(root: Element, doc: Document = document): number {
     const marker = doc.createElement('button');
     marker.type = 'button';
     marker.className = 'rv-fold';
-    marker.textContent = `⋯ ${run.length} unchanged block${run.length > 1 ? 's' : ''}`;
-    marker.title = 'Show them';
+    marker.textContent = tn(run.length, '⋯ {n} unchanged block', '⋯ {n} unchanged blocks');
+    marker.title = t('Show them');
     marker.addEventListener('click', () => { for (const b of run) b.classList.remove('rv-fold-hidden'); marker.remove(); });
     run[0].before(marker);
     folded += run.length;

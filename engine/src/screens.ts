@@ -1,4 +1,5 @@
 import { postEvent } from './bridge';
+import { t, tx } from './i18n';
 
 /**
  * The screens shown when no document is (Task 26): welcome and error, plus the full-window drop overlay.
@@ -49,22 +50,22 @@ export function welcomeScreen(recent: RecentEntry[]): HTMLElement {
   head.append(mark);
   const drop = el('button', 'drop-target');
   drop.type = 'button';
-  drop.setAttribute('aria-label', 'Open a Markdown file');
+  drop.setAttribute('aria-label', t('Open a Markdown file'));
   const glyph = el('span', 'drop-glyph');
   glyph.setAttribute('aria-hidden', 'true');
-  drop.append(glyph, el('span', 'drop-label', 'Open a Markdown file — or drop it here'), keys('Ctrl', 'O')); // Task 60: it's a button too
+  drop.append(glyph, el('span', 'drop-label', t('Open a Markdown file — or drop it here')), keys('Ctrl', 'O')); // Task 60: it's a button too
   drop.addEventListener('click', () => postEvent('open-requested'));
   root.append(head, drop);
   if (recent.length) {
     const head = el('div', 'recent-head');
-    const clear = el('button', 'recent-clear', 'Clear list');
+    const clear = el('button', 'recent-clear', t('Clear list'));
     clear.type = 'button';
-    clear.title = 'Forget every file in this list (the files stay where they are)';
+    clear.title = t('Forget every file in this list (the files stay where they are)');
     clear.addEventListener('click', () => postEvent('recent-clear'));
-    head.append(el('h2', 'recent-label', 'Recent'), clear);
+    head.append(el('h2', 'recent-label', t('Recent')), clear);
     root.append(head);
     const list = el('ul', 'recent');
-    list.setAttribute('aria-label', 'Recent files');
+    list.setAttribute('aria-label', t('Recent files'));
     const oneFolder = new Set(recent.map((r) => r.folder)).size === 1; // then the folder says nothing
     const folders = folderLabels(recent);
     recent.forEach((r, i) => {
@@ -77,8 +78,8 @@ export function welcomeScreen(recent: RecentEntry[]): HTMLElement {
       b.addEventListener('keydown', (e) => { if (e.key === 'Delete') { e.preventDefault(); postEvent('recent-remove', r.path); } });
       const x = el('button', 'recent-remove', '×');
       x.type = 'button';
-      x.title = 'Remove from this list (the file stays where it is)';
-      x.setAttribute('aria-label', `Remove ${r.name} from recent files`);
+      x.title = t('Remove from this list (the file stays where it is)');
+      x.setAttribute('aria-label', t('Remove {name} from recent files', { name: r.name }));
       x.addEventListener('click', () => postEvent('recent-remove', r.path));
       const li = el('li');
       li.append(b, x);
@@ -113,10 +114,10 @@ export function errorScreen(path: string, message: string): HTMLElement {
   const name = path.split(/[\\/]/).pop() || path;
   const title = el('h1', 'error-title');
   // The space: the tab label reads the heading's text ("Couldn’t open guide.md"); a flex column doesn't show it.
-  title.append(el('span', 'error-verb', 'Couldn’t open'), ' ', el('span', 'error-file', name));
+  title.append(el('span', 'error-verb', t('Couldn’t open')), ' ', el('span', 'error-file', name));
   const again = el('button', 'error-again');
   again.type = 'button';
-  again.append(el('span', undefined, 'Open another'), keys('Ctrl', 'O'));
+  again.append(el('span', undefined, t('Open another')), keys('Ctrl', 'O'));
   again.addEventListener('click', () => postEvent('open-requested'));
   root.append(glyph, title, el('p', 'error-why', message), el('p', 'error-path', path), again);
   return root;
@@ -156,7 +157,7 @@ export function bindDropOverlay(doc: Document = document): { drag(m: DragMessage
   overlay.setAttribute('aria-hidden', 'true');
   const card = el('div', 'drop-overlay-card');
   const glyph = el('span', 'drop-glyph');
-  card.append(glyph, el('span', 'drop-label', 'Drop to open'));
+  card.append(glyph, tx(el('span', 'drop-label'), 'Drop to open'));
   overlay.append(card);
   doc.body.append(overlay);
   const latencies: number[] = [];

@@ -77,6 +77,12 @@ public sealed record HelpRequest
 	public string Type => "help";
 }
 
+/// <summary>C# → JS: {"type":"lang","lang":"en"|"zh-TW"|"zh-CN"} — the UI language (Task 77), at start and on ⋯ > Language.</summary>
+public sealed record LangMessage(string Lang)
+{
+	public string Type => "lang";
+}
+
 /// <summary>C# → JS: {"type":"zoom","step":1|-1|0} — ⋯ > Zoom in / out / Actual size (Task 59); the engine zooms.</summary>
 public sealed record ZoomRequest(int Step)
 {
@@ -176,6 +182,8 @@ public static class BridgeJson
 	public static string Serialize(HelpRequest request) => JsonSerializer.Serialize(request, Options);
 
 	public static string Serialize(ZoomRequest request) => JsonSerializer.Serialize(request, Options);
+
+	public static string Serialize(LangMessage message) => JsonSerializer.Serialize(message, Options);
 
 	public static string Serialize(Notice notice) => JsonSerializer.Serialize(notice, Options);
 

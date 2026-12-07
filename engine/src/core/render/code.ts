@@ -2,6 +2,7 @@ import { LanguageDescription } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
 import { classHighlighter, highlightCode } from '@lezer/highlight';
 import type { BlockRenderer } from './registry';
+import { t, tx } from '../../i18n';
 
 // ponytail: CodeMirror 6's grammars + highlighter WITHOUT an EditorView — static spans,
 // ~free per block. V2 upgrades a fence to an EditorView on edit, reusing the same
@@ -64,8 +65,9 @@ export const codeRenderer: BlockRenderer = (block) => {
   const copy = document.createElement('button');
   copy.type = 'button';
   copy.className = 'code-copy';
-  copy.textContent = 'Copy';
-  copy.setAttribute('aria-label', lang ? `Copy ${lang} code` : 'Copy code');
+  tx(copy, 'Copy');
+  if (lang) copy.setAttribute('aria-label', t('Copy {lang} code', { lang }));
+  else tx(copy, 'Copy code', 'aria-label');
   head.append(tag, copy);
   figure.append(head, pre);
   return figure;

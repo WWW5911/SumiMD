@@ -10,6 +10,7 @@
  */
 
 import { highlighting } from './core/render/code';
+import { t, tn } from './i18n';
 
 const ATOMIC = '.katex, .katex-display, .mdv-math, mjx-container, code, img, .wiki-embed, .img-missing, .img-blocked, input';
 const SKIP = '.rv-del, .katex-mathml, mjx-assistive-mml, .code-head';
@@ -64,7 +65,7 @@ function lcs(a: string[], b: string[]): Array<[number, number]> {
 function delOf(doc: Document, toks: Tok[]): HTMLElement {
   const d = doc.createElement('del');
   d.className = 'rv-del';
-  d.setAttribute('aria-label', 'removed');
+  d.setAttribute('aria-label', t('removed'));
   toks.forEach((t, k) => {
     if (t.atomic) d.append((t.node as Element).cloneNode(true));
     else d.append((t.node as Text).data.slice(t.start, t.end));
@@ -111,14 +112,14 @@ export function markText(was: Element, now: Element): boolean {
   for (let k = b.length; k >= 0; k--) {
     const to = runs.get(k);
     if (to !== undefined) {
-      const t = b[k];
+      const tok = b[k];
       const ins = doc.createElement('ins');
       ins.className = 'rv-ins';
-      ins.setAttribute('aria-label', 'added');
-      if (t.atomic) { t.node.before(ins); ins.append(t.node); }
+      ins.setAttribute('aria-label', t('added'));
+      if (tok.atomic) { tok.node.before(ins); ins.append(tok.node); }
       else {
-        const mid = (t.node as Text).splitText(t.start);
-        mid.splitText(b[to].end - t.start);
+        const mid = (tok.node as Text).splitText(tok.start);
+        mid.splitText(b[to].end - tok.start);
         mid.before(ins);
         ins.append(mid);
       }
@@ -157,7 +158,7 @@ function markList(was: Element, now: Element): boolean {
       if (k < olds.length) {
         const ghost = olds[k].cloneNode(true) as Element;
         ghost.className = 'rv-del rv-del-item';
-        ghost.setAttribute('aria-label', 'removed');
+        ghost.setAttribute('aria-label', t('removed'));
         li.before(ghost);
       }
     });
@@ -168,7 +169,7 @@ function markList(was: Element, now: Element): boolean {
       for (const li of extra) {
         const ghost = li.cloneNode(true) as Element;
         ghost.className = 'rv-del rv-del-item';
-        ghost.setAttribute('aria-label', 'removed');
+        ghost.setAttribute('aria-label', t('removed'));
         parent.insertBefore(ghost, at);
       }
     }
@@ -247,7 +248,7 @@ function markCode(was: Element, now: Element): boolean {
     const sum = now.ownerDocument.createElement('span');
     sum.className = 'rv-code-sum';
     sum.textContent = [plus && `+${plus}`, minus && `\u2212${minus}`].filter(Boolean).join(' ');
-    sum.setAttribute('aria-label', [plus && `${plus} line${plus > 1 ? 's' : ''} added`, minus && `${minus} removed`].filter(Boolean).join(', '));
+    sum.setAttribute('aria-label', [plus && tn(plus, '{n} line added', '{n} lines added'), minus && t('{n} removed', { n: minus })].filter(Boolean).join(', '));
     head.querySelector('.code-lang')?.after(sum);
   }
   const id = String(++codeGen);
@@ -261,7 +262,7 @@ function markCode(was: Element, now: Element): boolean {
     for (const k of [...gone.keys()].sort((x, y) => y - x)) {
       const ghost = doc.createElement('span');
       ghost.className = 'rv-del rv-del-line';
-      ghost.setAttribute('aria-label', 'removed');
+      ghost.setAttribute('aria-label', t('removed'));
       ghost.textContent = gone.get(k)!.join('\n') + '\n';
       const at = before[k];
       if (!at) { nc.append(...(nc.textContent?.endsWith('\n') ? [] : ['\n']), ghost); continue; }

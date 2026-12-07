@@ -2,6 +2,7 @@ import { parseBlocks, renderBlocks } from './core';
 import type { Block } from './core/blocks';
 import { commonBlocks } from './core/patch';
 import { markWords } from './worddiff';
+import { t } from './i18n';
 
 /**
  * Task 71: old and new side by side — the compared text (baseline / chosen version) rendered on the left, the
@@ -48,18 +49,18 @@ export function openSideBySide(baseline: string, markdown: string, title: string
   const box = doc.createElement('div');
   box.className = 'sbs';
   box.setAttribute('role', 'region');
-  box.setAttribute('aria-label', `Side by side: ${title}`);
+  box.setAttribute('aria-label', t('Side by side: {title}', { title }));
   const head = doc.createElement('div');
   head.className = 'sbs-head';
   const was = doc.createElement('span');
   was.textContent = title;
   const is = doc.createElement('span');
-  is.textContent = 'Now';
+  is.textContent = t('Now');
   const close = doc.createElement('button');
   close.type = 'button';
   close.className = 'sbs-close';
-  close.textContent = 'Close';
-  close.title = 'Back to the document (Esc)';
+  close.textContent = t('Close');
+  close.title = t('Back to the document (Esc)');
   close.addEventListener('click', () => closeSideBySide(doc));
   head.append(was, is, close);
   const grid = doc.createElement('div');

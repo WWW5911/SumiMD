@@ -36,6 +36,8 @@
     <Compile Include="..\..\src\MdViewerr\Services\DocxWriter.cs" Link="Services\DocxWriter.cs" />
     <Compile Include="..\..\src\MdViewerr\Services\ReviewStore.cs" Link="Services\ReviewStore.cs" />
     <Compile Include="..\..\src\MdViewerr\Services\WikiLinks.cs" Link="Services\WikiLinks.cs" />
+    <Compile Include="..\..\src\MdViewerr\Services\Strings.cs" Link="Services\Strings.cs" />
+    <EmbeddedResource Include="..\..\engine\src\i18n\*.json" LogicalName="MdViewerr.i18n.%(Filename).json" />
   </ItemGroup>
 
 </Project>

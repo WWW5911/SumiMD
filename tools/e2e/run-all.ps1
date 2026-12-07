@@ -2167,6 +2167,41 @@ Check 'writing-75' {
     "bursts of 12 at 100 ms (folded by the host) and 300 ms (writing pill), each with an empty write: never empty, no removal flood, settled review with the final text; a plain burst shows the pill too"
   } finally { Stop-App $app }
 }
+Check 'i18n-77' {
+  # Task 77: started in Traditional Chinese (as Windows would pick), the page's chrome, the review and the native menu
+  # speak it; ⋯ > Language > 简体中文 switches everything live (no reload: the session's versions survive), and
+  # "Copy changes" follows the language.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $doc = "$Run\lang77.md"
+  [IO.File]::WriteAllText($doc, "# Plan`n`n## Steps`n`nKeep the old scheduler for a week.`n`n## Risks`n`nQueues may be slow.`n", $utf8)
+  $env:MDV_LANG_KEEP = '1'; $env:MDV_LANG = 'zh-TW'
+  try { $app = Start-App $Exe $Run $doc } finally { Remove-Item Env:MDV_LANG_KEEP, Env:MDV_LANG -ErrorAction SilentlyContinue }
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    if (Js $app 'document.querySelector("nav.related").hidden') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+f' }
+    Start-Sleep -Milliseconds 700
+    [IO.File]::WriteAllText($doc, "# Plan`n`n## Steps`n`nKeep the old scheduler for two weeks.`n`n## Risks`n`nQueues may be slow.`n", $utf8)
+    Assert (Wait-Until { Js $app '!!document.querySelector(".review-bar")' } 8000) "no review after the rewrite"
+    $tw = (Js $app 'JSON.stringify({ lang: document.documentElement.lang, outline: document.querySelector("nav.outline").getAttribute("aria-label"), related: document.querySelector("nav.related").getAttribute("aria-label"), bar: document.querySelector(".review-bar").textContent })') | ConvertFrom-Json
+    Assert ($tw.lang -eq 'zh-TW' -and $tw.outline -eq ([string][char]0x5927 + [char]0x7DB1) -and $tw.bar -like ('*' + [char]0x6A19 + [char]0x70BA + [char]0x5DF2 + [char]0x8B80 + '*')) "zh-TW page: $($tw | ConvertTo-Json -Compress)"
+    # the native menu: Traditional, with the language submenu still readable in English
+    $sub = Open-AppMenu $app ([string][char]0x8A9E + [char]0x8A00 + ' (Language)')
+    $sub.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $cn = [string][char]0x7B80 + [char]0x4F53 + [char]0x4E2D + [char]0x6587
+    $item = $null; $deadline = (Get-Date).AddSeconds(4)
+    do { Start-Sleep -Milliseconds 300; $item = Find-InApp $app (ByName $cn) } until ($item -or (Get-Date) -gt $deadline)
+    Assert ($null -ne $item) "no 简体中文 in the Language submenu"
+    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert (Wait-Until { (Js $app 'document.documentElement.lang') -eq 'zh-CN' } 10000) "the page did not switch to zh-CN"
+    Start-Sleep -Milliseconds 500
+    $cnPage = (Js $app 'JSON.stringify({ outline: document.querySelector("nav.outline").getAttribute("aria-label"), bar: document.querySelector(".review-bar")?.textContent ?? "", ins: document.querySelectorAll("#doc ins.rv-ins").length })') | ConvertFrom-Json
+    Assert ($cnPage.outline -eq ([string][char]0x5927 + [char]0x7EB2) -and $cnPage.bar -like ('*' + [char]0x6807 + [char]0x4E3A + [char]0x5DF2 + [char]0x8BFB + '*') -and $cnPage.ins -ge 1) "zh-CN page after the switch: $($cnPage | ConvertTo-Json -Compress)"
+    $null = Js $app 'window.__sent = []; window.HybridWebView.SendRawMessage = (m) => window.__sent.push(JSON.parse(m)); document.querySelector(".rel-changes .copy-changes").click(); true'
+    $text = Js $app 'window.__sent.find((m) => m.kind === "copy-text")?.data ?? ""'
+    Assert ($text -like ('*' + [char]0x7684 + [char]0x66F4 + [char]0x6539 + '*') -and $text -like '*~~a week~~ **two weeks***') "Copy changes is not in Simplified Chinese: $text"
+    "zh-TW at start (page, review bar, native menu); ⋯ > Language > 简体中文 relabelled the page live with the review intact; Copy changes in zh-CN"
+  } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
+}
 Check 'panes-resize' {
   # The user, 2026-12-07: a divider on each side panel drags its width (remembered, the column stays centred); a closed
   # panel's window edge shows a tab that opens it. Mouse steps go through CDP (the real cursor never moves).

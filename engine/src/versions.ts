@@ -3,6 +3,7 @@
  * the last write do?" as well as "what changed since I last read it?". Memory only (nothing on disk, nothing new in
  * docs/PRIVACY.md); per document at most MAX versions and MAX_BYTES of text, oldest dropped first (the newest is kept).
  */
+import { currentLang, t } from './i18n';
 export interface Version { md: string; at: number }
 
 /** What the review compares the document with. */
@@ -38,7 +39,7 @@ export class Versions {
   }
 }
 
-const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+const time = (at: number) => new Date(at).toLocaleTimeString([currentLang()], { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 
 /** "Version 5 of 5 · 14:02:11" and a "Compare with" choice; only when there's more than one version. */
 export function versionControl(doc: Document, list: readonly Version[], current: Compare, onChange: (c: Compare) => void): HTMLElement | null {
@@ -47,9 +48,9 @@ export function versionControl(doc: Document, list: readonly Version[], current:
   box.className = 'versions';
   const now = doc.createElement('p');
   now.className = 'versions-now';
-  now.textContent = `Version ${list.length} of ${list.length} · ${time(list[list.length - 1].at)}`;
+  now.textContent = t('Version {n} of {total} · {time}', { n: list.length, total: list.length, time: time(list[list.length - 1].at) });
   const label = doc.createElement('label');
-  label.textContent = 'Compare with ';
+  label.textContent = t('Compare with ');
   const pick = doc.createElement('select');
   pick.className = 'versions-pick';
   const add = (value: string, text: string) => {
@@ -58,9 +59,9 @@ export function versionControl(doc: Document, list: readonly Version[], current:
     o.textContent = text;
     pick.append(o);
   };
-  add('read', 'what you last read');
-  add('last', 'the write before this one');
-  for (let i = list.length - 2; i >= 0; i--) add(String(list[i].at), `version ${i + 1} · ${time(list[i].at)}`);
+  add('read', t('what you last read'));
+  add('last', t('the write before this one'));
+  for (let i = list.length - 2; i >= 0; i--) add(String(list[i].at), t('version {n} · {time}', { n: i + 1, time: time(list[i].at) }));
   pick.value = current.kind === 'version' ? String(current.at) : current.kind;
   if (pick.selectedIndex < 0) pick.value = 'read';
   pick.addEventListener('change', () => {
