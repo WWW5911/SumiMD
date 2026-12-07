@@ -15,7 +15,7 @@ describe('welcome screen', () => {
   it('wordmark, one drop target that opens the dialog, recent files that ask the host', () => {
     const root = welcomeScreen([{ path: 'C:\\d\\a.md', name: 'a.md', folder: 'C:\\d' }]);
     document.body.append(root);
-    expect(root.querySelector('h1')!.textContent).toBe('MdViewerr');
+    expect(root.querySelector('h1')!.getAttribute('aria-label')).toBe('Sumi'); // Task 80: the wordmark "Sumı", read as Sumi
     (root.querySelector('.drop-target') as HTMLElement).click();
     (root.querySelector('.recent-item') as HTMLElement).click();
     expect(sent()).toEqual([{ kind: 'open-requested' }, { kind: 'open-recent', data: 'C:\\d\\a.md' }]);
@@ -29,7 +29,11 @@ describe('welcome screen', () => {
   });
 
   it('almost no words: the whole screen is a handful of labels', () => {
-    const words = welcomeScreen([]).textContent!.trim().split(/\s+/).length;
+    const root = welcomeScreen([]);
+    // Task 80: the lockup (mark, "Sumı", tagline) is the logo, not instructions — the budget is for what the screen says
+    expect(root.querySelector('.welcome-head .wordmark-tagline')).not.toBeNull();
+    root.querySelector('.welcome-head')!.remove();
+    const words = root.textContent!.trim().split(/\s+/).length;
     expect(words).toBeLessThanOrEqual(12); // Task 60: "Open a Markdown file — or drop it here" says the row is a button too
   });
 });
@@ -75,10 +79,10 @@ describe('notice (Task 55)', () => {
     expect(parseHostMessage(JSON.stringify({ type: 'notice', text: '<b>x</b>' }))).toEqual({ type: 'notice', text: '<b>x</b>' });
     expect(parseHostMessage(JSON.stringify({ type: 'notice', text: 3 }))).toBeNull();
     showNotice('<b>x</b>');
-    const box = showNotice('MdViewerr opens Markdown files');
+    const box = showNotice('Sumi opens Markdown files');
     expect(document.querySelectorAll('.notice').length).toBe(1);
     expect(box.getAttribute('role')).toBe('status');
-    expect(box.textContent).toBe('MdViewerr opens Markdown files');
+    expect(box.textContent).toBe('Sumi opens Markdown files');
     expect(box.querySelector('b')).toBeNull();
     vi.advanceTimersByTime(5001);
     expect(box.hidden).toBe(true);

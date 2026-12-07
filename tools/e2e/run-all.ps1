@@ -112,11 +112,11 @@ Check 'relative-13' {
     Assert ((Get-Title $app) -like 'doc.md*') "a relative .png link changed the document"
     # Relative .md link opens in the viewer; the root stays rel\.
     $null = Invoke-Cdp $app 'click' 'a[href="sub/other.md"]'
-    Assert (Wait-Until { (Get-Title $app) -like 'other.md*MdViewerr' } 5000) "sub/other.md did not open: '$(Get-Title $app)'"
+    Assert (Wait-Until { (Get-Title $app) -like 'other.md*Sumi' } 5000) "sub/other.md did not open: '$(Get-Title $app)'"
     $null = Invoke-Cdp $app 'click' 'a[href="../../secret.md"]'; Start-Sleep -Milliseconds 900
     Assert ((Get-Title $app) -like 'other.md*') "a link outside the root opened: '$(Get-Title $app)'"
     $null = Invoke-Cdp $app 'click' 'a[href="../doc.md"]'
-    Assert (Wait-Until { (Get-Title $app) -like 'doc.md*MdViewerr' } 5000) "../doc.md (inside the root) did not open"
+    Assert (Wait-Until { (Get-Title $app) -like 'doc.md*Sumi' } 5000) "../doc.md (inside the root) did not open"
     $r2 = (Js $app $imgJs) -split '\|'
     Assert ($r2[1] -eq '1,1,1,0,0,0,0') "images after navigating back: $($r2[1])"
     "3 in-root images load, 4 escapes blocked, #slug jump exact ($top), .md links in-root only"
@@ -846,7 +846,7 @@ Check 'encoding-50' {
       $app = Start-App $Exe $Run "$Run\e50\$($c.File)"
       try {
         Assert (Wait-Until { (Js $app 'document.querySelector("#doc h1")?.textContent ?? ""') -ceq $c.T[0] } 15000) "$($c.File): heading '$(Js $app 'document.querySelector("#doc h1")?.textContent')'"
-        Assert ((Get-Title $app) -like "$($c.File)*$($c.Name)*MdViewerr") "$($c.File): title '$(Get-Title $app)'"
+        Assert ((Get-Title $app) -like "$($c.File)*$($c.Name)*Sumi") "$($c.File): title '$(Get-Title $app)'"
         $null = Invoke-Cdp $app 'key' 'ctrl+f'
         $null = Js $app "(() => { const i = document.querySelector('.find-bar input'); i.value = '$($c.T[1].Substring(0, 4))'; i.dispatchEvent(new Event('input')); return true; })()"
         Assert (Wait-Until { (Js $app 'document.querySelector(".find-bar output").textContent') -eq '1/1' } 3000) "$($c.File): find '$(Js $app 'document.querySelector(".find-bar output").textContent')'"
@@ -1028,7 +1028,7 @@ Check 'tabs-18a' {
     Assert ((Js $app $tabs) -eq '["*tb.md"]') "a closed tab came back on save: $(Js $app $tabs)"
     $null = Invoke-Cdp $app 'key' 'ctrl+w'
     Assert (Wait-Until { (Js $app '!!document.querySelector("#doc .welcome")') } 3000) "closing the last tab did not show the welcome page"
-    Assert ((Get-Title $app) -eq 'MdViewerr') "title after closing all: '$(Get-Title $app)'"
+    Assert ((Get-Title $app) -eq 'Sumi') "title after closing all: '$(Get-Title $app)'"
     "link opens a tab, background reload, Ctrl+Tab restores position ($after), Ctrl+W x2 -> welcome, closed watcher gone"
   } finally { Stop-App $app }
 }
@@ -1286,7 +1286,7 @@ Check 'chrome-25' {
     $isMenuBar = New-Object System.Windows.Automation.PropertyCondition($UIA::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuBar)
     Assert (-not (Find-InApp $app $isMenuBar)) "a File/View menu bar row is still there"
     Assert ($menuBtn.Current.IsKeyboardFocusable -and $openBtn.Current.IsKeyboardFocusable) "title bar buttons not keyboard focusable"
-    Assert ((Get-Title $app) -like 'picked.md*MdViewerr') "window title does not follow the document: '$(Get-Title $app)'"
+    Assert ((Get-Title $app) -like 'picked.md*Sumi') "window title does not follow the document: '$(Get-Title $app)'"
     # The title bar's Open opens the dialog.
     $openBtn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $dlg = Wait-Dialog $app
@@ -1385,7 +1385,7 @@ Check 'open-dialog' {
     Assert ($dlg -ne [IntPtr]::Zero) "File > Open did not show the dialog"
     Assert (-not [MdvWin]::IsWindowEnabled($app.Process.MainWindowHandle)) "main window not disabled while the dialog is open"
     Assert ([MdvWin]::TypeAndOpen($dlg, "$Run\picked.md")) "could not type into the dialog"
-    Assert (Wait-Until { (Get-Title $app) -like 'picked.md*MdViewerr' } 5000) "title did not follow: '$(Get-Title $app)'"
+    Assert (Wait-Until { (Get-Title $app) -like 'picked.md*Sumi' } 5000) "title did not follow: '$(Get-Title $app)'"
     Assert ((Js $app 'document.querySelector("h1")?.textContent') -eq 'Opened via the file dialog') "picked file content not rendered"
     $null = Invoke-Cdp $app 'ctrl-o'
     $dlg2 = Wait-Dialog $app
@@ -1527,8 +1527,8 @@ Check 'files-55' {
     $null = Wait-Until { Js $app '!!document.querySelector("#doc .md-doc p")' } 15000
     $lines = Js $app '(() => { const p = document.querySelector("#doc .md-doc p"); return Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)); })()'
     Assert ($lines -eq 3) ".txt: $lines visual lines, expected 3"
-    $box = Js $app '(() => { dispatchEvent(new CustomEvent("HybridWebViewMessageReceived", { detail: { message: JSON.stringify({ type: "notice", text: "MdViewerr opens Markdown files (.md, .markdown, .txt)." }) } })); const b = document.querySelector(".notice"); return b && !b.hidden && b.getBoundingClientRect().height > 0 ? b.textContent : ""; })()'
-    Assert ($box -like 'MdViewerr opens Markdown files*') "notice not shown: $box"
+    $box = Js $app '(() => { dispatchEvent(new CustomEvent("HybridWebViewMessageReceived", { detail: { message: JSON.stringify({ type: "notice", text: "Sumi opens Markdown files (.md, .markdown, .txt)." }) } })); const b = document.querySelector(".notice"); return b && !b.hidden && b.getBoundingClientRect().height > 0 ? b.textContent : ""; })()'
+    Assert ($box -like 'Sumi opens Markdown files*') "notice not shown: $box"
     "empty -> note; PNG renamed .md -> plain error; .txt -> 3 lines kept; notice shown"
   } finally { Stop-App $app }
 }
@@ -1676,13 +1676,13 @@ Check 'help-60' {
     $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Assert (Wait-Until { Js $app '!!document.querySelector("dialog.shortcuts[open]")' } 3000) "Menu > Keyboard shortcuts did not open the sheet"
     $null = Invoke-Cdp $app 'key' 'escape'
-    $about = Open-AppMenu $app 'About MdViewerr'
+    $about = Open-AppMenu $app 'About Sumi'
     $about.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $text = $null
     $deadline = (Get-Date).AddSeconds(5)
     do {
       $t = @(Find-InApp $app (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)) -All |
-        ForEach-Object { $_.Current.Name } | Where-Object { $_ -like 'MdViewerr 1*' })
+        ForEach-Object { $_.Current.Name } | Where-Object { $_ -like 'Sumi 1*' })
       if ($t.Count) { $text = $t[0] } else { Start-Sleep -Milliseconds 200 }
     } until ($text -or (Get-Date) -gt $deadline)
     Assert ($text -and $text -like '*works offline*') "About: no version / offline text ($text)"
@@ -2318,7 +2318,7 @@ Check 'signoff-2-drag-drop' -SkipReason $mouseSkip -Body {
   try {
     $r = powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$E2E\drag-sim.ps1" -File "$Run\picked.md" -TargetHwnd $app.Process.MainWindowHandle.ToInt64()
     Assert ("$r" -notmatch 'CANCELLED') "drag cancelled by the safety guard: $r"
-    Assert (Wait-Until { (Get-Title $app) -like 'picked.md*MdViewerr' } 5000) "drop did not open the file ($r)"
+    Assert (Wait-Until { (Get-Title $app) -like 'picked.md*Sumi' } 5000) "drop did not open the file ($r)"
     # Task 26: the full-window overlay appeared during the drag, within 100 ms of the host's DragEnter.
     $lat = Js $app 'JSON.stringify(window.__mdvDrop ? window.__mdvDrop.latencies : null)'
     $l = @($lat | ConvertFrom-Json | ForEach-Object { $_ }) # flattened: PS 5.1 hands a JSON array on as ONE object (broke with 2 readings)
@@ -2341,7 +2341,7 @@ Check 'signoff-2-drag-drop' -SkipReason $mouseSkip -Body {
     $null = Js $app 'window.__notes = []; addEventListener("HybridWebViewMessageReceived", (e) => { try { const m = JSON.parse(e.detail?.message ?? "{}"); if (m.type === "notice") window.__notes.push(m.text); } catch {} }); true'
     $r = powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$E2E\drag-sim.ps1" -File "$Run\secret.png" -TargetHwnd $app.Process.MainWindowHandle.ToInt64()
     Assert ("$r" -notmatch 'CANCELLED') "drag cancelled by the safety guard: $r"
-    Assert (Wait-Until { Js $app '(window.__notes ?? []).some((t) => t.startsWith("MdViewerr opens Markdown files")) && document.querySelector(".notice")?.textContent.startsWith("MdViewerr opens Markdown files")' } 5000) "no notice for a drop without a Markdown file ($r)"
+    Assert (Wait-Until { Js $app '(window.__notes ?? []).some((t) => t.startsWith("Sumi opens Markdown files")) && document.querySelector(".notice")?.textContent.startsWith("Sumi opens Markdown files")' } 5000) "no notice for a drop without a Markdown file ($r)"
     Assert ((Js $app '!!document.querySelector("#doc .welcome")') -eq $true) "a non-Markdown drop left the welcome screen"
     $r = powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$E2E\drag-sim.ps1" -File "$Run\picked.md" -More "$Run\links.md" -TargetHwnd $app.Process.MainWindowHandle.ToInt64()
     Assert ("$r" -notmatch 'CANCELLED') "drag cancelled by the safety guard: $r"

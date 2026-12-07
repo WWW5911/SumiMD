@@ -1,3 +1,4 @@
+import { MARK_SVG } from './brand';
 import { postEvent } from './bridge';
 import { t, tx } from './i18n';
 
@@ -45,9 +46,18 @@ const keys = (...k: string[]) => {
 export function welcomeScreen(recent: RecentEntry[]): HTMLElement {
   const root = el('article', 'screen welcome');
   const head = el('div', 'welcome-head');
+  // Task 80: the Sumi lockup — the mark, the wordmark "Sumı" (its dot a vermilion square), the tagline.
+  const logo = el('span', 'welcome-mark');
+  logo.innerHTML = MARK_SVG; // static, ours
   const mark = el('h1', 'wordmark');
-  mark.append(el('span', 'wordmark-md', 'Md'), el('span', 'wordmark-viewer', 'Viewerr'));
-  head.append(mark);
+  mark.setAttribute('aria-label', 'Sumi');
+  const i = el('span', 'wordmark-i', 'ı');
+  i.append(el('span', 'wordmark-dot'));
+  mark.append(el('span', 'wordmark-sum', 'Sum'), i);
+  mark.querySelectorAll('span').forEach((s) => s.setAttribute('aria-hidden', 'true'));
+  const words = el('div', 'welcome-words');
+  words.append(mark, el('p', 'wordmark-tagline', t('Ink · the review reader')));
+  head.append(logo, words);
   const drop = el('button', 'drop-target');
   drop.type = 'button';
   drop.setAttribute('aria-label', t('Open a Markdown file'));

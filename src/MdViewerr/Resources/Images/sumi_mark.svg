@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Task 80: the Sumi mark for the title bar (light theme): ink strokes, vermilion note. Clean small-size version. -->
+<svg width="32" height="32" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+  <g fill="none" stroke="#1B1A17" stroke-linecap="round">
+    <path d="M30 56 H124" stroke-width="15" />
+    <path d="M30 86 H138" stroke-width="15" />
+    <path d="M30 116 H104" stroke-width="15" />
+    <path d="M30 146 H130" stroke-width="15" />
+    <path d="M156 44 V158" stroke-width="3" />
+  </g>
+  <path d="M114 116 H160" fill="none" stroke="#C23B22" stroke-width="4" stroke-linecap="round" />
+  <circle cx="174" cy="116" r="11" fill="#C23B22" />
+</svg>

@@ -240,7 +240,7 @@ export async function standaloneHtml(root: Element, title: string, doc: Document
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   return '<!DOCTYPE html>\n<html lang="' + esc(doc.documentElement.lang || 'en') + '"><head><meta charset="utf-8">'
     + '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; font-src data:">'
-    + '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="generator" content="MdViewerr">'
+    + '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="generator" content="Sumi">'
     + `<title>${esc(title)}</title><style>\n${css.replace(/</g, '\\3c ')}</style></head>` // "<" only occurs in CSS strings / comments, where \3c is the same
     + `<body><div id="doc">${clone.outerHTML}</div></body></html>\n`;
 }

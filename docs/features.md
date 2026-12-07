@@ -1,4 +1,4 @@
-# MdViewerr — what it is and what it does
+# Sumi — what it is and what it does
 
 *As of 2026-12-06 (after Phase 9). Every item below is in the app today and covered by tests unless marked otherwise;
 `tasks/todo.md` holds the details and the evidence.*

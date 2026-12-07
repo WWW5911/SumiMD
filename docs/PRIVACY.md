@@ -1,13 +1,13 @@
 # Privacy
 
-MdViewerr reads files on your computer and shows them. It has no account, no telemetry, no analytics, no update
+Sumi reads files on your computer and shows them. It has no account, no telemetry, no analytics, no update
 check, and sends nothing anywhere. The only network requests are the ones a document itself asks for — web images
 (`https://…`) and links you click, which open in your browser. Network file paths (`\\server\…`, mapped network
 drives) are never opened from a document.
 
 ## What it keeps, and where
 
-Everything lives in one folder on this computer: `%LOCALAPPDATA%\MdViewerr` (tests use `MDV_DATA_DIR` instead).
+Everything lives in one folder on this computer: `%LOCALAPPDATA%\MdViewerr` (the folder keeps the app's first name) (tests use `MDV_DATA_DIR` instead).
 
 | File | What | How to remove it |
 |---|---|---|
@@ -24,5 +24,5 @@ A document counts as "read" when you leave it — switch to another tab, close i
 
 The web view keeps its own cache in the same folder (`WebView2`), as Microsoft Edge WebView2 does for any app.
 
-Nothing above is uploaded, synced or shared by MdViewerr. If your `%LOCALAPPDATA%` is part of a roaming profile or a
-backup, those copies follow your system's settings, not MdViewerr's.
+Nothing above is uploaded, synced or shared by Sumi. If your `%LOCALAPPDATA%` is part of a roaming profile or a
+backup, those copies follow your system's settings, not Sumi's.

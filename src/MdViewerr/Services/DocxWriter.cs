@@ -217,7 +217,7 @@ public static class DocxWriter
 			Put("word/styles.xml", Styles());
 			Put("word/numbering.xml", Numbering(doc.Lists));
 			Put("docProps/core.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>"
-				+ System.Security.SecurityElement.Escape(doc.Title) + "</dc:title><dc:creator>MdViewerr</dc:creator></cp:coreProperties>");
+				+ System.Security.SecurityElement.Escape(doc.Title) + "</dc:title><dc:creator>Sumi</dc:creator></cp:coreProperties>");
 			foreach (var (name, bytes) in media)
 			{
 				using var s = zip.CreateEntry("word/media/" + name, CompressionLevel.NoCompression).Open();

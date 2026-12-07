@@ -1,4 +1,16 @@
-<?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<svg width="456" height="456" viewBox="0 0 456 456" version="1.1" xmlns="http://www.w3.org/2000/svg">
-    <rect x="0" y="0" width="456" height="456" fill="#512BD4" />
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Task 80: the Sumi mark (眉批 / Margin note), clean small-size version, on paper — the design's app icon. -->
+<svg width="456" height="456" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">
+  <rect x="0.5" y="0.5" width="95" height="95" rx="22" fill="#F4EFE4" stroke="#E2DACB" />
+  <g transform="translate(13 13) scale(0.35)">
+    <g fill="none" stroke="#1B1A17" stroke-linecap="round">
+      <path d="M30 56 H124" stroke-width="15" />
+      <path d="M30 86 H138" stroke-width="15" />
+      <path d="M30 116 H104" stroke-width="15" />
+      <path d="M30 146 H130" stroke-width="15" />
+      <path d="M156 44 V158" stroke-width="3" />
+    </g>
+    <path d="M114 116 H160" fill="none" stroke="#C23B22" stroke-width="4" stroke-linecap="round" />
+    <circle cx="174" cy="116" r="11" fill="#C23B22" />
+  </g>
 </svg>
