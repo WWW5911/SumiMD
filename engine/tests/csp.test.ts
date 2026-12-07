@@ -29,4 +29,10 @@ describe('Content-Security-Policy (engine/index.html)', () => {
     expect(csp['form-action']).toEqual(["'none'"]);
     expect(csp['default-src']).toEqual(["'self'"]);
   });
+
+  it("Task 81: images only from the app, data: and the host's own image origins — never the web", () => {
+    // https://mdv-local.example and https://mdv-<hash>.example (WebViewGuard); CSP wildcards cover the leftmost label only
+    expect(csp['img-src']).toEqual(["'self'", 'data:', 'https://*.example']);
+    expect(csp['img-src']).not.toContain('https:'); // no bare https: (any site)
+  });
 });

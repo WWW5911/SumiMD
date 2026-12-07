@@ -2287,6 +2287,26 @@ Check 'git-diff-45' {
   }
   "compared with HEAD: " + ($results -join '; ') + " (table cell Ana→Ben, formula, list item; pill 'Since HEAD')"
 }
+Check 'csp-81' {
+  # Task 81: the page's CSP backs "no network" on its own: an <img> that bypasses images.ts (planted straight into the
+  # DOM) is refused by img-src — a securitypolicyviolation, no picture — while the document's own local image, served
+  # from https://mdv-local.example by the host, still loads.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  New-Item -ItemType Directory "$Run\csp81" -Force | Out-Null
+  Copy-Item "$Run\secret.png" "$Run\csp81\pic.png"
+  [IO.File]::WriteAllText("$Run\csp81\doc.md", "# CSP`n`n![pic](pic.png)`n", $utf8)
+  $app = Start-App $Exe $Run "$Run\csp81\doc.md"
+  try {
+    Assert (Wait-Until { Js $app '(() => { const i = document.querySelector("#doc img"); return !!i && i.complete && i.naturalWidth > 0; })()' } 15000) "the local image didn't load"
+    $local = Js $app 'new URL(document.querySelector("#doc img").currentSrc).host'
+    $null = Js $app '(() => { window.__csp = []; document.addEventListener("securitypolicyviolation", (e) => window.__csp.push({ uri: e.blockedURI, dir: e.effectiveDirective })); const i = document.createElement("img"); i.id = "planted"; i.src = "https://example.com/tracker.png"; document.body.append(i); return true; })()'
+    Assert (Wait-Until { (Js $app 'window.__csp.length') -gt 0 } 5000) "no CSP violation for a planted web image"
+    Start-Sleep -Milliseconds 300
+    $v = (Js $app 'JSON.stringify({ csp: window.__csp, w: document.getElementById("planted").naturalWidth })') | ConvertFrom-Json
+    Assert ($v.csp[0].dir -eq 'img-src' -and $v.csp[0].uri -like 'https://example.com*' -and $v.w -eq 0) "planted image: $($v | ConvertTo-Json -Compress)"
+    "local image from $local loads; a planted https://example.com image is refused by img-src (securitypolicyviolation, nothing drawn)"
+  } finally { Stop-App $app }
+}
 Check 'panes-resize' {
   # The user, 2026-12-07: a divider on each side panel drags its width (remembered, the column stays centred); a closed
   # panel's window edge shows a tab that opens it. Mouse steps go through CDP (the real cursor never moves).
