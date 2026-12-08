@@ -1,7 +1,6 @@
-# Sumi — what it is and what it does
+# SumiMD — what it is and what it does
 
-*As of 2026-12-06 (after Phase 9). Every item below is in the app today and covered by tests unless marked otherwise;
-`tasks/todo.md` holds the details and the evidence.*
+*As of 2026-12-06 (after Phase 9). Every item below is in the app today and covered by tests unless marked otherwise.*
 
 **In one line:** a Windows Markdown reader for documents that change under you — written by AI agents, colleagues or
 commits — that shows what changed, renders math, references and CJK properly, and never sends anything off the machine.

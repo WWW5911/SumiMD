@@ -33,21 +33,20 @@ supports ↑/↓ and ←/→ (fold). Focus is shown by a tint in the normal them
 ## Visual
 
 - Contrast: every visible text element is gated at WCAG AA (4.5:1, 3:1 large) in light and dark by
-  `tools/design/shots.ps1` (all scenes, 0 below AA at the last run).
+  a screenshot harness that measures every scene (0 below AA at the last run).
 - Windows High Contrast (`forced-colors`): focus outline, find matches (Mark / Highlight), selected tab, current outline
   entry, review / comment marks (outlines instead of the shadow bars the palette removes), tags and task boxes stay
-  visible. Checked with the forced palette emulated (High Contrast Black and White): e2e `a11y-52`, screenshots in
-  `tools/design/out/task52/`. The decorative spine and find ticks keep their own colours (`aria-hidden`; the outline
+  visible. Checked with the forced palette emulated (High Contrast Black and White): e2e `a11y-52`. The decorative spine and find ticks keep their own colours (`aria-hidden`; the outline
   is their accessible equivalent).
 - Reduced motion: every animation and transition is off under `prefers-reduced-motion` (e2e `motion-28`).
 - Change marks never rely on colour alone (Task 74): new = bar + "+" marker, changed = bar + dashed frame, removed =
   "−" marker, moved = double bar + "↷" marker, words underlined (added) / struck (removed). Legend: the review pill's
   tooltip and the shortcuts sheet (F1). Checked with DevTools' simulated deuteranopia, protanopia, tritanopia and
-  achromatopsia in light and dark (e2e `colorblind-74`, screenshots `tools/design/out/task74/`).
+  achromatopsia in light and dark (e2e `colorblind-74`).
 - The reading column reflows with the window (wide tables and code scroll inside their block, the page doesn't).
 - Zoom (Task 59): ⋯ > Text size, Ctrl+= / Ctrl+- / Ctrl+0 and Ctrl+wheel, 50–300 %, remembered between runs; the reader
   keeps their place. At 200 % (1440 px window) the side panels open over the text instead of squeezing it and nothing
-  scrolls sideways (e2e `zoom-59`, screenshot `tools/design/out/task59/`). Windows text scaling at 200 % (a display
+  scrolls sideways (e2e `zoom-59`). Windows text scaling at 200 % (a display
   setting) hasn't been checked on a real display.
 
 ## Not verified yet (needs a person)
