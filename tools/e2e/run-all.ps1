@@ -2705,6 +2705,28 @@ Check 'width-87' {
     "full width by default: $($seen -join ', '), edges within 2 px, a narrow table kept narrow; Ctrl+Shift+W -> column $colW px with the top block held ($($before.top) -> $($after.top) px), review bar kept; ... > Text width > Column remembered after a restart"
   } finally { Stop-App $app; Remove-Item $settingsFile -ErrorAction SilentlyContinue }
 }
+Check 'webview-missing' {
+  # Without a working WebView2 runtime the window would stay blank: SumiMD says so, with where to get or repair it.
+  # Simulated by pointing WebView2 at an empty folder (the real case seen: a Windows Sandbox image that registers a
+  # runtime version it doesn't hold). The link isn't followed: it would open the browser.
+  $empty = "$Run\no-webview2"
+  New-Item -ItemType Directory -Force $empty | Out-Null
+  [IO.File]::WriteAllText("$Run\wv2.md", "# WebView2`n", (New-Object Text.UTF8Encoding $false))
+  $env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = $empty
+  try { $app = Start-App $Exe $Run "$Run\wv2.md" } finally { Remove-Item Env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER -ErrorAction SilentlyContinue }
+  try {
+    $title = 'SumiMD needs the WebView2 runtime'
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    Assert (Wait-Until { [bool](Find-InApp $app (ByName $title)) } 25000) "no '$title' message"
+    $shown = $sw.ElapsedMilliseconds
+    Assert ([bool](Find-InApp $app (ByName 'Get WebView2'))) "no Get WebView2 button"
+    Assert ([bool](Find-InApp $app (ByName 'Close'))) "no Close button"
+    $repair = @(Find-InApp $app (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)) -All |
+      Where-Object { $_.Current.Name -like '*Microsoft Edge WebView2 Runtime > Modify*' })
+    Assert ($repair.Count -ge 1) "the message doesn't say how to repair it"
+    "message within $([math]::Round($shown / 1000, 1)) s after the window: '$title', how to repair, Get WebView2 / Close"
+  } finally { Stop-App $app }
+}
 Check 'panes-resize' {
   # The user, 2026-12-07: a divider on each side panel drags its width (remembered, the column stays centred); a closed
   # panel's window edge shows a tab that opens it. Mouse steps go through CDP (the real cursor never moves).

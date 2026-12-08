@@ -56,7 +56,10 @@ public partial class MainPage : ContentPage
 			{
 				if (blocked.CanAllow) lock (_blockedImages) _blockedImages.Add(blocked.Path);
 				MainThread.BeginInvokeOnMainThread(() => { if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(blocked)); });
-			});
+			},
+			() => MainThread.BeginInvokeOnMainThread(TellWebViewMissing));
+		// Backstop for a failure WebView2 doesn't report: no web view 15 s after start.
+		Dispatcher.StartTimer(TimeSpan.FromSeconds(15), () => { if (!_engineReady && !Platforms.Windows.WebViewGuard.Started) TellWebViewMissing(); return false; });
 #endif
 
 		L.Set(L.Initial(DataDir, System.Globalization.CultureInfo.CurrentUICulture)); // Task 77: before anything is labelled
@@ -140,6 +143,23 @@ public partial class MainPage : ContentPage
 	readonly HashSet<string> _offeredFolders = new(StringComparer.OrdinalIgnoreCase); // Task 57: what "Show in folder" may show
 	bool _migrationTold; // Task 88
 	Services.ReadingSettings _reading = Services.ReadingSettings.Load(Services.ReadingSettings.DefaultFile()); // Task 88
+
+	bool _webViewTold;
+
+	/// <summary>
+	/// The page can't run without Microsoft Edge WebView2 Runtime. Missing or damaged (a Windows Sandbox image that
+	/// registers a runtime version it doesn't hold is one case), the window would stay blank: say so, once, with where
+	/// to get or repair it — the link opens in the user's browser; SumiMD itself still connects to nothing.
+	/// </summary>
+	async void TellWebViewMissing()
+	{
+		if (_webViewTold || _engineReady) return;
+		_webViewTold = true;
+		if (await DisplayAlertAsync(L.T("SumiMD needs the WebView2 runtime"),
+			L.T("Microsoft Edge WebView2 Runtime shows SumiMD's pages, and it is missing or damaged on this computer. Install it, or repair it in Settings > Apps > Installed apps > Microsoft Edge WebView2 Runtime > Modify; then start SumiMD again."),
+			L.T("Get WebView2"), L.T("Close")))
+			await Launcher.Default.OpenAsync("https://developer.microsoft.com/microsoft-edge/webview2/");
+	}
 
 	/// <summary>⋯ > Settings… (Task 88): the page's dialog, with the installed fonts.</summary>
 	void OpenSettings()

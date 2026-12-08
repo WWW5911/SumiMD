@@ -18,8 +18,9 @@ static class WebViewGuard
 	/// <param name="dragState">"over" / "leave" / "drop" while a file is dragged over the window (drop overlay).</param>
 	/// <param name="imageAllowed">A canonical image path outside the root the user allowed (trusted folder / this session).</param>
 	/// <param name="imageBlocked">An image request that was refused (placeholder in the engine).</param>
+	/// <param name="failed">WebView2 couldn't start (the runtime is missing or damaged): the page will never show.</param>
 	public static void Attach(HybridWebView web, Action<IReadOnlyList<string>> openFiles, Action<string> dragState, Action<string> copyAs,
-		Func<string, bool> imageAllowed, Action<Bridge.ImageBlocked> imageBlocked)
+		Func<string, bool> imageAllowed, Action<Bridge.ImageBlocked> imageBlocked, Action failed)
 	{
 		_copyAs = copyAs;
 		_imageAllowed = imageAllowed;
@@ -29,7 +30,7 @@ static class WebViewGuard
 			if (web.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.WebView2 view) return;
 			AcceptFileDrops(view, openFiles, dragState);
 			if (view.CoreWebView2 is not null) Hook(view.CoreWebView2);
-			else view.CoreWebView2Initialized += (sender, _) => Hook(sender.CoreWebView2);
+			else view.CoreWebView2Initialized += (sender, e) => { if (e.Exception is null && sender.CoreWebView2 is not null) Hook(sender.CoreWebView2); else failed(); };
 		};
 	}
 
@@ -70,6 +71,9 @@ static class WebViewGuard
 
 	// ponytail: one window, one web view → static. Per-window state if multi-window ever lands.
 	static CoreWebView2? _core;
+
+	/// <summary>The web view is up (its CoreWebView2 exists).</summary>
+	public static bool Started => _core is not null;
 	static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Roots = new(StringComparer.OrdinalIgnoreCase); // host → root
 
 	/// <summary>
