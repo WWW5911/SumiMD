@@ -66,6 +66,11 @@ public partial class MainPage
 		zoom.Add(Command("Smaller  (Ctrl+-)", (_, _) => Zoom(-1)));
 		zoom.Add(Command("Actual size  (Ctrl+0)", (_, _) => Zoom(0)));
 		_menu.Add(zoom);
+		// Task 87: text across the window or in a column; Ctrl+Shift+W is the page's own key, named here so it's found.
+		var width = new MenuFlyoutSubItem { Text = L.T("Text width") };
+		foreach (var (id, name) in new[] { ("full", L.T("Full width")), ("column", L.T("Column")) })
+			width.Add(Command((id == _reading.Width ? "✓ " : "") + name + "  (Ctrl+Shift+W)", (_, _) => Dispatcher.Dispatch(() => SetWidth(id))));
+		_menu.Add(width);
 		_menu.Add(new MenuFlyoutSeparator());
 		StrictMathItem = Command("Math: exact layout (slower)", OnStrictMathClicked, ctrlShift, "M"); // = MathItemText (a literal: the key check reads it)
 		UpdateMathItem();

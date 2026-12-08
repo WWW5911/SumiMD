@@ -18,7 +18,8 @@ public sealed record ReadingSettings(
 	// Detailed settings
 	double Tracking = 0, bool Indent = false, bool Justify = false, string Heading = "", double CodeSize = 0.84, int Tab = 8,
 	bool Ligatures = false, double ImgMax = 100, string Underline = "always", bool Autospace = true, bool Motion = true,
-	string Style = "") // Task 86: the style template's id; "" = Default
+	string Style = "", // Task 86: the style template's id; "" = Default
+	string Width = "full") // Task 87: "full" (the content area) or "column"
 {
 	static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -37,7 +38,7 @@ public sealed record ReadingSettings(
 			In(Size, 12, 28, 18), In(Leading, 1.4, 2, 1.72), In(Para, 0.3, 2, 0.9), In(Measure, 30, 60, 40),
 			Appearance is "light" or "dark" ? Appearance : "follow",
 			In(Tracking, -0.05, 0.15, 0), Indent, Justify, Font(Heading), In(CodeSize, 0.7, 1.1, 0.84), Tab is 2 or 4 or 8 ? Tab : 8,
-			Ligatures, In(ImgMax, 30, 100, 100), Underline == "hover" ? "hover" : "always", Autospace, Motion, Font(Style));
+			Ligatures, In(ImgMax, 30, 100, 100), Underline == "hover" ? "hover" : "always", Autospace, Motion, Font(Style), Width == "column" ? "column" : "full");
 	}
 
 	public static ReadingSettings Parse(string? json)

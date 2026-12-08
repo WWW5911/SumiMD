@@ -44,6 +44,11 @@ body.with-related { --toggle-r: calc(16px + var(--related-w) + 8px); }
 body.with-tabs { --tabs-h: 38px; }
 body.find-open { --find-h: 44px; }
 #doc { padding: calc(24px + var(--top)) var(--side) 96px; }
+/* Task 87: full width — every block spans the content area (between the panels, inside the review gutter); what
+   measures from the column follows. !important: beats Settings' inline --measure. Screen only: print keeps the column. */
+@media screen { html.width-full { --measure: 100% !important; } }
+html.width-full .md-doc > .md-block.md-table { min-width: 0; margin-inline: 0 auto; } /* a narrow table keeps its own width, at the text's left edge */
+html.width-full .welcome { width: min(40rem, 100%); } /* the welcome list stays readable */
 .md-doc > .md-block { max-width: var(--measure); margin-inline: auto; }
 /* Task 55: an empty file says so (live reload replaces the article when text arrives); a .txt keeps its line breaks. */
 .md-doc:empty::before { content: "This file is empty."; display: block; max-width: var(--measure); margin-inline: auto; color: var(--muted); font: var(--small) var(--font-ui); }

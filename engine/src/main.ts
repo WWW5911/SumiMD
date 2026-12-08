@@ -548,6 +548,16 @@ bindShortcuts();
 bindLinks();
 let styles: StyleTemplate[] = BUILT_IN; // Task 86
 let template: StyleTemplate = BUILT_IN[0];
+let reading: Reading | null = null; // Task 87: what Ctrl+Shift+W toggles (null until the host sent the settings)
+// Task 87: Ctrl+Shift+W — full width / column, the top block kept in place, remembered like any setting.
+document.addEventListener('keydown', (e) => {
+  if (!e.ctrlKey || !e.shiftKey || e.altKey || e.metaKey || e.key.toLowerCase() !== 'w' || !reading) return;
+  e.preventDefault();
+  const r: Reading = { ...reading, width: reading.width === 'full' ? 'column' : 'full' };
+  keepPlace(() => { reading = r; applyReading(r); });
+  postEvent('settings-save', JSON.stringify(r));
+  showNotice(r.width === 'full' ? t('Full width') : t('Column'));
+});
 const named = new Set<string>(); // broken templates already shown in a notice
 const hosted = connect((m: HostMessage) => {
   if (m.type === 'math-toggle') return toggleMath();
@@ -562,7 +572,7 @@ const hosted = connect((m: HostMessage) => {
       fresh.forEach((b) => named.add(b));
       if (fresh.length) showNotice(t('A style template was skipped: {list}', { list: fresh.join('; ') }));
     }
-    const apply = (r: Reading) => keepPlace(() => { template = applyStyle(styles, r.style); applyReading(r); });
+    const apply = (r: Reading) => keepPlace(() => { reading = r; template = applyStyle(styles, r.style); applyReading(r); });
     apply(m.settings);
     if (m.open) {
       let timer = 0;

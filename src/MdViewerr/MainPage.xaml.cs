@@ -162,6 +162,16 @@ public partial class MainPage : ContentPage
 		if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new SettingsMessage(_reading, Styles: Services.ReadingSettings.ReadStyles(Services.ReadingSettings.StylesFolder()))));
 	}
 
+	/// <summary>⋯ > Text width (Task 87): the page applies it with the reading place kept.</summary>
+	void SetWidth(string width)
+	{
+		_reading = _reading with { Width = width };
+		_reading.Save(Services.ReadingSettings.DefaultFile());
+		BuildMenu();
+		RebuildRecentMenu();
+		if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new SettingsMessage(_reading, Styles: Services.ReadingSettings.ReadStyles(Services.ReadingSettings.StylesFolder()))));
+	}
+
 	/// <summary>⋯ > Style > Open styles folder: made on first use, with a README saying what a template may set.</summary>
 	void OpenStylesFolder()
 	{
@@ -870,10 +880,10 @@ public partial class MainPage : ContentPage
 			case "settings-save": // Task 88: a change in ⋯ > Settings… (already applied in the page)
 				MainThread.BeginInvokeOnMainThread(() =>
 				{
-					var style = _reading.Style;
+					var (style, width) = (_reading.Style, _reading.Width);
 					_reading = Services.ReadingSettings.Parse(ev.Data);
 					_reading.Save(Services.ReadingSettings.DefaultFile());
-					if (style != _reading.Style) { BuildMenu(); RebuildRecentMenu(); } // ⋯ > Style's tick (Task 86)
+					if (style != _reading.Style || width != _reading.Width) { BuildMenu(); RebuildRecentMenu(); } // the ticks in ⋯ > Style / Text width
 					ApplyAppearance();
 				});
 				break;

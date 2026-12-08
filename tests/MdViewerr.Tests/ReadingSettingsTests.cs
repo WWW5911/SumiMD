@@ -1,4 +1,4 @@
-using MdViewerr.Bridge;
+﻿using MdViewerr.Bridge;
 using MdViewerr.Services;
 
 namespace MdViewerr.Tests;
@@ -22,6 +22,7 @@ public sealed class ReadingSettingsTests
 		Assert.True(r.Autospace && r.Motion && !r.Indent && r.Tab == 8 && r.CodeSize == 0.84 && r.Underline == "always");
 		var d = ReadingSettings.Parse("""{"tab":3,"tracking":1,"underline":"hover","motion":false,"imgMax":10}""");
 		Assert.Equal((8, 0.15, "hover", false, 30.0), (d.Tab, d.Tracking, d.Underline, d.Motion, d.ImgMax));
+		Assert.Equal(("full", "column", "full"), (r.Width, ReadingSettings.Parse("""{"width":"column"}""").Width, ReadingSettings.Parse("""{"width":"wide"}""").Width)); // Task 87
 	}
 
 	[Fact]

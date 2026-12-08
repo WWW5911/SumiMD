@@ -30,12 +30,13 @@ export interface Reading {
   autospace: boolean; // CJK–Latin spacing and punctuation trimming (Task 49)
   motion: boolean; // panel animations and gliding jumps (reduced motion still wins)
   style: string; // the style template's id (Task 86); '' = Default
+  width: 'full' | 'column'; // Task 87: text across the content area, or the centred column (--measure)
 }
 export interface SettingsMessage { type: 'settings'; settings: Reading; fonts?: string[]; open?: boolean; styles?: { file: string; text: string }[] }
 
 export const READING_DEFAULTS: Reading = {
   body: '', cjk: '', code: '', size: 18, leading: 1.72, para: 0.9, measure: 40, appearance: 'follow',
-  tracking: 0, indent: false, justify: false, heading: '', codeSize: 0.84, tab: 8, ligatures: false, imgMax: 100, underline: 'always', autospace: true, motion: true, style: '',
+  tracking: 0, indent: false, justify: false, heading: '', codeSize: 0.84, tab: 8, ligatures: false, imgMax: 100, underline: 'always', autospace: true, motion: true, style: '', width: 'full',
 };
 const RANGES = { size: [12, 28, 1], leading: [1.4, 2, 0.02], para: [0.3, 2, 0.1], measure: [30, 60, 1], tracking: [-0.05, 0.15, 0.01], codeSize: [0.7, 1.1, 0.02], imgMax: [30, 100, 5] } as const;
 const BOOLS = ['indent', 'justify', 'ligatures', 'autospace', 'motion'] as const;
@@ -62,7 +63,7 @@ export function parseReading(v: unknown): Reading {
     appearance: APPEARANCES.includes(r.appearance as never) ? (r.appearance as Reading['appearance']) : 'follow',
     tracking: num(r.tracking, 'tracking'), heading: fontName(r.heading), codeSize: num(r.codeSize, 'codeSize'), imgMax: num(r.imgMax, 'imgMax'),
     tab: TABS.includes(r.tab as never) ? (r.tab as Reading['tab']) : 8,
-    underline: r.underline === 'hover' ? 'hover' : 'always', style: fontName(r.style),
+    underline: r.underline === 'hover' ? 'hover' : 'always', style: fontName(r.style), width: r.width === 'column' ? 'column' : 'full',
     ...(Object.fromEntries(BOOLS.map((k) => [k, typeof r[k] === 'boolean' ? r[k] : READING_DEFAULTS[k]])) as Pick<Reading, (typeof BOOLS)[number]>),
   };
 }
@@ -103,6 +104,7 @@ export function applyReading(r: Reading, doc: Document = document): void {
   c.toggle('links-hover', r.underline === 'hover');
   c.toggle('no-autospace', !r.autospace);
   c.toggle('no-motion', !r.motion);
+  c.toggle('width-full', r.width === 'full'); // screen only (styles.css): exports keep their page layout
 }
 
 const VARS = ['--font-read', '--font-mono', '--text', '--leading', '--para', '--measure', '--tracking', '--font-heading', '--code-size', '--tab', '--img-max'];
@@ -209,7 +211,8 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
     row('size', t('Text size'), range('size'), h(doc, 'output', {})),
     row('leading', t('Line spacing'), range('leading'), h(doc, 'output', {})),
     row('para', t('Paragraph spacing'), range('para'), h(doc, 'output', {})),
-    row('measure', t('Text width'), range('measure'), h(doc, 'output', {})),
+    row('width', t('Text width'), seg('width', ['full', 'column'], [t('Full width'), t('Column')])),
+    row('measure', t('Column width'), range('measure'), h(doc, 'output', {})),
     h(doc, 'div', { className: 'row' }, h(doc, 'span', { className: 'row-label' }, t('Appearance')), radios, reset('appearance', t('Appearance'))),
     sample,
     detailed,
@@ -234,6 +237,7 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
     missing.textContent = gone.length ? t('{font} isn’t installed: the default is used.', { font: gone.join(', ') }) : '';
     missing.hidden = !gone.length;
     sample.style.fontFamily = 'var(--font-read)';
+    (inputs.get('measure') as HTMLInputElement).disabled = cur.width === 'full'; // the column's width matters in Column only
   };
   const update = (patch: Partial<Reading>) => {
     cur = parseReading({ ...cur, ...patch });

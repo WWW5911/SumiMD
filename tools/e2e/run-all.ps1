@@ -955,6 +955,9 @@ Check 'wide-table-19a' {
   $md = "# Tables`n`nA paragraph of ordinary text that sets the reading column.`n`n$wide`n## Narrow`n`n| a | b |`n|---|---|`n| 1 | 2 |`n"
   $doc = "$Run\tables.md"
   [IO.File]::WriteAllText($doc, $md, (New-Object Text.UTF8Encoding $false))
+  # The column's guarantees (Task 87 made full width the default; width-87 checks that one).
+  New-Item -ItemType Directory -Force "$Run\data" | Out-Null
+  [IO.File]::WriteAllText("$Run\data\settings.json", '{"width":"column"}', (New-Object Text.UTF8Encoding $false))
   $app = Start-App $Exe $Run $doc
   $measure = @'
 (() => {
@@ -988,7 +991,7 @@ Check 'wide-table-19a' {
     }
     Assert ($paraL[0] -eq $paraL[1]) "opening the outline moved the reading column: x $($paraL -join ' -> ')"
     "wide table uses the available width ($($out -join ', ')); narrow aligned with text; column fixed at x=$($paraL[0]) with/without outline"
-  } finally { Stop-App $app }
+  } finally { Stop-App $app; Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue }
 }
 
 Check 'tabs-18a' {
@@ -2633,6 +2636,74 @@ Check 'style-86' {
     Assert ($gh.style -eq 'github' -and $gh.size -eq '16px' -and $gh.bg -in @('rgb(255, 255, 255)', 'rgb(13, 17, 23)')) "after a restart: $($gh | ConvertTo-Json -Compress)"
     "Style > Book live: 19 px, paper $($base.bg) -> $($book.bg), review mark kept, reading place kept ($($before.top) -> $($after.top) px); Settings lists $list; Ocean: 17 px + its paper, url() accent and unknown variable ignored; grey.json skipped with a notice; High Contrast wins; GitHub remembered after a restart"
   } finally { Stop-App $app; Remove-Item $settingsFile, $styles -Recurse -ErrorAction SilentlyContinue }
+}
+Check 'width-87' {
+  # Task 87: full width by default — paragraphs reach the content area's edges at 1280 / 1920 / 2560 px, with the
+  # panels docked or not; a narrow table keeps its width; Ctrl+Shift+W switches to the column with the top block held;
+  # a review mark still sits in the gutter beside its block; ... > Text width > Column is remembered across a restart.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $settingsFile = "$Run\data\settings.json"
+  Remove-Item $settingsFile -ErrorAction SilentlyContinue
+  $doc = "$Run\width87.md"
+  $paras = @(1..40 | ForEach-Object { "Paragraph $_ of the width test. " * 6 })
+  $write = { [IO.File]::WriteAllText($doc, "# Width`n`n| a | b |`n|---|---|`n| 1 | 2 |`n`n" + ($paras -join "`n`n") + "`n", $utf8) }
+  & $write
+  $edges = '(() => { const d = document.querySelector("#doc"), cs = getComputedStyle(d), r = d.getBoundingClientRect(); const p = [...document.querySelectorAll("#doc p")][3].getBoundingClientRect(); const t = document.querySelector("#doc table").getBoundingClientRect(); return JSON.stringify({ w: innerWidth, l: Math.round(p.left - (r.left + parseFloat(cs.paddingLeft))), r: Math.round(r.right - parseFloat(cs.paddingRight) - p.right), pw: Math.round(p.width), tw: Math.round(t.width), tl: Math.round(t.left - p.left), narrow: document.documentElement.classList.contains("narrow") }); })()'
+  $place = '(() => { const b = [...document.querySelectorAll("#doc .md-block")]; const i = b.findIndex((x) => x.getBoundingClientRect().bottom > 0); return JSON.stringify({ i, top: Math.round(b[i].getBoundingClientRect().top) }); })()'
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    Assert ((Js $app 'document.documentElement.classList.contains("width-full")') -eq $true) "full width isn't the default"
+    $seen = @()
+    foreach ($panels in @($false, $true)) {
+      if ($panels) {
+        $null = Js $app '(() => { if (!document.body.classList.contains("outline-shown")) document.querySelector(".toggle-outline")?.click(); if (!document.body.classList.contains("related-shown")) document.querySelector(".toggle-related")?.click(); return true; })()'
+        Start-Sleep -Milliseconds 600
+      }
+      foreach ($w in @(1280, 1920, 2560)) {
+        $e = (Invoke-Cdp $app 'eval-as' "${w}x900 -- $edges") | ConvertFrom-Json
+        Assert ([Math]::Abs($e.l) -le 2 -and [Math]::Abs($e.r) -le 2) "$w px, panels $panels`: text doesn't reach the content edges: $($e | ConvertTo-Json -Compress)"
+        Assert ($e.tw -lt 400 -and [Math]::Abs($e.tl) -le 1) "$w px: the 2-column table stretched or not at the text's left edge: $($e | ConvertTo-Json -Compress)"
+        $seen += "$w$(if ($panels) { '+panels' }): $($e.pw) px"
+      }
+    }
+    Start-Sleep -Milliseconds 500
+    $paras[25] = $paras[25].Replace('width test', 'width check')
+    & $write
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll("#doc .review-changed").length') -eq 1 } 8000) "the change wasn't marked"
+    $null = Js $app 'document.querySelectorAll("#doc .md-block")[20].scrollIntoView(); true'
+    Start-Sleep -Milliseconds 500
+    $before = (Js $app $place) | ConvertFrom-Json
+    $wideW = [int](Js $app 'Math.round([...document.querySelectorAll("#doc p")][3].getBoundingClientRect().width)')
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+w'
+    Assert (Wait-Until { (Js $app 'document.documentElement.classList.contains("width-full")') -eq $false } 4000) "Ctrl+Shift+W didn't switch to the column"
+    Start-Sleep -Milliseconds 700
+    $after = (Js $app $place) | ConvertFrom-Json
+    Assert ($after.i -eq $before.i -and [Math]::Abs($after.top - $before.top) -le 1) "top block moved: $($before | ConvertTo-Json -Compress) -> $($after | ConvertTo-Json -Compress)"
+    $colW = [int](Js $app 'Math.round([...document.querySelectorAll("#doc p")][3].getBoundingClientRect().width)')
+    Assert ($colW -lt $wideW -and $colW -le 660) "column: $colW px (full width was $wideW)"
+    $mark = (Js $app '(() => { const b = document.querySelector("#doc .review-changed"); const s = getComputedStyle(b); return JSON.stringify({ shadow: s.boxShadow.includes("-12px"), left: Math.round(b.getBoundingClientRect().left) }); })()') | ConvertFrom-Json
+    Assert ($mark.shadow) "the review bar is gone: $($mark | ConvertTo-Json -Compress)"
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+w'
+    Assert (Wait-Until { (Js $app 'document.documentElement.classList.contains("width-full")') -eq $true } 4000) "Ctrl+Shift+W didn't switch back"
+    $sub = Open-AppMenu $app 'Text width'
+    $sub.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $item = $null; $deadline = (Get-Date).AddSeconds(4)
+    do { Start-Sleep -Milliseconds 300; $item = Find-InApp $app (ByName 'Column  (Ctrl+Shift+W)') } until ($item -or (Get-Date) -gt $deadline)
+    Assert ($null -ne $item) "no Column in Text width"
+    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert (Wait-Until { (Js $app 'document.documentElement.classList.contains("width-full")') -eq $false } 6000) "... > Text width > Column didn't apply"
+    Start-Sleep -Milliseconds 500
+    $saved = Get-Content $settingsFile -Raw | ConvertFrom-Json
+    Assert ($saved.width -eq 'column') "not remembered: $(Get-Content $settingsFile -Raw)"
+  } finally { Stop-App $app }
+  Start-Sleep -Milliseconds 800
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    Assert ((Js $app 'document.documentElement.classList.contains("width-full")') -eq $false) "Column not remembered after a restart"
+    "full width by default: $($seen -join ', '), edges within 2 px, a narrow table kept narrow; Ctrl+Shift+W -> column $colW px with the top block held ($($before.top) -> $($after.top) px), review bar kept; ... > Text width > Column remembered after a restart"
+  } finally { Stop-App $app; Remove-Item $settingsFile -ErrorAction SilentlyContinue }
 }
 Check 'panes-resize' {
   # The user, 2026-12-07: a divider on each side panel drags its width (remembered, the column stays centred); a closed

@@ -22,6 +22,7 @@ export const SHORTCUTS: ReadonlyArray<{ group: string; items: ReadonlyArray<[key
   { group: N_('Read'), items: [
     ['Ctrl+= / Ctrl+-', N_('Bigger / smaller text (also Ctrl+mouse wheel)')],
     ['Ctrl+0', N_('Text at actual size')],
+    ['Ctrl+Shift+W', N_('Text across the window, or in a column')],
     ['Ctrl+Shift+M', N_('Math: exact layout (slower) or fast')],
   ] },
   { group: N_('Share and act'), items: [

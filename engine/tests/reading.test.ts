@@ -71,10 +71,10 @@ describe('detailed settings', () => {
     const s = document.documentElement.style;
     expect([s.getPropertyValue('--tracking'), s.getPropertyValue('--font-heading'), s.getPropertyValue('--code-size'), s.getPropertyValue('--tab'), s.getPropertyValue('--img-max')])
       .toEqual(['0.02em', '"Georgia", var(--font-display)', '0.9em', '4', '60%']);
-    expect([...document.documentElement.classList].sort()).toEqual(['links-hover', 'no-autospace', 'no-motion', 'read-indent', 'read-justify', 'read-ligatures']);
+    expect([...document.documentElement.classList].sort()).toEqual(['links-hover', 'no-autospace', 'no-motion', 'read-indent', 'read-justify', 'read-ligatures', 'width-full']);
     expect(still()).toBe(true); // Animations off: the gliding jumps and panel motion stop too
     applyReading(READING_DEFAULTS);
-    expect(document.documentElement.classList.length).toBe(0);
+    expect([...document.documentElement.classList]).toEqual(['width-full']); // the default (Task 87)
     expect(document.documentElement.getAttribute('style') ?? '').toBe('');
   });
 
@@ -106,5 +106,26 @@ describe('exports carry the settings (Task 88)', () => {
     expect(attrs).toContain('--font-read: &quot;Georgia&quot;');
     expect(attrs).toContain('--text: 20px');
     expect(attrs).toContain('class="read-justify"'); // not no-motion: a page, not the app
+  });
+
+  it('Task 87: full width by default, Column on request; the column slider only matters in Column', () => {
+    expect(READING_DEFAULTS.width).toBe('full');
+    expect(parseReading({ width: 'column' }).width).toBe('column');
+    expect(parseReading({ width: 'wide' }).width).toBe('full');
+    applyReading(READING_DEFAULTS);
+    expect(document.documentElement.classList.contains('width-full')).toBe(true);
+    applyReading({ ...READING_DEFAULTS, width: 'column' });
+    expect(document.documentElement.classList.contains('width-full')).toBe(false);
+    expect(readingAttrs()).not.toContain('width-full'); // an exported page keeps its own column
+    const changes: Reading[] = [];
+    const dialog = showSettings(READING_DEFAULTS, [], (r) => changes.push(r));
+    const measure = dialog.querySelector<HTMLInputElement>('#set-measure')!;
+    expect(measure.disabled).toBe(true);
+    const column = dialog.querySelector<HTMLInputElement>('input[name="width"][value="column"]')!;
+    column.checked = true;
+    column.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(changes.at(-1)!.width).toBe('column');
+    expect(measure.disabled).toBe(false);
+    dialog.remove();
   });
 });
