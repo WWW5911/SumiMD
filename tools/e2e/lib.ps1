@@ -70,18 +70,20 @@ function Get-FreePort {
 
 # Start a test instance: own WebView2 profile (independent of any instance the user has open)
 # and a DevTools port for cdp.mjs.
-function Start-App([string]$Exe, [string]$RunDir, [string]$File) {
+function Start-App([string]$Exe, [string]$RunDir, [string]$File, [switch]$Portable) {
   $port = Get-FreePort
   $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $RunDir "wv2-profile"
   $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$port"
-  $env:MDV_DATA_DIR = Join-Path $RunDir "data"   # recent files etc.: never the user's own
+  # recent files etc.: never the user's own. -Portable (Task 88): the copy keeps them in its own data\ folder and
+  # migrates from a stand-in for %LOCALAPPDATA%\MdViewerr under the run folder, never the user's.
+  if ($Portable) { $env:MDV_LEGACY_DIR = Join-Path $RunDir "legacy" } else { $env:MDV_DATA_DIR = Join-Path $RunDir "data" }
   if (-not $env:MDV_LANG_KEEP) { $env:MDV_LANG = "en" }   # Task 77: checks assert English text, whatever Windows speaks
   $env:MDV_EDITOR = Join-Path $env:SystemRoot "System32\notepad.exe"   # "Open in VS Code" target: never the user's VS Code
   try {
     if ($File) { $p = Start-Process $Exe -ArgumentList "`"$File`"" -PassThru }
     else { $p = Start-Process $Exe -PassThru }
   } finally {
-    Remove-Item Env:WEBVIEW2_USER_DATA_FOLDER, Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, Env:MDV_DATA_DIR, Env:MDV_EDITOR, Env:MDV_COLOR_SCHEME, Env:MDV_LANG -ErrorAction SilentlyContinue
+    Remove-Item Env:WEBVIEW2_USER_DATA_FOLDER, Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, Env:MDV_DATA_DIR, Env:MDV_LEGACY_DIR, Env:MDV_EDITOR, Env:MDV_COLOR_SCHEME, Env:MDV_LANG -ErrorAction SilentlyContinue
   }
   $deadline = (Get-Date).AddSeconds(30)
   do { Start-Sleep -Milliseconds 200; $p.Refresh() } until ($p.MainWindowHandle -ne 0 -or $p.HasExited -or (Get-Date) -gt $deadline)

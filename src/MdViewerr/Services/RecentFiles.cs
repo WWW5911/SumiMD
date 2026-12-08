@@ -2,19 +2,15 @@ namespace MdViewerr.Services;
 
 /// <summary>
 /// File > Open Recent: the last <see cref="Max"/> documents, most recent first, one path per line in
-/// <c>recent.txt</c> under the app's data folder (MDV_DATA_DIR overrides it — the e2e suite must never
-/// touch the user's list). Missing files are hidden when listed, and dropped on the next save.
+/// <c>recent.txt</c> under the app's data folder (<see cref="DataFolder"/>; MDV_DATA_DIR overrides it — the e2e suite
+/// must never touch the user's list). Missing files are hidden when listed, and dropped on the next save.
 /// Pure System.IO (no MAUI types) so the test project can link this file directly.
 /// </summary>
 public sealed class RecentFiles(string file, int max = 10)
 {
 	public int Max => max;
 
-	public static string DefaultFile() => Path.Combine(
-		Environment.GetEnvironmentVariable("MDV_DATA_DIR") is { Length: > 0 } dir
-			? dir
-			: Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MdViewerr"),
-		"recent.txt");
+	public static string DefaultFile() => Path.Combine(DataFolder.Current.Path, "recent.txt");
 
 	/// <summary>The list as saved (no existence check). A missing or unreadable file is an empty list.</summary>
 	public List<string> Load()

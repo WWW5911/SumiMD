@@ -138,6 +138,7 @@ public partial class MainPage : ContentPage
 	readonly HashSet<string> _sessionImages = new(StringComparer.OrdinalIgnoreCase);
 	readonly HashSet<string> _blockedImages = new(StringComparer.OrdinalIgnoreCase);
 	readonly HashSet<string> _offeredFolders = new(StringComparer.OrdinalIgnoreCase); // Task 57: what "Show in folder" may show
+	bool _migrationTold; // Task 88
 	// Task 67: Markdown files written under an open document's root this session (watched), and the watchers.
 	readonly Dictionary<string, DateTime> _written = new(StringComparer.OrdinalIgnoreCase);
 	readonly Dictionary<string, FileSystemWatcher> _rootWatchers = new(StringComparer.OrdinalIgnoreCase);
@@ -759,6 +760,15 @@ public partial class MainPage : ContentPage
 					Web.SendRawMessage(BridgeJson.Serialize(new LangMessage(L.Lang))); // Task 77: before the documents
 					SendAll();
 					UpdateRelated();
+#if WINDOWS
+					if (MdViewerr.WinUI.App.Migrated && !_migrationTold) // Task 88: once, the first time the page is ready
+					{
+						_migrationTold = true;
+						var data = Services.DataFolder.Current.Path;
+						lock (_offeredFolders) _offeredFolders.Add(data);
+						Notify(L.T("Your recent files and reading history were copied into Sumi's folder ({path}). The old copy stays where it was.", ("path", data)), L.T("Show in folder"), data);
+					}
+#endif
 				});
 				break;
 			case "image-load": // placeholder "Load this image": only a path the host reported as blocked; this session only

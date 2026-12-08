@@ -17,6 +17,9 @@ public partial class App : MauiWinUIApplication
 	/// <summary>Task 73: this window's claim on "one window per user and data folder" (null when it handed off).</summary>
 	public static global::MdViewerr.Services.SingleInstance? Single { get; private set; }
 
+	/// <summary>Task 88: this start copied the old data folder over (the page says so once it's ready).</summary>
+	public static bool Migrated { get; private set; }
+
 	public App()
 	{
 		// A second launch hands its file to the running window and exits before any window exists.
@@ -31,6 +34,10 @@ public partial class App : MauiWinUIApplication
 			// Nobody answered (that window is closing or hung): carry on as a window of our own.
 		}
 		else Single = single;
+		// Task 88: a portable copy's first start brings the data the app kept before (copied, never moved). Not when a
+		// folder was chosen (MDV_DATA_DIR: the tests must never read the user's data).
+		if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MDV_DATA_DIR")))
+			Migrated = global::MdViewerr.Services.DataFolder.Migrate(global::MdViewerr.Services.DataFolder.Legacy(), data);
 		this.InitializeComponent();
 	}
 

@@ -2453,6 +2453,39 @@ Check 'tick-next-85' {
     "tick One -> Two in view, its tick focused; Space -> Three; untick stays; side by side: tick -> Four's row at the top ($s px); last tick -> 'All changes seen' + Mark as read"
   } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
 }
+Check 'data-88' {
+  # Task 88: all data in the install folder's data\ — a copy of the build started with no MDV_DATA_DIR keeps recent
+  # files there; its first start copies the old folder over (a stand-in under the run folder, never the user's), says
+  # so once, and leaves the old folder as it was.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $install = "$Run\portable88"
+  $legacy = "$Run\legacy"
+  $null = robocopy (Split-Path $Exe) $install /E /NFL /NDL /NJH /NJS /NP /XD data
+  if ($LASTEXITCODE -ge 8) { throw "robocopy failed ($LASTEXITCODE)" }
+  [IO.File]::WriteAllText("$Run\old88.md", "# Old`n", $utf8)
+  [IO.File]::WriteAllText("$Run\new88.md", "# New`n", $utf8)
+  New-Item -ItemType Directory -Force "$legacy\review" | Out-Null
+  [IO.File]::WriteAllText("$legacy\recent.txt", "$Run\old88.md`r`n", $utf8)
+  [IO.File]::WriteAllText("$legacy\review\keep.json", "{}", $utf8)
+  $exe88 = Join-Path $install (Split-Path $Exe -Leaf)
+  $app = Start-App $exe88 $Run "$Run\new88.md" -Portable
+  try {
+    Assert (Wait-Until { Js $app '(() => { const n = document.querySelector(".notice"); return !!n && !n.hidden && n.textContent.includes("copied into Sumi") && !!n.querySelector(".notice-action"); })()' } 15000) "no 'copied' notice on the first start"
+    Assert (Wait-Until { (Test-Path "$install\data\recent.txt") -and ((Get-Content "$install\data\recent.txt") -contains "$Run\new88.md") } 8000) "recent files not kept in the install folder's data\"
+    $recent = @(Get-Content "$install\data\recent.txt")
+    Assert ($recent -contains "$Run\old88.md") "the old recent list didn't come along: $($recent -join ' | ')"
+    Assert (Test-Path "$install\data\review\keep.json") "the reading history didn't come along"
+    Assert ((Get-Content "$legacy\recent.txt") -eq "$Run\old88.md") "the old folder changed (copy, never move)"
+  } finally { Stop-App $app }
+  Start-Sleep -Milliseconds 800
+  $app = Start-App $exe88 $Run "$Run\old88.md" -Portable
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    Start-Sleep -Milliseconds 1500
+    Assert ((Js $app '(() => { const n = document.querySelector(".notice"); return !!n && !n.hidden && n.textContent.includes("copied into Sumi"); })()') -eq $false) "the notice came again on the second start"
+    "first start: old recent list + reading history copied into <copy>\data, notice with Show in folder, old folder untouched; recent kept there; second start: no notice"
+  } finally { Stop-App $app }
+}
 Check 'panes-resize' {
   # The user, 2026-12-07: a divider on each side panel drags its width (remembered, the column stays centred); a closed
   # panel's window edge shows a tab that opens it. Mouse steps go through CDP (the real cursor never moves).

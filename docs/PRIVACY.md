@@ -7,7 +7,18 @@ drives) are never opened from a document.
 
 ## What it keeps, and where
 
-Everything lives in one folder on this computer: `%LOCALAPPDATA%\MdViewerr` (the folder keeps the app's first name) (tests use `MDV_DATA_DIR` instead).
+Everything lives in one folder: **`data` beside `MdViewerr.exe`**, in the folder you unzipped Sumi into. Where that
+folder can't be written (for example under `C:\Program Files`, or on a read-only share), Sumi uses
+`%LOCALAPPDATA%\MdViewerr` instead (the folder keeps the app's first name). Tests use `MDV_DATA_DIR`.
+
+**The data travels with the folder.** Copy or zip Sumi's folder and the copy carries your recent files, your
+reading history (the last-read text of documents) and your comments with it. Delete `data` to start fresh; give
+someone a copy of Sumi without its `data` folder. Two unzipped copies are two separate apps, each with its own data
+and its own window.
+
+Versions before this kept everything in `%LOCALAPPDATA%\MdViewerr`. The first time a copy of Sumi starts with an
+empty `data` folder, it **copies** that folder over (never moves it) and says so; the old folder stays until you
+delete it.
 
 | File | What | How to remove it |
 |---|---|---|
@@ -24,5 +35,5 @@ A document counts as "read" when you leave it — switch to another tab, close i
 
 The web view keeps its own cache in the same folder (`WebView2`), as Microsoft Edge WebView2 does for any app.
 
-Nothing above is uploaded, synced or shared by Sumi. If your `%LOCALAPPDATA%` is part of a roaming profile or a
-backup, those copies follow your system's settings, not Sumi's.
+Nothing above is uploaded, synced or shared by Sumi. If Sumi's folder (or `%LOCALAPPDATA%`) is part of a synced
+folder, a roaming profile or a backup, those copies follow your system's settings, not Sumi's.

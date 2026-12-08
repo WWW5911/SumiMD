@@ -242,6 +242,7 @@
   "Words added": "新增的字",
   "Words removed": "刪除的字",
   "Word…": "Word…",
+  "Your recent files and reading history were copied into Sumi's folder ({path}). The old copy stays where it was.": "你的最近檔案與閱讀紀錄已複製到 Sumi 的資料夾（{path}）。原本那份仍留在原處。",
   "Zoom {pct} %": "縮放 {pct} %",
   "added": "新增",
   "branch {name}": "分支 {name}",
