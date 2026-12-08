@@ -139,6 +139,29 @@ public partial class MainPage : ContentPage
 	readonly HashSet<string> _blockedImages = new(StringComparer.OrdinalIgnoreCase);
 	readonly HashSet<string> _offeredFolders = new(StringComparer.OrdinalIgnoreCase); // Task 57: what "Show in folder" may show
 	bool _migrationTold; // Task 88
+	Services.ReadingSettings _reading = Services.ReadingSettings.Load(Services.ReadingSettings.DefaultFile()); // Task 88
+
+	/// <summary>⋯ > Settings… (Task 88): the page's dialog, with the installed fonts.</summary>
+	void OpenSettings()
+	{
+		if (!_engineReady) return;
+		var reading = _reading;
+		_ = Task.Run(() =>
+		{
+			var fonts = Services.InstalledFonts.Read();
+			MainThread.BeginInvokeOnMainThread(() => Web.SendRawMessage(BridgeJson.Serialize(new SettingsMessage(reading, fonts, true))));
+		});
+	}
+
+	/// <summary>Settings > Appearance: the page (WebView2's colour scheme) and the app's own chrome.</summary>
+	void ApplyAppearance()
+	{
+#if WINDOWS
+		MdViewerr.Platforms.Windows.WebViewGuard.SetScheme(_reading.Appearance);
+#endif
+		if (Application.Current is { } app)
+			app.UserAppTheme = _reading.Appearance switch { "light" => AppTheme.Light, "dark" => AppTheme.Dark, _ => AppTheme.Unspecified };
+	}
 	// Task 67: Markdown files written under an open document's root this session (watched), and the watchers.
 	readonly Dictionary<string, DateTime> _written = new(StringComparer.OrdinalIgnoreCase);
 	readonly Dictionary<string, FileSystemWatcher> _rootWatchers = new(StringComparer.OrdinalIgnoreCase);
@@ -758,6 +781,8 @@ public partial class MainPage : ContentPage
 				{
 					_engineReady = true;
 					Web.SendRawMessage(BridgeJson.Serialize(new LangMessage(L.Lang))); // Task 77: before the documents
+					Web.SendRawMessage(BridgeJson.Serialize(new SettingsMessage(_reading))); // Task 88: so are the reading settings
+					ApplyAppearance();
 					SendAll();
 					UpdateRelated();
 #if WINDOWS
@@ -791,6 +816,14 @@ public partial class MainPage : ContentPage
 						if (p is not null && _docs.TryGetValue(p, out var od) && _review.SaveNotes(od.Doc.Path, json)) od.Notes = json;
 					}
 					catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { }
+				});
+				break;
+			case "settings-save": // Task 88: a change in ⋯ > Settings… (already applied in the page)
+				MainThread.BeginInvokeOnMainThread(() =>
+				{
+					_reading = Services.ReadingSettings.Parse(ev.Data);
+					_reading.Save(Services.ReadingSettings.DefaultFile());
+					ApplyAppearance();
 				});
 				break;
 			case "seen-save": // Task 66: {path, seen}: the changes ticked off, for an open document; beside its baseline

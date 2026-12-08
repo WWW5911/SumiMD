@@ -1,0 +1,52 @@
+using MdViewerr.Bridge;
+using MdViewerr.Services;
+
+namespace MdViewerr.Tests;
+
+/// <summary>Task 88: reading settings kept in settings.json; the installed font families for the dialog.</summary>
+public sealed class ReadingSettingsTests
+{
+	[Fact]
+	public void ParseCleansAndFallsBack()
+	{
+		var r = ReadingSettings.Parse("""{"body":"Evil\", x","size":99,"leading":1.5,"para":-3,"appearance":"neon"}""");
+		Assert.Equal(new ReadingSettings(Body: "Evil, x", Size: 28, Leading: 1.5, Para: 0.3), r);
+		Assert.Equal(new ReadingSettings(), ReadingSettings.Parse("not json"));
+		Assert.Equal(new ReadingSettings(), ReadingSettings.Parse(null));
+	}
+
+	[Fact]
+	public void SavesAndLoads()
+	{
+		var file = Path.Combine(Path.GetTempPath(), "mdv-settings-" + Guid.NewGuid().ToString("N"), "settings.json");
+		try
+		{
+			Assert.Equal(new ReadingSettings(), ReadingSettings.Load(file)); // none yet
+			var r = new ReadingSettings(Body: "Georgia", Size: 20, Appearance: "dark");
+			r.Save(file);
+			Assert.Equal(r, ReadingSettings.Load(file));
+		}
+		finally { Directory.Delete(Path.GetDirectoryName(file)!, true); }
+	}
+
+	[Fact]
+	public void TheBridgeMessage()
+	{
+		var json = BridgeJson.Serialize(new SettingsMessage(new ReadingSettings(Size: 20)));
+		Assert.Contains("\"type\":\"settings\"", json);
+		Assert.Contains("\"size\":20", json);
+		Assert.DoesNotContain("fonts", json);
+		Assert.DoesNotContain("open", json);
+		Assert.Contains("\"open\":true", BridgeJson.Serialize(new SettingsMessage(new(), ["Georgia"], true)));
+	}
+
+	[Fact]
+	public void FamiliesFromRegistryNames()
+	{
+		Assert.Equal(["Arial", "Arial Narrow", "Microsoft JhengHei", "Microsoft JhengHei UI", "Segoe UI Variable"], InstalledFonts.Families([
+			"Arial (TrueType)", "Arial Bold Italic (TrueType)", "Arial Narrow Bold (TrueType)",
+			"Microsoft JhengHei & Microsoft JhengHei UI (TrueType)", "Microsoft JhengHei Bold & Microsoft JhengHei UI Bold (TrueType)",
+			"Segoe UI Variable (TrueType)", "@MingLiU (TrueType)", "Bad\"Name (TrueType)",
+		]));
+	}
+}

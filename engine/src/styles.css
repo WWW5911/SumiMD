@@ -58,7 +58,7 @@ body.find-open { --find-h: 44px; }
   /* Skip layout/paint of off-screen blocks: ~1 s → ~0.1 s for a 1 MB doc (tasks/plan.md). */
   content-visibility: auto;
   contain-intrinsic-size: auto 3em;
-  margin-block: 0.9em;
+  margin-block: var(--para, 0.9em); /* Task 88: Paragraph spacing */
 }
 /* Once painted, blocks are "woken" in idle batches (wake.ts): content-visibility's per-element bookkeeping cost
    ~25 ms on every scrolled frame at 1 MB. The same containment stays, so spacing doesn't move. */
@@ -882,3 +882,17 @@ html.narrow .sbs-changes { box-shadow: var(--shadow-pop); }
 .sbs-list-toggle[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 .sbs-list-toggle:hover, .sbs-list-toggle:focus-visible { background: var(--code-bg); }
 @media print { .sbs-changes, .sbs-list-toggle { display: none !important; } }
+/* Task 88: Settings — the export dialog's look; wider labels, a value beside each slider, ↺ per row, a live sample. */
+dialog.settings { width: min(620px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow: auto; }
+dialog.settings .row { grid-template-columns: 168px 1fr auto; }
+dialog.settings .seg { grid-column: auto; }
+dialog.settings .set-control { display: flex; align-items: center; gap: 10px; min-width: 0; }
+dialog.settings .set-control > select, dialog.settings .set-control > input { flex: 1; min-width: 0; }
+dialog.settings select { font: 13px var(--font-ui); padding: 4px 6px; border: 1px solid var(--rule); border-radius: 6px; color: var(--fg); background: var(--bg); }
+dialog.settings output { min-width: 7.5em; font: 12px var(--font-ui); font-variant-numeric: tabular-nums; color: var(--muted); }
+dialog.settings .reset { width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 6px; color: var(--muted); background: none; cursor: pointer; }
+dialog.settings .reset:hover, dialog.settings .reset:focus-visible { background: var(--code-bg); border-color: var(--rule); }
+dialog.settings .set-missing { margin: -4px 0 0 178px; font-family: var(--font-ui); color: var(--alert-caution); }
+dialog.settings .set-sample { margin: 4px 0 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px;
+  font: var(--text)/var(--leading) var(--font-read); color: var(--fg); background: var(--bg); }
+dialog.settings .set-sample code { font-family: var(--font-mono); font-size: 0.84em; }

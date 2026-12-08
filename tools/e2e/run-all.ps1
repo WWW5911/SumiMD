@@ -2486,6 +2486,69 @@ Check 'data-88' {
     "first start: old recent list + reading history copied into <copy>\data, notice with Show in folder, old folder untouched; recent kept there; second start: no notice"
   } finally { Stop-App $app }
 }
+Check 'reading-88' {
+  # Task 88: ⋯ > Settings… — the installed fonts listed; font, CJK font, size and appearance apply live with the reading
+  # place kept; the CJK font draws only the CJK text; panels keep their size; remembered across a restart; a font
+  # that's gone falls back to the default and is named in the dialog.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $cjkText = [string][char]0x4F60 + [char]0x597D + [char]0x4E16 + [char]0x754C
+  $paras = (1..40 | ForEach-Object { "Paragraph $_ of the reading test, long enough to wrap once or twice at the default column width." }) -join "`n`n"
+  [IO.File]::WriteAllText("$Run\reading88.md", "# Reading`n`nMixed line: Hello $cjkText world.`n`n$paras`n", $utf8)
+  $settingsFile = "$Run\data\settings.json"
+  Remove-Item $settingsFile -ErrorAction SilentlyContinue
+  $place = '(() => { const b = [...document.querySelectorAll("#doc .md-block")]; const i = b.findIndex((x) => x.getBoundingClientRect().bottom > 0); /* the block keepPlace anchors (tabs.ts topOf) */ return JSON.stringify({ i, top: Math.round(b[i].getBoundingClientRect().top) }); })()'
+  $app = Start-App $Exe $Run "$Run\reading88.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    $panel = Js $app 'getComputedStyle(document.querySelector("nav.outline")).fontSize'
+    $null = Js $app 'document.querySelectorAll("#doc .md-block")[20].scrollIntoView(); true'
+    Start-Sleep -Milliseconds 500
+    $before = (Js $app $place) | ConvertFrom-Json
+    $item = Open-AppMenu $app ('Settings' + [char]0x2026)
+    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert (Wait-Until { Js $app '!!document.querySelector("dialog.settings[open]")' } 8000) "Settings didn't open"
+    $fonts = (Js $app 'JSON.stringify([...document.querySelectorAll("#set-body option")].map((o) => o.value))') | ConvertFrom-Json
+    Assert ($fonts.Count -gt 10 -and $fonts -contains 'Georgia') "installed fonts not listed ($($fonts.Count))"
+    $cjk = @('Microsoft YaHei', 'SimSun', 'MingLiU', 'Yu Gothic', 'MS Gothic') | Where-Object { $fonts -contains $_ } | Select-Object -First 1
+    Assert ($null -ne $cjk) "no second CJK font installed to test with"
+    $set = { param($id, $v) $null = Js $app "(() => { const e = document.querySelector('#$id'); e.value = '$v'; e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()" }
+    & $set 'set-body' 'Georgia'
+    & $set 'set-cjk' $cjk
+    & $set 'set-size' '22'
+    $null = Js $app '(() => { const r = document.querySelector("input[name=appearance][value=dark]"); r.checked = true; r.dispatchEvent(new Event("input", { bubbles: true })); return true; })()'
+    Start-Sleep -Milliseconds 900
+    $after = (Js $app $place) | ConvertFrom-Json
+    Assert ($after.i -eq $before.i -and [Math]::Abs($after.top - $before.top) -le 1) "reading place moved: $($before | ConvertTo-Json -Compress) -> $($after | ConvertTo-Json -Compress)"
+    $live = (Js $app 'JSON.stringify({ size: getComputedStyle(document.querySelector("#doc p")).fontSize, panel: getComputedStyle(document.querySelector("nav.outline")).fontSize, dark: matchMedia("(prefers-color-scheme: dark)").matches })') | ConvertFrom-Json
+    Assert ($live.size -eq '22px' -and $live.panel -eq $panel -and $live.dark) "live: $($live | ConvertTo-Json -Compress) (panel was $panel)"
+    $null = Js $app 'document.querySelectorAll("#doc .md-block")[0].scrollIntoView(); true'
+    Start-Sleep -Milliseconds 300
+    $drawn = @(Invoke-Cdp $app 'fonts' '#doc p')
+    $byFont = ($drawn | ForEach-Object { "$($_.familyName)=$($_.glyphCount)" }) -join ', '
+    $cjkGlyphs = ($drawn | Where-Object { $_.familyName -eq $cjk } | Measure-Object glyphCount -Sum).Sum
+    Assert (($drawn | Where-Object { $_.familyName -eq 'Georgia' }) -and $cjkGlyphs -eq 4) "mixed paragraph: Latin in Georgia, the 4 CJK characters in $cjk; drawn with $byFont"
+    $saved = Get-Content $settingsFile -Raw | ConvertFrom-Json
+    Assert ($saved.body -eq 'Georgia' -and $saved.size -eq 22 -and $saved.appearance -eq 'dark') "not remembered: $(Get-Content $settingsFile -Raw)"
+    $null = Invoke-Cdp $app 'key' 'escape'
+  } finally { Stop-App $app }
+  # restart: remembered; and a font that's gone (uninstalled since) falls back, named in the dialog
+  $saved.body = 'Gone Font 88'
+  [IO.File]::WriteAllText($settingsFile, ($saved | ConvertTo-Json -Compress), $utf8)
+  Start-Sleep -Milliseconds 800
+  $app = Start-App $Exe $Run "$Run\reading88.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    Start-Sleep -Milliseconds 500
+    $r = (Js $app 'JSON.stringify({ size: getComputedStyle(document.querySelector("#doc p")).fontSize, dark: matchMedia("(prefers-color-scheme: dark)").matches })') | ConvertFrom-Json
+    Assert ($r.size -eq '22px' -and $r.dark) "after a restart: $($r | ConvertTo-Json -Compress)"
+    $latin = (@(Invoke-Cdp $app 'fonts' '#doc p') | Sort-Object glyphCount -Descending | Select-Object -First 1).familyName
+    Assert ($latin -eq 'Sitka Text') "a missing font didn't fall back to the default (drawn with $latin)"
+    $item = Open-AppMenu $app ('Settings' + [char]0x2026)
+    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert (Wait-Until { Js $app '(() => { const m = document.querySelector("dialog.settings .set-missing"); return !!m && !m.hidden && m.textContent.includes("Gone Font 88"); })()' } 8000) "the missing font isn't named in Settings"
+    "$($fonts.Count) fonts listed; Georgia + $cjk + 22 px + dark applied live, reading place kept ($($before.top) -> $($after.top) px), panels unchanged ($panel); mixed paragraph: $byFont; remembered after a restart; a gone font falls back to Sitka Text, named in Settings"
+  } finally { Stop-App $app; Remove-Item $settingsFile -ErrorAction SilentlyContinue }
+}
 Check 'panes-resize' {
   # The user, 2026-12-07: a divider on each side panel drags its width (remembered, the column stays centred); a closed
   # panel's window edge shows a tab that opens it. Mouse steps go through CDP (the real cursor never moves).

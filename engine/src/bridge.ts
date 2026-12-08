@@ -2,6 +2,7 @@
 // C# → JS: {"type":"load","path":...,"markdown":...} | {"type":"copy","format":"markdown"|"html"|"tex"}
 // JS → C#: {"kind":"ready"} | {"kind":"open-requested"} | {"kind":"link-clicked","data":url} | {"kind":"doc-link","data":relativeHref}
 
+import { parseSettingsMessage, type SettingsMessage } from './reading';
 import { parseExportMessage, type ExportMessage } from './exporter';
 import { parseImageMessage, type ImageBlocked, type ImageRetry } from './images';
 import { parseRelated, type RelatedMessage } from './related';
@@ -85,9 +86,9 @@ export interface MathToggle {
   type: 'math-toggle';
 }
 
-export type HostMessage = LoadDocument | CopyRequest | RelatedMessage | EditorRequest | CloseRequest | NoticeMessage | ZoomRequest | HelpRequest | MathToggle | LangMessage | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage | Transclusion | GitMessage | GitText;
+export type HostMessage = SettingsMessage | LoadDocument | CopyRequest | RelatedMessage | EditorRequest | CloseRequest | NoticeMessage | ZoomRequest | HelpRequest | MathToggle | LangMessage | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage | Transclusion | GitMessage | GitText;
 
-export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save' | 'copy-office' | 'wiki-link' | 'transclude' | 'show-in-folder' | 'recent-remove' | 'recent-clear' | 'seen-save' | 'git-show';
+export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save' | 'copy-office' | 'wiki-link' | 'transclude' | 'show-in-folder' | 'recent-remove' | 'recent-clear' | 'seen-save' | 'git-show' | 'settings-save';
 
 declare global {
   interface Window {
@@ -108,6 +109,7 @@ export function parseHostMessage(raw: string): HostMessage | null {
     if (m?.type === 'close') return { type: 'close' };
     if (m?.type === 'help') return { type: 'help' };
     if (m?.type === 'lang' && LANGS.includes(m.lang)) return { type: 'lang', lang: m.lang };
+    if (m?.type === 'settings') return parseSettingsMessage(m); // Task 88
     if (m?.type === 'zoom' && (m.step === 1 || m.step === -1 || m.step === 0)) return { type: 'zoom', step: m.step };
     if (m?.type === 'notice' && typeof m.text === 'string') {
       return typeof m.action === 'string' && typeof m.path === 'string'

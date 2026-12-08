@@ -99,6 +99,14 @@ public sealed record LangMessage(string Lang)
 	public string Type => "lang";
 }
 
+/// <summary>C# → JS (Task 88): the reading settings — on ready, and with ⋯ > Settings… (Open, with the installed fonts).</summary>
+public sealed record SettingsMessage(MdViewerr.Services.ReadingSettings Settings,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<string>? Fonts = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Open = false)
+{
+	public string Type => "settings";
+}
+
 /// <summary>C# → JS: {"type":"zoom","step":1|-1|0} — ⋯ > Zoom in / out / Actual size (Task 59); the engine zooms.</summary>
 public sealed record ZoomRequest(int Step)
 {
@@ -200,6 +208,8 @@ public static class BridgeJson
 	public static string Serialize(ZoomRequest request) => JsonSerializer.Serialize(request, Options);
 
 	public static string Serialize(LangMessage message) => JsonSerializer.Serialize(message, Options);
+
+	public static string Serialize(SettingsMessage message) => JsonSerializer.Serialize(message, Options);
 
 	public static string Serialize(GitMessage message) => JsonSerializer.Serialize(message, Options);
 

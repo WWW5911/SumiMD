@@ -357,6 +357,19 @@ static class WebViewGuard
 		}
 	}
 
+	/// <summary>Task 88: Settings > Appearance — the page's prefers-color-scheme (MDV_COLOR_SCHEME's emulation, tests
+	/// only, still wins).</summary>
+	public static void SetScheme(string appearance)
+	{
+		if (_core is null) return;
+		_core.Profile.PreferredColorScheme = appearance switch
+		{
+			"light" => CoreWebView2PreferredColorScheme.Light,
+			"dark" => CoreWebView2PreferredColorScheme.Dark,
+			_ => CoreWebView2PreferredColorScheme.Auto,
+		};
+	}
+
 	static void Hook(CoreWebView2 core)
 	{
 		_core = core;

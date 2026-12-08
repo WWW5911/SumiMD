@@ -43,6 +43,7 @@ import { bindPanes } from './panes';
 import { wake } from './wake';
 import { restore, Tabs, topOf } from './tabs';
 import { bindZoom, currentZoom, setZoom, stepZoom } from './zoom';
+import { applyReading, showSettings } from './reading';
 import { bindHelp, showShortcuts } from './help';
 import { gitShort, versionControl, Versions, type Compare, type GitRev } from './versions';
 import { clearFolds, foldUnchanged } from './fold';
@@ -549,6 +550,18 @@ const hosted = connect((m: HostMessage) => {
   if (m.type === 'close') return tabs.closeActive();
   if (m.type === 'help') return void showShortcuts();
   if (m.type === 'lang') return setLang(m.lang); // Task 77
+  if (m.type === 'settings') { // Task 88: on ready (applied before the documents), and ⋯ > Settings… (open)
+    keepPlace(() => applyReading(m.settings));
+    if (m.open) {
+      let timer = 0;
+      showSettings(m.settings, m.fonts ?? [], (r) => {
+        keepPlace(() => applyReading(r));
+        clearTimeout(timer);
+        timer = window.setTimeout(() => postEvent('settings-save', JSON.stringify(r)), 250); // a slider fires per step
+      });
+    }
+    return;
+  }
   if (m.type === 'git') { // Task 45: what this file can be compared with in git
     gitRevs.set(m.path, m.revisions);
     if (active()?.path === m.path) showChanges();

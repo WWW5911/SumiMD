@@ -73,6 +73,7 @@ public partial class MainPage
 		_menu.Add(Command("Fix garbled text…", (_, _) => _ = ReopenWithEncodingAsync()));
 		_menu.Add(Command("Image folders you allowed…", (_, _) => _ = ManageTrustedFoldersAsync()));
 		_menu.Add(Command("Forget what I've read…", (_, _) => _ = ClearReviewHistoryAsync()));
+		_menu.Add(Command("Settings…", (_, _) => OpenSettings())); // Task 88
 		_menu.Add(new MenuFlyoutSeparator());
 		// Task 60: help you can find — every shortcut on one sheet (the page's, so it works without a document), and About.
 		_menu.Add(Command("Keyboard shortcuts", (_, _) => { if (_engineReady) Web.SendRawMessage(Bridge.BridgeJson.Serialize(new Bridge.HelpRequest())); },

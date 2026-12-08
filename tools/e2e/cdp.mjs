@@ -11,6 +11,7 @@
 //   node cdp.mjs <port> shot <b64 path[|WxH dark|light [reduce]]> -> viewport screenshot (PNG), optionally emulated
 //   node cdp.mjs <port> errors                -> reload; uncaught exceptions + console/log errors
 //   node cdp.mjs <port> ax                    -> the accessibility tree as [role, name] pairs
+//   node cdp.mjs <port> fonts <b64 css>       -> fonts that drew the element's text [{familyName, glyphCount}]
 //   (eval-as / shot: a third word "forced" emulates Windows High Contrast; "reduce" reduced motion)
 //
 // Arguments are base64 so callers never fight shell quoting (PowerShell 5.1 strips quotes).
@@ -150,6 +151,13 @@ if (cmd === 'eval') {
   const { writeFileSync } = await import('node:fs');
   writeFileSync(path, Buffer.from(r.result.data, 'base64'));
   ws.close(); out({ ok: true, value: path });
+} else if (cmd === 'fonts') {
+  // Task 88: the fonts that actually drew an element's text, with glyph counts (which font each script fell to).
+  await call('DOM.enable'); await call('CSS.enable');
+  const root = await call('DOM.getDocument', { depth: 0 });
+  const q = await call('DOM.querySelector', { nodeId: root.result.root.nodeId, selector: decode(arg) });
+  const f = q.result?.nodeId ? await call('CSS.getPlatformFontsForNode', { nodeId: q.result.nodeId }) : { result: { fonts: [] } };
+  ws.close(); out({ ok: true, value: f.result?.fonts ?? [] });
 } else if (cmd === 'ax') {
   // Chromium's accessibility tree (what Narrator / UI Automation get): [role, name] of every named or structural node.
   await call('Accessibility.enable', {});
