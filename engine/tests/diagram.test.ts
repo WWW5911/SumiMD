@@ -56,6 +56,23 @@ describe('mermaid diagrams (Task 82)', () => {
     expect(box.querySelector('pre code')!.textContent).toContain('A -->');
   });
 
+  it("draws what the author wrote, not the review's struck removed lines (Phase 10 checkpoint)", async () => {
+    const { root } = renderDocument('```mermaid\nsequenceDiagram\n  A->>B: new\n```\n', 'fast');
+    document.body.append(root);
+    const ghost = document.createElement('span');
+    ghost.className = 'rv-del rv-del-line'; // what Task 64's line diff inserts for a removed line
+    ghost.textContent = '  A->>B: old\n';
+    root.querySelector('.mermaid-block pre code')!.append(ghost);
+    draw.mockResolvedValue(svg());
+    await renderDiagrams(root);
+    expect(draw).toHaveBeenCalledWith('sequenceDiagram\n  A->>B: new\n', 'default');
+  });
+
+  it('the toggle is not a Copy button (copy.ts would copy on click and relabel it)', () => {
+    const { root } = renderDocument('```mermaid\nflowchart LR\n  A --> B\n```\n', 'fast');
+    expect(root.querySelector('.mermaid-toggle')!.classList.contains('code-copy')).toBe(false);
+  });
+
   it('Source / Diagram toggles the view', async () => {
     bindDiagrams();
     const { root } = renderDocument('```mermaid\nflowchart LR\n  A --> B\n```\n', 'fast');

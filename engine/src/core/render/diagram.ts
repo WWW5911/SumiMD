@@ -24,7 +24,7 @@ export const diagramRenderer: BlockRenderer = (block) => {
   tag.textContent = 'mermaid';
   const toggle = doc.createElement('button');
   toggle.type = 'button';
-  toggle.className = 'code-copy mermaid-toggle';
+  toggle.className = 'mermaid-toggle'; // not .code-copy: copy.ts would copy on click and relabel it "Copy"
   tx(toggle, 'Source');
   const copy = doc.createElement('button');
   copy.type = 'button';
@@ -58,6 +58,16 @@ export const diagramTheme = (): Theme =>
 
 let engine: Promise<typeof import('./mermaid-engine')> | undefined;
 
+/** The diagram's source as written — without the review's struck removed lines (Task 64 puts them in the code). */
+export function sourceOf(box: Element): string {
+  const code = box.querySelector('pre code');
+  if (!code) return '';
+  if (!code.querySelector('.rv-del')) return code.textContent ?? '';
+  const copy = code.cloneNode(true) as Element;
+  copy.querySelectorAll('.rv-del').forEach((d) => d.remove());
+  return copy.textContent ?? '';
+}
+
 /** Draw every pending diagram under root, one after another. Resolves with how many were attempted. */
 export async function renderDiagrams(root: ParentNode | null | undefined): Promise<number> {
   const pending = root ? [...root.querySelectorAll<HTMLElement>('.mermaid-block[data-state="pending"]')] : [];
@@ -69,7 +79,7 @@ export async function renderDiagrams(root: ParentNode | null | undefined): Promi
     box.dataset.state = 'drawing';
     const error = box.querySelector<HTMLElement>('.mermaid-error')!;
     try {
-      box.querySelector('.mermaid-diagram')!.replaceChildren(await draw(box.querySelector('pre code')?.textContent ?? '', theme));
+      box.querySelector('.mermaid-diagram')!.replaceChildren(await draw(sourceOf(box), theme));
       box.dataset.state = 'done';
       error.hidden = true;
     } catch (e) {
