@@ -55,6 +55,7 @@
 
 	<ItemGroup>
 		<!-- App Icon -->
+		<None Include="..\..\tools\installer\markdown.ico" Link="markdown.ico" CopyToOutputDirectory="PreserveNewest" /> <!-- Task 89: the document icon, for Settings' file types and the installer -->
 		<MauiIcon Include="Resources\AppIcon\appicon.svg" /> <!-- Task 80: the Sumi mark on paper, one layer -->
 
 		<!-- Splash Screen -->

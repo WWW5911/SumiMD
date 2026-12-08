@@ -15,6 +15,9 @@ nothing ever leaves your computer.
 - **Installer:** `SumiMD-Setup-<version>-x64.exe` (for you or for everyone on the PC; adds "Open with" for Markdown files).
 - **Portable:** `MdViewerr-<version>-win-x64.zip`. Unzip and run `MdViewerr.exe`; its data stays in the `data` folder beside it.
 
+To open Markdown files with SumiMD by double-click: Settings > Files > *Open Markdown files with SumiMD* (the installer
+does this for you), then choose SumiMD in Windows' *Default apps* — Windows doesn't let an app make itself the default.
+
 Windows 10 1809 or later, x64, with Microsoft Edge WebView2 Runtime (built into Windows 11).
 
 ## Build

@@ -925,3 +925,7 @@ dialog.settings .set-styles input:checked ~ .set-swatch { box-shadow: 0 0 0 2px 
 dialog.settings .set-styles input:checked ~ span:last-child { color: var(--accent); font-weight: 600; }
 dialog.settings .set-styles input:focus-visible ~ .set-swatch { outline: 2px solid var(--accent); outline-offset: 3px; }
 @media (forced-colors: active) { dialog.settings .set-styles input:checked ~ .set-swatch { outline: 2px solid Highlight; } }
+/* Task 89: the file types switch — a checkbox, its label, the Default apps button; the hint under it. */
+dialog.settings .set-files .set-control { flex-wrap: wrap; }
+dialog.settings .set-files .set-files-label { flex: 1; font: 13px var(--font-ui); }
+dialog.settings .set-files-hint { grid-column: 2 / -1; margin: 0; font-family: var(--font-ui); color: var(--muted); }

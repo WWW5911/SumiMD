@@ -580,7 +580,8 @@ const hosted = connect((m: HostMessage) => {
         apply(r);
         clearTimeout(timer);
         timer = window.setTimeout(() => postEvent('settings-save', JSON.stringify(r)), 250); // a slider fires per step
-      }, document, styles, () => postEvent('styles-folder'));
+      }, document, styles, () => postEvent('styles-folder'),
+      m.assoc === undefined ? undefined : { on: m.assoc, set: (on) => postEvent('assoc-set', on ? 'on' : 'off'), defaults: () => postEvent('default-apps') });
     }
     return;
   }

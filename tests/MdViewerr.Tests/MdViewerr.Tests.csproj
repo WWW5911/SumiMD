@@ -29,6 +29,7 @@
     <Compile Include="..\..\src\MdViewerr\Services\DataFolder.cs" Link="Services\DataFolder.cs" />
     <Compile Include="..\..\src\MdViewerr\Services\ReadingSettings.cs" Link="Services\ReadingSettings.cs" />
     <Compile Include="..\..\src\MdViewerr\Services\InstalledFonts.cs" Link="Services\InstalledFonts.cs" />
+    <Compile Include="..\..\src\MdViewerr\Services\FileAssociations.cs" Link="Services\FileAssociations.cs" />
     <Compile Include="..\..\src\MdViewerr\Services\RelatedFiles.cs" Link="Services\RelatedFiles.cs" />
     <Compile Include="..\..\src\MdViewerr\Services\ChangedFiles.cs" Link="Services\ChangedFiles.cs" />
     <Compile Include="..\..\src\MdViewerr\Services\SingleInstance.cs" Link="Services\SingleInstance.cs" />

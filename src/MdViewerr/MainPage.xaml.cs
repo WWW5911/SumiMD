@@ -146,6 +146,26 @@ public partial class MainPage : ContentPage
 
 	bool _webViewTold;
 
+	/// <summary>Installed from the Store (MSIX): the package's manifest declares the file types.</summary>
+	static bool Packaged => Services.DataFolder.PackageState(AppContext.BaseDirectory, "") is not null;
+
+	/// <summary>Settings > Open Markdown files with SumiMD (Task 89): the installer's per-user keys, on or off.</summary>
+	void SetAssociations(bool on)
+	{
+		if (Packaged) return;
+		try
+		{
+			var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "MdViewerr.exe");
+			var icon = Path.Combine(AppContext.BaseDirectory, "markdown.ico");
+			if (on) Services.FileAssociations.Register(Services.FileAssociations.Base, exe, File.Exists(icon) ? icon : exe + ",0", L.T("Markdown document"));
+			else Services.FileAssociations.Unregister(Services.FileAssociations.Base);
+		}
+		catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+		{
+			Notify(L.T("Windows didn't let SumiMD change the file types ({reason}).", ("reason", e.Message)));
+		}
+	}
+
 	/// <summary>
 	/// The page can't run without Microsoft Edge WebView2 Runtime. Missing or damaged (a Windows Sandbox image that
 	/// registers a runtime version it doesn't hold is one case), the window would stay blank: say so, once, with where
@@ -170,7 +190,8 @@ public partial class MainPage : ContentPage
 		{
 			var fonts = Services.InstalledFonts.Read();
 			var styles = Services.ReadingSettings.ReadStyles(Services.ReadingSettings.StylesFolder());
-			MainThread.BeginInvokeOnMainThread(() => Web.SendRawMessage(BridgeJson.Serialize(new SettingsMessage(reading, fonts, true, styles))));
+			bool? assoc = Packaged ? null : Services.FileAssociations.IsRegistered(Services.FileAssociations.Base); // the Store's manifest owns them there
+			MainThread.BeginInvokeOnMainThread(() => Web.SendRawMessage(BridgeJson.Serialize(new SettingsMessage(reading, fonts, true, styles, assoc))));
 		});
 	}
 
@@ -893,6 +914,12 @@ public partial class MainPage : ContentPage
 					}
 					catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { }
 				});
+				break;
+			case "assoc-set": // Task 89: Settings' switch, "on" / "off"
+				MainThread.BeginInvokeOnMainThread(() => SetAssociations(ev.Data == "on"));
+				break;
+			case "default-apps": // Task 89: Windows' Default apps page, at SumiMD
+				MainThread.BeginInvokeOnMainThread(() => _ = Launcher.Default.OpenAsync("ms-settings:defaultapps?registeredAppUser=SumiMD"));
 				break;
 			case "styles-folder": // Task 86: Settings' Open styles folder
 				MainThread.BeginInvokeOnMainThread(OpenStylesFolder);

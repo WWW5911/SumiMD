@@ -2727,6 +2727,43 @@ Check 'webview-missing' {
     "message within $([math]::Round($shown / 1000, 1)) s after the window: '$title', how to repair, Get WebView2 / Close"
   } finally { Stop-App $app }
 }
+Check 'assoc-89' {
+  # Task 89: Settings > Files > "Open Markdown files with SumiMD" writes the installer's per-user keys and takes them
+  # back; the state shown is read from the registry. MDV_ASSOC_ROOT moves every key under a test key of its own: this
+  # check never touches the real HKCU\Software\Classes. Default apps is only looked at (it opens Windows Settings).
+  $root = "Software\MdvTest-" + [guid]::NewGuid().ToString('N')
+  $hk = "HKCU:\$root"
+  [IO.File]::WriteAllText("$Run\assoc.md", "# Files`n", (New-Object Text.UTF8Encoding $false))
+  $env:MDV_ASSOC_ROOT = $root
+  try { $app = Start-App $Exe $Run "$Run\assoc.md" } finally { Remove-Item Env:MDV_ASSOC_ROOT -ErrorAction SilentlyContinue }
+  $open = {
+    $item = Open-AppMenu $app ('Settings' + [char]0x2026)
+    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert (Wait-Until { Js $app '!!document.querySelector("dialog.settings[open] #set-files")' } 8000) "Settings has no file types switch"
+  }
+  $toggle = '(() => { const b = document.querySelector("#set-files"); b.checked = !b.checked; b.dispatchEvent(new Event("change", { bubbles: true })); return b.checked; })()'
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    & $open
+    Assert ((Js $app 'document.querySelector("#set-files").checked') -eq $false) "shown as on before anything was registered"
+    Assert ((Js $app '!!document.querySelector(".set-default-apps")') -eq $true) "no Default apps button"
+    Assert ((Js $app $toggle) -eq $true) "the switch didn't turn on"
+    Assert (Wait-Until { Test-Path "$hk\Classes\SumiMD.Markdown\shell\open\command" } 5000) "nothing registered under the test key"
+    $cmd = (Get-ItemProperty "$hk\Classes\SumiMD.Markdown\shell\open\command").'(default)'
+    $icon = (Get-ItemProperty "$hk\Classes\SumiMD.Markdown\DefaultIcon").'(default)'
+    $exts = @('.md', '.markdown', '.mdown', '.mkd' | Where-Object { (Get-ItemProperty "$hk\Classes\$_\OpenWithProgids" -ErrorAction SilentlyContinue).PSObject.Properties.Name -contains 'SumiMD.Markdown' })
+    Assert ($cmd -like '*MdViewerr.exe" "%1"' -and $icon -like '*markdown.ico' -and $exts.Count -eq 4) "keys: $cmd / $icon / $($exts -join ',')"
+    Assert ((Get-ItemProperty "$hk\RegisteredApplications").SumiMD -eq 'Software\SumiMD\Capabilities') "not listed for Default apps"
+    $null = Invoke-Cdp $app 'key' 'escape'; Start-Sleep -Milliseconds 400
+    & $open   # reopened: the state comes from the registry
+    Assert ((Js $app 'document.querySelector("#set-files").checked') -eq $true) "reopened Settings doesn't show it on"
+    Assert ((Js $app $toggle) -eq $false) "the switch didn't turn off"
+    Assert (Wait-Until { -not (Test-Path "$hk\Classes\SumiMD.Markdown") } 5000) "the document type is still registered"
+    $left = @('.md', '.markdown', '.mdown', '.mkd' | Where-Object { (Get-ItemProperty "$hk\Classes\$_\OpenWithProgids" -ErrorAction SilentlyContinue).PSObject.Properties.Name -contains 'SumiMD.Markdown' })
+    Assert ($left.Count -eq 0 -and -not (Test-Path "$hk\SumiMD") -and -not ((Get-ItemProperty "$hk\RegisteredApplications" -ErrorAction SilentlyContinue).PSObject.Properties.Name -contains 'SumiMD')) "left behind: $($left -join ',')"
+    "on: document type ($cmd), icon, Open with x4, Default apps listing; reopened Settings reads it back; off: all of it gone (under a test key, never Software\Classes)"
+  } finally { Stop-App $app; Remove-Item $hk -Recurse -Force -ErrorAction SilentlyContinue }
+}
 Check 'panes-resize' {
   # The user, 2026-12-07: a divider on each side panel drags its width (remembered, the column stays centred); a closed
   # panel's window edge shows a tab that opens it. Mouse steps go through CDP (the real cursor never moves).

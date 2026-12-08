@@ -103,7 +103,8 @@ public sealed record LangMessage(string Lang)
 public sealed record SettingsMessage(MdViewerr.Services.ReadingSettings Settings,
 	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<string>? Fonts = null,
 	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Open = false,
-	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<MdViewerr.Services.StyleFile>? Styles = null) // Task 86
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<MdViewerr.Services.StyleFile>? Styles = null, // Task 86
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Assoc = null) // Task 89: Markdown files open with SumiMD (not sent when packaged)
 {
 	public string Type => "settings";
 }

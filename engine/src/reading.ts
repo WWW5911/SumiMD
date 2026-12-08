@@ -32,7 +32,7 @@ export interface Reading {
   style: string; // the style template's id (Task 86); '' = Default
   width: 'full' | 'column'; // Task 87: text across the content area, or the centred column (--measure)
 }
-export interface SettingsMessage { type: 'settings'; settings: Reading; fonts?: string[]; open?: boolean; styles?: { file: string; text: string }[] }
+export interface SettingsMessage { type: 'settings'; settings: Reading; fonts?: string[]; open?: boolean; styles?: { file: string; text: string }[]; assoc?: boolean }
 
 export const READING_DEFAULTS: Reading = {
   body: '', cjk: '', code: '', size: 18, leading: 1.72, para: 0.9, measure: 40, appearance: 'follow',
@@ -78,7 +78,7 @@ export function parseSettingsMessage(m: Record<string, unknown>): SettingsMessag
   const styles = Array.isArray(m.styles)
     ? m.styles.filter((f) => typeof f?.file === 'string' && typeof f?.text === 'string' && f.text.length <= 65536).slice(0, 50).map((f) => ({ file: fontName(f.file), text: f.text as string }))
     : undefined;
-  return { type: 'settings', settings: parseReading(m.settings), ...(fonts ? { fonts } : {}), ...(m.open === true ? { open: true } : {}), ...(styles ? { styles } : {}) };
+  return { type: 'settings', settings: parseReading(m.settings), ...(fonts ? { fonts } : {}), ...(m.open === true ? { open: true } : {}), ...(styles ? { styles } : {}), ...(typeof m.assoc === 'boolean' ? { assoc: m.assoc } : {}) };
 }
 
 /** Put the settings on the page: CSS variables on <html>; a default removes its override. */
@@ -129,9 +129,11 @@ const h = <K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, props: 
  * ⋯ > Settings…: each control applies as it moves (`change` gets the new settings); ↺ resets one, Reset all every
  * one. Close (or Esc) keeps what's shown — there is nothing to confirm, every change is already applied.
  * `styles`: the style templates to pick from (Task 86), each shown with its paper, ink and accent.
+ * `files`: whether Markdown files open with SumiMD (Task 89; absent when the Store's package owns that).
  */
 export function showSettings(r: Reading, fonts: string[], change: (r: Reading) => void, doc: Document = document,
-  styles: StyleTemplate[] = [], openStyles?: () => void): HTMLDialogElement {
+  styles: StyleTemplate[] = [], openStyles?: () => void,
+  files?: { on: boolean; set: (on: boolean) => void; defaults: () => void }): HTMLDialogElement {
   doc.querySelector('dialog.settings')?.remove();
   let cur = { ...r };
   const form = h(doc, 'form', { method: 'dialog' });
@@ -198,6 +200,19 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
     row('underline', t('Link underline'), seg('underline', ['always', 'hover'], [t('Always'), t('On hover')])),
     row('autospace', t('Space between Chinese / Japanese and Latin'), check()),
     row('motion', t('Animations'), check()));
+  // Task 89: the file types — read from the registry by the host, applied at once; the default is Windows' to set.
+  function filesRow(f: NonNullable<typeof files>) {
+    const box = h(doc, 'input', { type: 'checkbox', id: 'set-files', checked: f.on });
+    box.addEventListener('change', () => f.set(box.checked));
+    const apps = h(doc, 'button', { type: 'button', className: 'set-default-apps' }, t('Default apps…'));
+    apps.addEventListener('click', () => f.defaults());
+    return h(doc, 'div', { className: 'row set-files' },
+      h(doc, 'label', { className: 'row-label', htmlFor: 'set-files' }, t('Files')),
+      h(doc, 'span', { className: 'set-control' }, box,
+        h(doc, 'label', { htmlFor: 'set-files', className: 'set-files-label' }, t('Open Markdown files with SumiMD')), apps),
+      h(doc, 'span', {}),
+      h(doc, 'p', { className: 'hint set-files-hint' }, t('Adds SumiMD to “Open with” for .md, .markdown, .mdown and .mkd. To open them with SumiMD by double-click, choose it in Windows’ Default apps.')));
+  }
   const missing = h(doc, 'p', { className: 'hint set-missing' });
   const sample = h(doc, 'p', { className: 'set-sample' }, 'SumiMD 眉批 — The quick brown fox, 永和九年，岁在癸丑。', h(doc, 'code', {}, ' const x = 1;'));
   form.append(
@@ -215,6 +230,7 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
     row('measure', t('Column width'), range('measure'), h(doc, 'output', {})),
     h(doc, 'div', { className: 'row' }, h(doc, 'span', { className: 'row-label' }, t('Appearance')), radios, reset('appearance', t('Appearance'))),
     sample,
+    ...(files ? [filesRow(files)] : []),
     detailed,
   );
   const all = h(doc, 'button', { type: 'button' }, t('Reset all'));
@@ -246,6 +262,7 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
   };
   form.addEventListener('input', (e) => {
     const el = e.target as HTMLInputElement;
+    if (!el.name) return; // not a reading setting (the file types switch)
     const key = el.name as keyof Reading;
     const value = el.type === 'checkbox' ? el.checked : typeof READING_DEFAULTS[key] === 'number' ? Number(el.value) : el.value;
     update({ [key]: value });

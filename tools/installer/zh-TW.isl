@@ -5,6 +5,9 @@
 LanguageName=繁體中文
 LanguageID=$0404
 LanguageCodePage=0
+; The wizard pages need a font with Chinese glyphs (Segoe UI draws boxes; seen in Windows Sandbox).
+DialogFontName=Microsoft JhengHei UI
+WelcomeFontName=Microsoft JhengHei UI
 
 [Messages]
 SetupAppTitle=安裝程式

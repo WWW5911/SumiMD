@@ -64,7 +64,6 @@ Name: "path"; Description: "{cm:AddToPath}"; Flags: unchecked
 
 [Files]
 Source: "{#Dist}\*"; Excludes: "README.txt,\data\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "markdown.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#Exe}"

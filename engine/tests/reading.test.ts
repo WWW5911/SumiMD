@@ -128,4 +128,23 @@ describe('exports carry the settings (Task 88)', () => {
     expect(measure.disabled).toBe(false);
     dialog.remove();
   });
+
+  it('Task 89: the file types switch — only when offered; its own event, not a reading setting', () => {
+    const changes: Reading[] = [];
+    const calls: string[] = [];
+    expect(showSettings(READING_DEFAULTS, [], () => {}).querySelector('#set-files')).toBeNull(); // packaged: not offered
+    document.body.replaceChildren();
+    const dialog = showSettings(READING_DEFAULTS, [], (r) => changes.push(r), document, [], undefined,
+      { on: false, set: (on) => calls.push(on ? 'on' : 'off'), defaults: () => calls.push('apps') });
+    const box = dialog.querySelector<HTMLInputElement>('#set-files')!;
+    expect(box.checked).toBe(false);
+    expect(dialog.querySelector('label[for="set-files"].set-files-label')!.textContent).toBe('Open Markdown files with SumiMD');
+    box.checked = true;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    dialog.querySelector<HTMLButtonElement>('.set-default-apps')!.click();
+    expect(calls).toEqual(['on', 'apps']);
+    expect(changes).toEqual([]); // nothing saved as a reading setting
+    dialog.remove();
+  });
 });
