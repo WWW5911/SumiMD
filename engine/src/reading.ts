@@ -16,11 +16,28 @@ export interface Reading {
   para: number; // em between blocks
   measure: number; // rem, the reading column
   appearance: 'follow' | 'light' | 'dark';
+  // Detailed settings (collapsed in the dialog)
+  tracking: number; // em, letter spacing of the document's text
+  indent: boolean; // first-line indent of paragraphs
+  justify: boolean;
+  heading: string; // heading font; '' = the theme's
+  codeSize: number; // em, code blocks and inline code
+  tab: 2 | 4 | 8;
+  ligatures: boolean; // in code
+  imgMax: number; // %, of the column
+  underline: 'always' | 'hover';
+  autospace: boolean; // CJK–Latin spacing and punctuation trimming (Task 49)
+  motion: boolean; // panel animations and gliding jumps (reduced motion still wins)
 }
 export interface SettingsMessage { type: 'settings'; settings: Reading; fonts?: string[]; open?: boolean }
 
-export const READING_DEFAULTS: Reading = { body: '', cjk: '', code: '', size: 18, leading: 1.72, para: 0.9, measure: 40, appearance: 'follow' };
-const RANGES = { size: [12, 28, 1], leading: [1.4, 2, 0.02], para: [0.3, 2, 0.1], measure: [30, 60, 1] } as const;
+export const READING_DEFAULTS: Reading = {
+  body: '', cjk: '', code: '', size: 18, leading: 1.72, para: 0.9, measure: 40, appearance: 'follow',
+  tracking: 0, indent: false, justify: false, heading: '', codeSize: 0.84, tab: 8, ligatures: false, imgMax: 100, underline: 'always', autospace: true, motion: true,
+};
+const RANGES = { size: [12, 28, 1], leading: [1.4, 2, 0.02], para: [0.3, 2, 0.1], measure: [30, 60, 1], tracking: [-0.05, 0.15, 0.01], codeSize: [0.7, 1.1, 0.02], imgMax: [30, 100, 5] } as const;
+const BOOLS = ['indent', 'justify', 'ligatures', 'autospace', 'motion'] as const;
+const TABS = [2, 4, 8] as const;
 const APPEARANCES = ['follow', 'light', 'dark'] as const;
 // The theme's stacks without their Chinese fallback (tokens.css): a chosen body / code font goes in front, the CJK
 // font (or the theme's) after it. ponytail: a body font that has CJK glyphs of its own wins over the CJK font
@@ -41,7 +58,16 @@ export function parseReading(v: unknown): Reading {
     body: fontName(r.body), cjk: fontName(r.cjk), code: fontName(r.code),
     size: num(r.size, 'size'), leading: num(r.leading, 'leading'), para: num(r.para, 'para'), measure: num(r.measure, 'measure'),
     appearance: APPEARANCES.includes(r.appearance as never) ? (r.appearance as Reading['appearance']) : 'follow',
+    tracking: num(r.tracking, 'tracking'), heading: fontName(r.heading), codeSize: num(r.codeSize, 'codeSize'), imgMax: num(r.imgMax, 'imgMax'),
+    tab: TABS.includes(r.tab as never) ? (r.tab as Reading['tab']) : 8,
+    underline: r.underline === 'hover' ? 'hover' : 'always',
+    ...(Object.fromEntries(BOOLS.map((k) => [k, typeof r[k] === 'boolean' ? r[k] : READING_DEFAULTS[k]])) as Pick<Reading, (typeof BOOLS)[number]>),
   };
+}
+
+/** Animations wanted? Not under Windows' reduced motion, nor with Settings > Animations off (html.no-motion). */
+export function still(doc: Document = document): boolean {
+  return doc.documentElement.classList.contains('no-motion') || !!doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
 export function parseSettingsMessage(m: Record<string, unknown>): SettingsMessage {
@@ -60,6 +86,30 @@ export function applyReading(r: Reading, doc: Document = document): void {
   set('--leading', r.leading !== READING_DEFAULTS.leading ? String(r.leading) : null);
   set('--para', r.para !== READING_DEFAULTS.para ? `${r.para}em` : null);
   set('--measure', r.measure !== READING_DEFAULTS.measure ? `${r.measure}rem` : null);
+  set('--tracking', r.tracking ? `${r.tracking}em` : null);
+  set('--font-heading', r.heading ? `"${r.heading}", var(--font-display)` : null);
+  set('--code-size', r.codeSize !== READING_DEFAULTS.codeSize ? `${r.codeSize}em` : null);
+  set('--tab', r.tab !== READING_DEFAULTS.tab ? String(r.tab) : null);
+  set('--img-max', r.imgMax !== READING_DEFAULTS.imgMax ? `${r.imgMax}%` : null);
+  const c = doc.documentElement.classList;
+  c.toggle('read-indent', r.indent);
+  c.toggle('read-justify', r.justify);
+  c.toggle('read-ligatures', r.ligatures);
+  c.toggle('links-hover', r.underline === 'hover');
+  c.toggle('no-autospace', !r.autospace);
+  c.toggle('no-motion', !r.motion);
+}
+
+const VARS = ['--font-read', '--font-mono', '--text', '--leading', '--para', '--measure', '--tracking', '--font-heading', '--code-size', '--tab', '--img-max'];
+const CLASSES = ['read-indent', 'read-justify', 'read-ligatures', 'links-hover', 'no-autospace'];
+
+/** Export ▸ HTML: the settings as attributes for the exported page's <html> (the stylesheets come along already). */
+export function readingAttrs(doc: Document = document): string {
+  const s = doc.documentElement.style;
+  const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const style = VARS.filter((v) => s.getPropertyValue(v)).map((v) => `${v}: ${s.getPropertyValue(v)}`).join('; ');
+  const cls = CLASSES.filter((c) => doc.documentElement.classList.contains(c)).join(' ');
+  return (style ? ` style="${esc(style)}"` : '') + (cls ? ` class="${cls}"` : '');
 }
 
 const h = <K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, props: Record<string, unknown> = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
@@ -84,15 +134,17 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
     b.addEventListener('click', () => update({ [key]: READING_DEFAULTS[key] }));
     return b;
   };
-  const row = (key: keyof Reading, label: string, control: HTMLInputElement | HTMLSelectElement, out?: HTMLOutputElement) => {
-    control.name = key;
-    control.id = `set-${key}`;
-    inputs.set(key, control);
+  const row = (key: keyof Reading, label: string, control: HTMLInputElement | HTMLSelectElement | HTMLElement, out?: HTMLOutputElement) => {
+    if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement) {
+      control.name = key;
+      control.id = `set-${key}`;
+      inputs.set(key, control);
+    } else control.setAttribute('aria-label', label); // a radio group
     if (out) outputs.set(key, out);
-    const l = h(doc, 'label', { className: 'row-label', htmlFor: control.id }, label);
+    const l = control.id ? h(doc, 'label', { className: 'row-label', htmlFor: control.id }, label) : h(doc, 'span', { className: 'row-label' }, label);
     return h(doc, 'div', { className: 'row' }, l, h(doc, 'span', { className: 'set-control' }, control, ...(out ? [out] : [])), reset(key, label));
   };
-  const fontSelect = (key: 'body' | 'cjk' | 'code', theme: string) => {
+  const fontSelect = (key: 'body' | 'cjk' | 'code' | 'heading', theme: string) => {
     const sel = h(doc, 'select', {});
     sel.append(h(doc, 'option', { value: '' }, t('Default ({font})', { font: theme })));
     const value = cur[key];
@@ -108,9 +160,24 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
     const [min, max, step] = RANGES[key];
     return h(doc, 'input', { type: 'range', min: String(min), max: String(max), step: String(step) });
   };
-  const radios = h(doc, 'div', { className: 'seg', role: 'radiogroup' }, ...APPEARANCES.map((v, i) =>
-    h(doc, 'label', {}, h(doc, 'input', { type: 'radio', name: 'appearance', value: v }), h(doc, 'span', {}, [t('Follow Windows'), t('Light'), t('Dark')][i]))));
+  const seg = (name: keyof Reading, values: readonly (string | number)[], labels: string[]) =>
+    h(doc, 'div', { className: 'seg', role: 'radiogroup' }, ...values.map((v, i) =>
+      h(doc, 'label', {}, h(doc, 'input', { type: 'radio', name, value: String(v) }), h(doc, 'span', {}, labels[i]))));
+  const radios = seg('appearance', APPEARANCES, [t('Follow Windows'), t('Light'), t('Dark')]);
   radios.setAttribute('aria-label', t('Appearance'));
+  const check = () => h(doc, 'input', { type: 'checkbox' });
+  const detailed = h(doc, 'details', { className: 'set-detailed' }, h(doc, 'summary', {}, t('Detailed settings')),
+    row('tracking', t('Letter spacing'), range('tracking'), h(doc, 'output', {})),
+    row('indent', t('First-line indent'), check()),
+    row('justify', t('Justified text'), check()),
+    row('heading', t('Heading font'), fontSelect('heading', 'Segoe UI Variable')),
+    row('codeSize', t('Code size'), range('codeSize'), h(doc, 'output', {})),
+    row('tab', t('Tab width'), seg('tab', TABS, ['2', '4', '8'])),
+    row('ligatures', t('Ligatures in code'), check()),
+    row('imgMax', t('Image width'), range('imgMax'), h(doc, 'output', {})),
+    row('underline', t('Link underline'), seg('underline', ['always', 'hover'], [t('Always'), t('On hover')])),
+    row('autospace', t('Space between Chinese / Japanese and Latin'), check()),
+    row('motion', t('Animations'), check()));
   const missing = h(doc, 'p', { className: 'hint set-missing' });
   const sample = h(doc, 'p', { className: 'set-sample' }, 'Sumi 眉批 — The quick brown fox, 永和九年，岁在癸丑。', h(doc, 'code', {}, ' const x = 1;'));
   form.append(
@@ -125,6 +192,7 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
     row('measure', t('Text width'), range('measure'), h(doc, 'output', {})),
     h(doc, 'div', { className: 'row' }, h(doc, 'span', { className: 'row-label' }, t('Appearance')), radios, reset('appearance', t('Appearance'))),
     sample,
+    detailed,
   );
   const all = h(doc, 'button', { type: 'button' }, t('Reset all'));
   all.addEventListener('click', () => update({ ...READING_DEFAULTS }));
@@ -132,11 +200,17 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
   form.append(h(doc, 'div', { className: 'actions' }, all, close));
 
   const show = () => {
-    for (const [key, el] of inputs) el.value = String(cur[key]);
-    for (const radio of form.querySelectorAll<HTMLInputElement>('input[name="appearance"]')) radio.checked = radio.value === cur.appearance;
-    const fmt: Partial<Record<keyof Reading, string>> = { size: `${cur.size} px`, leading: cur.leading.toFixed(2), para: `${cur.para.toFixed(1)} em`, measure: t('{n} characters', { n: Math.round((cur.measure * 16) / (cur.size * 0.53)) }) };
+    for (const [key, el] of inputs) {
+      if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = cur[key] === true;
+      else el.value = String(cur[key]);
+    }
+    for (const radio of form.querySelectorAll<HTMLInputElement>('input[type="radio"]')) radio.checked = radio.value === String(cur[radio.name as keyof Reading]);
+    const fmt: Partial<Record<keyof Reading, string>> = {
+      size: `${cur.size} px`, leading: cur.leading.toFixed(2), para: `${cur.para.toFixed(1)} em`, measure: t('{n} characters', { n: Math.round((cur.measure * 16) / (cur.size * 0.53)) }),
+      tracking: `${cur.tracking.toFixed(2)} em`, codeSize: `${Math.round(cur.codeSize * 100)} %`, imgMax: `${cur.imgMax} %`,
+    };
     for (const [key, out] of outputs) out.textContent = fmt[key] ?? '';
-    const gone = (['body', 'cjk', 'code'] as const).map((k) => cur[k]).filter((f) => f && fonts.length && !fonts.includes(f));
+    const gone = (['body', 'cjk', 'code', 'heading'] as const).map((k) => cur[k]).filter((f) => f && fonts.length && !fonts.includes(f));
     missing.textContent = gone.length ? t('{font} isn’t installed: the default is used.', { font: gone.join(', ') }) : '';
     missing.hidden = !gone.length;
     sample.style.fontFamily = 'var(--font-read)';
@@ -149,7 +223,8 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
   form.addEventListener('input', (e) => {
     const el = e.target as HTMLInputElement;
     const key = el.name as keyof Reading;
-    update({ [key]: el.type === 'range' ? Number(el.value) : el.value });
+    const value = el.type === 'checkbox' ? el.checked : typeof READING_DEFAULTS[key] === 'number' ? Number(el.value) : el.value;
+    update({ [key]: value });
   });
   show();
 

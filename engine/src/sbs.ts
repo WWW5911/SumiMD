@@ -1,3 +1,4 @@
+import { still } from './reading';
 import type { Change } from './changes';
 import { renderDiagrams } from './core/render/diagram';
 import { parseBlocks, renderBlocks } from './core';
@@ -54,7 +55,7 @@ function show(box: HTMLElement, row: HTMLElement): void {
   const head = box.querySelector<HTMLElement>('.sbs-head')?.offsetHeight ?? 0;
   const top = () => row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - head - 8;
   const win = box.ownerDocument.defaultView;
-  const smooth = !win?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const smooth = !still(box.ownerDocument);
   box.scrollTo?.({ top: top(), behavior: smooth ? 'smooth' : 'auto' });
   // Blocks off screen are laid out lazily (content-visibility): their heights were estimates, so land exactly once
   // the glide ends (as Task 79's jumps do).

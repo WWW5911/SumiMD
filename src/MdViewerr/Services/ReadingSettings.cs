@@ -11,7 +11,10 @@ namespace MdViewerr.Services;
 public sealed record ReadingSettings(
 	string Body = "", string Cjk = "", string Code = "",
 	double Size = 18, double Leading = 1.72, double Para = 0.9, double Measure = 40,
-	string Appearance = "follow")
+	string Appearance = "follow",
+	// Detailed settings
+	double Tracking = 0, bool Indent = false, bool Justify = false, string Heading = "", double CodeSize = 0.84, int Tab = 8,
+	bool Ligatures = false, double ImgMax = 100, string Underline = "always", bool Autospace = true, bool Motion = true)
 {
 	static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -28,7 +31,9 @@ public sealed record ReadingSettings(
 		static double In(double v, double lo, double hi, double fallback) => double.IsFinite(v) ? Math.Clamp(v, lo, hi) : fallback;
 		return new(Font(Body), Font(Cjk), Font(Code),
 			In(Size, 12, 28, 18), In(Leading, 1.4, 2, 1.72), In(Para, 0.3, 2, 0.9), In(Measure, 30, 60, 40),
-			Appearance is "light" or "dark" ? Appearance : "follow");
+			Appearance is "light" or "dark" ? Appearance : "follow",
+			In(Tracking, -0.05, 0.15, 0), Indent, Justify, Font(Heading), In(CodeSize, 0.7, 1.1, 0.84), Tab is 2 or 4 or 8 ? Tab : 8,
+			Ligatures, In(ImgMax, 30, 100, 100), Underline == "hover" ? "hover" : "always", Autospace, Motion);
 	}
 
 	public static ReadingSettings Parse(string? json)

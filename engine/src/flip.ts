@@ -4,6 +4,7 @@
  * transforms only, so no extra layout). The panel is rebuilt wholesale, so a row is recognised by what it shows
  * (tag, class, text; the n-th of identical ones). Not on the first paint of a hidden panel, not under reduced motion.
  */
+import { still as noMotion } from './reading';
 const ROWS = 'h2, p, button, select, label, .rel, .rel-empty, .change-section';
 const MAX_ROWS = 400; // ponytail: a long folder list just repaints; per-row keys from the builders if that ever matters
 const DURATION = 200;
@@ -29,7 +30,7 @@ function keyed(els: HTMLElement[]): Map<string, HTMLElement> {
 
 export function flip(root: HTMLElement, rebuild: () => void): void {
   const win = root.ownerDocument.defaultView;
-  const still = !win || typeof root.animate !== 'function' || win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const still = !win || typeof root.animate !== 'function' || noMotion(root.ownerDocument);
   const before = still || root.hidden ? [] : rows(root);
   if (!before.length || before.length > MAX_ROWS) return rebuild();
   const was = new Map([...keyed(before)].map(([k, el]) => [k, el.getBoundingClientRect()]));

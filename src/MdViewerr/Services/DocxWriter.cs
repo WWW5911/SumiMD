@@ -36,6 +36,16 @@ public sealed record DocxPicture(byte[] Bytes, string Ext, double W, double H);
 /// heading bookmarks, code with its token colours, tables with header row and column alignment, images, and math as
 /// Office Math (Omml) — or, where that can't be done, the picture the host captured. Pure .NET (tested).
 /// </summary>
+/// <summary>Task 88: the Word file's fonts and body size, from Settings (Word's own defaults when none were chosen:
+/// Georgia, Microsoft JhengHei, Consolas, Segoe UI headings; 11 pt for the screen's 18 px).</summary>
+public sealed record DocxFonts(string Body = "Georgia", string EastAsia = "Microsoft JhengHei", string Code = "Consolas", string Heading = "Segoe UI", int HalfPt = 22)
+{
+	public static DocxFonts From(ReadingSettings r) => new(
+		r.Body is { Length: > 0 } b ? b : "Georgia", r.Cjk is { Length: > 0 } c ? c : "Microsoft JhengHei",
+		r.Code is { Length: > 0 } m ? m : "Consolas", r.Heading is { Length: > 0 } h ? h : "Segoe UI",
+		(int)Math.Round(22 * r.Size / 18));
+}
+
 public static class DocxWriter
 {
 	static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -48,8 +58,9 @@ public static class DocxWriter
 	const long MaxWidthEmu = 5_940_000;   // A4 text width (6.5 in less a little)
 
 	/// <param name="pictures">By run: images, and math that has no Office Math form (keyed by the run object).</param>
-	public static byte[] Write(DocxDoc doc, IReadOnlyDictionary<DocxRun, DocxPicture> pictures)
+	public static byte[] Write(DocxDoc doc, IReadOnlyDictionary<DocxRun, DocxPicture> pictures, DocxFonts? fonts = null)
 	{
+		var f = fonts ?? new DocxFonts();
 		var rels = new List<(string Id, string Type, string Target, bool External)>
 		{
 			("rIdStyles", Rel + "/styles", "styles.xml", false),
@@ -63,7 +74,7 @@ public static class DocxWriter
 
 		XElement RunProps(DocxRun r, bool inLink) => new(W + "rPr",
 			inLink ? new XElement(W + "rStyle", new XAttribute(W + "val", "Hyperlink")) : null,
-			r.Code == 1 ? new XElement(W + "rFonts", new XAttribute(W + "ascii", "Consolas"), new XAttribute(W + "hAnsi", "Consolas"), new XAttribute(W + "cs", "Consolas")) : null,
+			r.Code == 1 ? new XElement(W + "rFonts", new XAttribute(W + "ascii", f.Code), new XAttribute(W + "hAnsi", f.Code), new XAttribute(W + "cs", f.Code)) : null,
 			r.B == 1 ? new XElement(W + "b") : null,
 			r.I == 1 ? new XElement(W + "i") : null,
 			r.S == 1 ? new XElement(W + "strike") : null,
@@ -214,7 +225,7 @@ public static class DocxWriter
 			Put("word/document.xml", Xml(document)); // rels are complete only once the body is built
 			Put("word/_rels/document.xml.rels", Xml(new XElement(PR + "Relationships", rels.Select(r => new XElement(PR + "Relationship",
 				new XAttribute("Id", r.Id), new XAttribute("Type", r.Type), new XAttribute("Target", r.Target), r.External ? new XAttribute("TargetMode", "External") : null)))));
-			Put("word/styles.xml", Styles());
+			Put("word/styles.xml", Styles(f));
 			Put("word/numbering.xml", Numbering(doc.Lists));
 			Put("docProps/core.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>"
 				+ System.Security.SecurityElement.Escape(doc.Title) + "</dc:title><dc:creator>Sumi</dc:creator></cp:coreProperties>");
@@ -248,19 +259,21 @@ public static class DocxWriter
 		return $"{Mix(0):X2}{Mix(2):X2}{Mix(4):X2}";
 	}
 
-	static string Styles()
+	static string Styles(DocxFonts f)
 	{
-		static string Heading(int n, int halfPt) =>
+		static string X(string s) => System.Security.SecurityElement.Escape(s);
+		string body = X(f.Body), east = X(f.EastAsia), code = X(f.Code), head = X(f.Heading);
+		string Heading(int n, int halfPt) =>
 			$"<w:style w:type=\"paragraph\" w:styleId=\"Heading{n}\"><w:name w:val=\"heading {n}\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"9\"/><w:qFormat/>"
 			+ $"<w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"{(n <= 2 ? 360 : 240)}\" w:after=\"120\"/><w:outlineLvl w:val=\"{n - 1}\"/></w:pPr>"
-			+ $"<w:rPr><w:rFonts w:ascii=\"Segoe UI\" w:hAnsi=\"Segoe UI\" w:eastAsia=\"Microsoft JhengHei\"/><w:b/><w:color w:val=\"1F1D1A\"/><w:sz w:val=\"{halfPt}\"/></w:rPr></w:style>";
+			+ $"<w:rPr><w:rFonts w:ascii=\"{head}\" w:hAnsi=\"{head}\" w:eastAsia=\"{east}\"/><w:b/><w:color w:val=\"1F1D1A\"/><w:sz w:val=\"{halfPt}\"/></w:rPr></w:style>";
 		return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
-			+ "<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Georgia\" w:hAnsi=\"Georgia\" w:eastAsia=\"Microsoft JhengHei\" w:cs=\"Georgia\"/><w:sz w:val=\"22\"/><w:lang w:val=\"en-US\" w:eastAsia=\"zh-TW\"/></w:rPr></w:rPrDefault>"
+			+ $"<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"{body}\" w:hAnsi=\"{body}\" w:eastAsia=\"{east}\" w:cs=\"{body}\"/><w:sz w:val=\"{f.HalfPt}\"/><w:lang w:val=\"en-US\" w:eastAsia=\"zh-TW\"/></w:rPr></w:rPrDefault>"
 			+ "<w:pPrDefault><w:pPr><w:spacing w:after=\"160\" w:line=\"300\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>"
 			+ "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style>"
 			+ Heading(1, 40) + Heading(2, 32) + Heading(3, 28) + Heading(4, 24) + Heading(5, 22) + Heading(6, 20)
 			+ "<w:style w:type=\"paragraph\" w:styleId=\"Code\"><w:name w:val=\"Code\"/><w:basedOn w:val=\"Normal\"/><w:pPr><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F4F1EA\"/><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:ind w:left=\"120\" w:right=\"120\"/></w:pPr>"
-			+ "<w:rPr><w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\" w:cs=\"Consolas\"/><w:noProof/><w:sz w:val=\"19\"/></w:rPr></w:style>"
+			+ $"<w:rPr><w:rFonts w:ascii=\"{code}\" w:hAnsi=\"{code}\" w:cs=\"{code}\"/><w:noProof/><w:sz w:val=\"19\"/></w:rPr></w:style>"
 			+ "<w:style w:type=\"paragraph\" w:styleId=\"Meta\"><w:name w:val=\"Meta\"/><w:basedOn w:val=\"Normal\"/><w:rPr><w:rFonts w:ascii=\"Segoe UI\" w:hAnsi=\"Segoe UI\"/><w:color w:val=\"6B665D\"/><w:sz w:val=\"18\"/></w:rPr></w:style>"
 			+ "<w:style w:type=\"paragraph\" w:styleId=\"Term\"><w:name w:val=\"Term\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Definition\"/><w:pPr><w:keepNext/><w:spacing w:after=\"0\"/></w:pPr><w:rPr><w:b/></w:rPr></w:style>"
 			+ "<w:style w:type=\"paragraph\" w:styleId=\"Definition\"><w:name w:val=\"Definition\"/><w:basedOn w:val=\"Normal\"/><w:pPr><w:ind w:left=\"480\"/></w:pPr></w:style>"

@@ -96,6 +96,20 @@ public class DocxWriterTests
 	}
 
 	[Fact]
+	public void Fonts_and_size_follow_Settings()
+	{
+		var fonts = DocxFonts.From(new ReadingSettings(Body: "Cambria", Cjk: "SimSun", Size: 24));
+		Assert.Equal(new DocxFonts("Cambria", "SimSun", "Consolas", "Segoe UI", 29), fonts);
+		var doc = Sample();
+		var styles = Open(DocxWriter.Write(doc, new Dictionary<DocxRun, DocxPicture>(), fonts with { Code = "A&B Mono" }), out _)["word/styles.xml"].ToString();
+		Assert.Contains("w:ascii=\"Cambria\"", styles);
+		Assert.Contains("w:eastAsia=\"SimSun\"", styles);
+		Assert.Contains("w:ascii=\"A&amp;B Mono\"", styles); // escaped, still well-formed
+		Assert.Contains("<w:sz w:val=\"29\" />", styles);
+		Assert.Equal(new DocxFonts(), DocxFonts.From(new ReadingSettings())); // nothing chosen: Word's own defaults
+	}
+
+	[Fact]
 	public void Package_is_complete_well_formed_and_every_relationship_resolves()
 	{
 		var parts = Open(Build(out _), out var zip);

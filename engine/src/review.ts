@@ -1,3 +1,4 @@
+import { still } from './reading';
 import { postEvent } from './bridge';
 import { parseBlocks, renderBlocks } from './core';
 import type { Block } from './core/blocks';
@@ -88,7 +89,7 @@ export function findMoves(old: Block[], current: Block[], gaps: Array<{ o: numbe
 /** Bring a block into view (a moved-from marker's click). */
 function goToEl(el: Element | undefined): void {
   if (!el) return;
-  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  el.scrollIntoView({ block: 'center', behavior: still() ? 'auto' : 'smooth' });
   (el as HTMLElement).tabIndex = -1;
   (el as HTMLElement).focus({ preventScroll: true });
 }

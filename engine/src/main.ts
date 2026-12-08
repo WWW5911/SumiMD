@@ -43,7 +43,7 @@ import { bindPanes } from './panes';
 import { wake } from './wake';
 import { restore, Tabs, topOf } from './tabs';
 import { bindZoom, currentZoom, setZoom, stepZoom } from './zoom';
-import { applyReading, showSettings } from './reading';
+import { applyReading, showSettings, still } from './reading';
 import { bindHelp, showShortcuts } from './help';
 import { gitShort, versionControl, Versions, type Compare, type GitRev } from './versions';
 import { clearFolds, foldUnchanged } from './fold';
@@ -141,7 +141,7 @@ function topAnchor(root: HTMLElement): { index: number; el: Element; top: number
  * fade only — no size change, so no layout shift. Off under prefers-reduced-motion.
  */
 function markChanged(blocks: Element[]): void {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (still()) return; // Task 88: Settings > Animations off too
   for (const b of blocks) {
     b.classList.add('md-changed');
     b.addEventListener('animationend', () => b.classList.remove('md-changed'), { once: true });

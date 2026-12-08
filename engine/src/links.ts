@@ -1,3 +1,4 @@
+import { still } from './reading';
 import { revealBlock } from './fold';
 import { postEvent } from './bridge';
 import { t } from './i18n';
@@ -81,7 +82,7 @@ export async function jumpTo(el: Element, maxFrames = 20): Promise<void> {
   revealBlock(el); // Task 68: the outline / a link may point into a folded run
   const id = ++jumps;
   const win = el.ownerDocument.defaultView;
-  if (win && !win.matchMedia?.('(prefers-reduced-motion: reduce)').matches && typeof win.scrollBy === 'function') {
+  if (win && !still(win.document) && typeof win.scrollBy === 'function') {
     const doc = el.ownerDocument;
     let taken = false; // the reader took over (wheel, keys, touch): don't fight them
     const stop = () => { taken = true; };

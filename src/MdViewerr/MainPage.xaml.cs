@@ -579,7 +579,7 @@ public partial class MainPage : ContentPage
 					return;
 				}
 				var pictures = await Platforms.Windows.WebViewGuard.DocxPicturesAsync(model);
-				try { await File.WriteAllBytesAsync(path, DocxWriter.Write(model, pictures)); }
+				try { await File.WriteAllBytesAsync(path, DocxWriter.Write(model, pictures, DocxFonts.From(_reading))); }
 				catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await DisplayAlertAsync(L.T("Export Word"), L.T("Couldn't write {path}.", ("path", path)), L.T("OK")); }
 			}
 			finally

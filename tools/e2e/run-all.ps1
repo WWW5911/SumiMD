@@ -2493,7 +2493,7 @@ Check 'reading-88' {
   $utf8 = New-Object Text.UTF8Encoding $false
   $cjkText = [string][char]0x4F60 + [char]0x597D + [char]0x4E16 + [char]0x754C
   $paras = (1..40 | ForEach-Object { "Paragraph $_ of the reading test, long enough to wrap once or twice at the default column width." }) -join "`n`n"
-  [IO.File]::WriteAllText("$Run\reading88.md", "# Reading`n`nMixed line: Hello $cjkText world.`n`n$paras`n", $utf8)
+  [IO.File]::WriteAllText("$Run\reading88.md", "# Reading`n`nMixed line: Hello $cjkText world.`n`nSee [the guide](https://example.com/guide).`n`n$paras`n", $utf8)
   $settingsFile = "$Run\data\settings.json"
   Remove-Item $settingsFile -ErrorAction SilentlyContinue
   $place = '(() => { const b = [...document.querySelectorAll("#doc .md-block")]; const i = b.findIndex((x) => x.getBoundingClientRect().bottom > 0); /* the block keepPlace anchors (tabs.ts topOf) */ return JSON.stringify({ i, top: Math.round(b[i].getBoundingClientRect().top) }); })()'
@@ -2527,7 +2527,20 @@ Check 'reading-88' {
     $byFont = ($drawn | ForEach-Object { "$($_.familyName)=$($_.glyphCount)" }) -join ', '
     $cjkGlyphs = ($drawn | Where-Object { $_.familyName -eq $cjk } | Measure-Object glyphCount -Sum).Sum
     Assert (($drawn | Where-Object { $_.familyName -eq 'Georgia' }) -and $cjkGlyphs -eq 4) "mixed paragraph: Latin in Georgia, the 4 CJK characters in $cjk; drawn with $byFont"
+    # detailed settings: Animations off (the app's motion stops), links underlined on hover only
+    $null = Js $app '(() => { document.querySelector("details.set-detailed").open = true; for (const [id, v] of [["set-motion", false]]) { const e = document.querySelector("#" + id); e.checked = v; e.dispatchEvent(new Event("input", { bubbles: true })); } const u = document.querySelector("input[name=underline][value=hover]"); u.checked = true; u.dispatchEvent(new Event("input", { bubbles: true })); return true; })()'
+    Start-Sleep -Milliseconds 700
+    $det = (Js $app 'JSON.stringify({ motion: document.documentElement.classList.contains("no-motion"), trans: getComputedStyle(document.querySelector("#doc a")).transitionDuration, line: getComputedStyle(document.querySelector("#doc a")).textDecorationLine })') | ConvertFrom-Json
+    Assert ($det.motion -and $det.trans -eq '0s' -and $det.line -eq 'none') "detailed: $($det | ConvertTo-Json -Compress)"
+    # High Contrast still wins over Appearance = dark: the page takes the system colours
+    $hcProbe = '(() => { const p = document.createElement("div"); p.style.backgroundColor = "Canvas"; document.body.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return JSON.stringify({ forced: matchMedia("(forced-colors: active)").matches, page: getComputedStyle(document.documentElement).backgroundColor, canvas: c }); })()'
+    $hc = (Invoke-Cdp $app 'eval-as' "1280x800 light forced -- $hcProbe") | ConvertFrom-Json
+    Assert ($hc.forced -and $hc.page -eq $hc.canvas) "High Contrast didn't win over Appearance: $($hc | ConvertTo-Json -Compress)"
+    # every control in the dialog has a name (what Narrator reads)
+    $unnamed = @(Invoke-Cdp $app 'ax' | Where-Object { $_[0] -in @('combobox', 'slider', 'checkbox', 'radio', 'spinbutton') -and -not $_[1] })
+    Assert ($unnamed.Count -eq 0) "unnamed controls: $($unnamed | ForEach-Object { $_[0] })"
     $saved = Get-Content $settingsFile -Raw | ConvertFrom-Json
+    Assert ($saved.motion -eq $false -and $saved.underline -eq 'hover') "detailed not remembered: $(Get-Content $settingsFile -Raw)"
     Assert ($saved.body -eq 'Georgia' -and $saved.size -eq 22 -and $saved.appearance -eq 'dark') "not remembered: $(Get-Content $settingsFile -Raw)"
     $null = Invoke-Cdp $app 'key' 'escape'
   } finally { Stop-App $app }
@@ -2546,7 +2559,7 @@ Check 'reading-88' {
     $item = Open-AppMenu $app ('Settings' + [char]0x2026)
     $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Assert (Wait-Until { Js $app '(() => { const m = document.querySelector("dialog.settings .set-missing"); return !!m && !m.hidden && m.textContent.includes("Gone Font 88"); })()' } 8000) "the missing font isn't named in Settings"
-    "$($fonts.Count) fonts listed; Georgia + $cjk + 22 px + dark applied live, reading place kept ($($before.top) -> $($after.top) px), panels unchanged ($panel); mixed paragraph: $byFont; remembered after a restart; a gone font falls back to Sitka Text, named in Settings"
+    "$($fonts.Count) fonts listed; Georgia + $cjk + 22 px + dark applied live, reading place kept ($($before.top) -> $($after.top) px), panels unchanged ($panel); mixed paragraph: $byFont; detailed: Animations off + links on hover applied and remembered; High Contrast wins over Appearance; every control named; remembered after a restart; a gone font falls back to Sitka Text, named in Settings"
   } finally { Stop-App $app; Remove-Item $settingsFile -ErrorAction SilentlyContinue }
 }
 Check 'panes-resize' {

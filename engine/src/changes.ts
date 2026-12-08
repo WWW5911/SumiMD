@@ -1,3 +1,4 @@
+import { still } from './reading';
 import { readingY } from './spine';
 import { showNotice } from './screens';
 import { t } from './i18n';
@@ -52,7 +53,7 @@ export function sectionsOf(root: Element | null | undefined): { of: Map<Element,
 /** Put a change at the reading line (the line the outline and spine use). */
 export function goTo(el: Element): void {
   const top = el.getBoundingClientRect().top + scrollY - Math.min(innerHeight * 0.25, readingY());
-  scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  scrollTo({ top: Math.max(0, top), behavior: still() ? 'auto' : 'smooth' });
   (el as HTMLElement).tabIndex = -1; // Task 66: the change in focus is the current one (Space ticks it off)
   (el as HTMLElement).focus({ preventScroll: true });
   el.classList.remove('change-flash');

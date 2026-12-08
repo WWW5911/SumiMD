@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyReading, parseReading, READING_DEFAULTS, showSettings, type Reading } from '../src/reading';
+import { applyReading, parseReading, READING_DEFAULTS, readingAttrs, showSettings, still, type Reading } from '../src/reading';
 import { parseHostMessage } from '../src/bridge';
 
 // Task 88: reading settings — parsed like the host parses them, applied as CSS variables, edited live in a dialog.
 beforeEach(() => {
   document.documentElement.removeAttribute('style');
+  document.documentElement.className = '';
   document.body.replaceChildren();
 });
 
@@ -59,5 +60,51 @@ describe('reading settings', () => {
     expect(changes.at(-1)).toEqual(READING_DEFAULTS);
     for (const control of dialog.querySelectorAll('select, input[type="range"]')) // every control is named (Narrator)
       expect(dialog.querySelector(`label[for="${control.id}"]`)).not.toBeNull();
+  });
+});
+
+describe('detailed settings', () => {
+  it('apply: variables and classes; parse keeps defaults for what is missing', () => {
+    expect(parseReading({ size: 20 })).toMatchObject({ autospace: true, motion: true, tab: 8, underline: 'always', codeSize: 0.84 });
+    expect(parseReading({ tab: 3, underline: 'x', indent: 'yes' })).toMatchObject({ tab: 8, underline: 'always', indent: false });
+    applyReading({ ...READING_DEFAULTS, tracking: 0.02, heading: 'Georgia', codeSize: 0.9, tab: 4, imgMax: 60, indent: true, justify: true, ligatures: true, underline: 'hover', autospace: false, motion: false });
+    const s = document.documentElement.style;
+    expect([s.getPropertyValue('--tracking'), s.getPropertyValue('--font-heading'), s.getPropertyValue('--code-size'), s.getPropertyValue('--tab'), s.getPropertyValue('--img-max')])
+      .toEqual(['0.02em', '"Georgia", var(--font-display)', '0.9em', '4', '60%']);
+    expect([...document.documentElement.classList].sort()).toEqual(['links-hover', 'no-autospace', 'no-motion', 'read-indent', 'read-justify', 'read-ligatures']);
+    expect(still()).toBe(true); // Animations off: the gliding jumps and panel motion stop too
+    applyReading(READING_DEFAULTS);
+    expect(document.documentElement.classList.length).toBe(0);
+    expect(document.documentElement.getAttribute('style') ?? '').toBe('');
+  });
+
+  it('the dialog: a collapsed section; a checkbox and a segmented choice apply live', () => {
+    const changes: Reading[] = [];
+    const dialog = showSettings(READING_DEFAULTS, [], (r) => changes.push(r));
+    const details = dialog.querySelector('details.set-detailed') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    const motion = dialog.querySelector<HTMLInputElement>('#set-motion')!;
+    expect(motion.checked).toBe(true);
+    motion.checked = false;
+    motion.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(changes.at(-1)!.motion).toBe(false);
+    const tab4 = dialog.querySelector<HTMLInputElement>('input[name="tab"][value="4"]')!;
+    tab4.checked = true;
+    tab4.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(changes.at(-1)!.tab).toBe(4); // a number, not "4"
+    (motion.closest('.row')!.querySelector('.reset') as HTMLButtonElement).click();
+    expect(changes.at(-1)).toMatchObject({ motion: true, tab: 4 });
+    for (const group of dialog.querySelectorAll('.seg')) expect(group.getAttribute('aria-label')).toBeTruthy();
+  });
+});
+
+describe('exports carry the settings (Task 88)', () => {
+  it('HTML: the variables and reading classes as <html> attributes; nothing when all are default', () => {
+    expect(readingAttrs()).toBe('');
+    applyReading({ ...READING_DEFAULTS, body: 'Georgia', size: 20, justify: true, motion: false });
+    const attrs = readingAttrs();
+    expect(attrs).toContain('--font-read: &quot;Georgia&quot;');
+    expect(attrs).toContain('--text: 20px');
+    expect(attrs).toContain('class="read-justify"'); // not no-motion: a page, not the app
   });
 });

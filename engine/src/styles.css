@@ -73,7 +73,7 @@ body.find-open { --find-h: 44px; }
 /* --- Text ------------------------------------------------------------------------ */
 
 /* Headings: Segoe UI Variable Display against the serif text. No rules under them: size and weight do the work. */
-h1, h2, h3, h4, h5, h6 { font-family: var(--font-display); line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading, var(--font-display)); line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
 h1 { font-size: var(--step-4); font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; padding-bottom: 0.4em; }
 h2 { font-size: var(--step-3); letter-spacing: -0.02em; }
 h3 { font-size: var(--step-2); }
@@ -112,7 +112,7 @@ li + li { margin-top: 0.25em; }
 
 /* --- Code ------------------------------------------------------------------------ */
 
-code, pre { font-family: var(--font-mono); font-size: 0.84em; font-variant-ligatures: none; }
+code, pre { font-family: var(--font-mono); font-size: var(--code-size, 0.84em); font-variant-ligatures: none; }
 :not(pre) > code { padding: 0.12em 0.35em; border-radius: 4px; background: var(--code-bg); }
 pre { padding: 1rem 1.2rem; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; line-height: 1.55; border-radius: var(--radius); background: var(--code-bg); }
 pre > code { font-size: 1em; }
@@ -896,3 +896,19 @@ dialog.settings .set-missing { margin: -4px 0 0 178px; font-family: var(--font-u
 dialog.settings .set-sample { margin: 4px 0 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px;
   font: var(--text)/var(--leading) var(--font-read); color: var(--fg); background: var(--bg); }
 dialog.settings .set-sample code { font-family: var(--font-mono); font-size: 0.84em; }
+
+/* Task 88: detailed settings (reading.ts sets the variables and classes on <html>). */
+.md-doc { letter-spacing: var(--tracking, normal); }
+pre { tab-size: var(--tab, 8); }
+.md-doc img { max-width: min(100%, var(--img-max, 100%)); }
+html.read-ligatures :is(code, pre) { font-variant-ligatures: normal; }
+html.read-indent .md-doc p { text-indent: 2em; }
+html.read-indent .md-doc :is(li, td, th, blockquote, .markdown-alert) p { text-indent: 0; }
+html.read-justify .md-doc p { text-align: justify; }
+html.links-hover .md-doc a:not(:hover, :focus-visible) { text-decoration-line: none; }
+html.no-autospace body { text-autospace: no-autospace; text-spacing-trim: space-all; }
+html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+dialog.settings .set-detailed { border-top: 1px solid var(--rule); padding-top: 10px; }
+dialog.settings .set-detailed summary { cursor: pointer; font: 600 13px var(--font-ui); color: var(--muted); padding: 4px 0; }
+dialog.settings .set-detailed[open] { display: flex; flex-direction: column; gap: 12px; }
+dialog.settings .set-control > input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
