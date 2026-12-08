@@ -1,26 +1,26 @@
-# Showing an agent's documents in Sumi
+# Showing an agent's documents in SumiMD
 
-*Sumi was called MdViewerr until 2026-12-07; the program file is still `MdViewerr.exe` and its data folder
+*SumiMD was called MdViewerr until 2026-12-07, then Sumi; the program file is still `MdViewerr.exe` and its data folder
 `%LOCALAPPDATA%\MdViewerr`, so existing scripts keep working.*
 
-Sumi is a reader for Markdown that an AI agent (Claude Code, Codex, Cursor, …) writes. It needs no plugin or
+SumiMD is a reader for Markdown that an AI agent (Claude Code, Codex, Cursor, …) writes. It needs no plugin or
 server: it watches the files it has open, and the folder around them.
 
 ## Let the agent open a document for you
 
-Sumi keeps **one window**: running `MdViewerr.exe <file>` while it's open adds the file as a tab in that window
+SumiMD keeps **one window**: running `MdViewerr.exe <file>` while it's open adds the file as a tab in that window
 and brings it to the front (the second launch exits at once). So an agent can show you its plan the moment it writes it.
 
-Add something like this to the project's `CLAUDE.md` / `AGENTS.md` (adjust the path to where Sumi is):
+Add something like this to the project's `CLAUDE.md` / `AGENTS.md` (adjust the path to where SumiMD is):
 
 ```markdown
 ## Showing documents to me
 When you create or substantially change a Markdown document I should read (a plan, a design note, a report),
-open it for me with Sumi — don't paste it into the chat:
+open it for me with SumiMD — don't paste it into the chat:
 
     & "C:\Tools\MdViewerr\MdViewerr.exe" "<absolute path to the .md file>"
 
-Sumi shows me what changed since I last read the file, so you don't need to summarise your edits.
+SumiMD shows me what changed since I last read the file, so you don't need to summarise your edits.
 ```
 
 ## What you see when the agent writes
@@ -36,4 +36,4 @@ Sumi shows me what changed since I last read the file, so you don't need to summ
 - **Answering back:** comment on blocks (Ctrl+Shift+A) and *Copy as prompt*, or *Copy changes* for a summary of the
   whole review — then paste it to the agent.
 
-Sumi never writes your files, and nothing leaves your computer (docs/PRIVACY.md).
+SumiMD never writes your files, and nothing leaves your computer (docs/PRIVACY.md).

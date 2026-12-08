@@ -34,7 +34,7 @@
 		<MauiXamlInflator>SourceGen</MauiXamlInflator>
 
 		<!-- Display name -->
-		<ApplicationTitle>Sumi</ApplicationTitle>
+		<ApplicationTitle>SumiMD</ApplicationTitle>
 
 		<!-- App Identifier -->
 		<ApplicationId>com.companyname.mdviewerr</ApplicationId>

@@ -66,7 +66,7 @@ describe('missing images', () => {
     fail('https://mdv-local.example/i?b=x&h=..%2Fpics%2Fa.png');
     expect(document.querySelector('.img-missing code')!.textContent).toBe('../pics/a.png');
     fail('https://example.com/<b>x</b>.png');
-    expect(document.querySelector('.img-missing .img-blocked-why')!.textContent).toBe('Web image — not loaded (Sumi works offline)');
+    expect(document.querySelector('.img-missing .img-blocked-why')!.textContent).toBe('Web image — not loaded (SumiMD works offline)');
     expect(document.querySelector('.img-missing b')).toBeNull();
   });
 

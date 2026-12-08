@@ -92,7 +92,7 @@ public partial class MainPage
 		// Task 60: help you can find — every shortcut on one sheet (the page's, so it works without a document), and About.
 		_menu.Add(Command("Keyboard shortcuts", (_, _) => { if (_engineReady) Web.SendRawMessage(Bridge.BridgeJson.Serialize(new Bridge.HelpRequest())); },
 			KeyboardAcceleratorModifiers.None, "F1"));
-		_menu.Add(Command("About Sumi", (_, _) => _ = AboutAsync()));
+		_menu.Add(Command("About SumiMD", (_, _) => _ = AboutAsync()));
 		// Task 77: the language, each named in itself; "Language" stays readable to someone stuck in the wrong one.
 		var language = new MenuFlyoutSubItem { Text = L.Lang == "en" ? "Language" : L.T("Language") + " (Language)" };
 		foreach (var lang in L.Languages)
@@ -124,8 +124,8 @@ public partial class MainPage
 	}
 
 	/// <summary>⋯ > About (Task 60): what this is, its version, and the privacy promise in one sentence.</summary>
-	Task AboutAsync() => DisplayAlertAsync(L.T("About Sumi"),
-		$"Sumi {AppInfo.Current.VersionString}\n\n" + L.T("A reader for Markdown files.") + "\n\n" +
+	Task AboutAsync() => DisplayAlertAsync(L.T("About SumiMD"),
+		$"SumiMD {AppInfo.Current.VersionString}\n\n" + L.T("A reader for Markdown files.") + "\n\n" +
 		L.T("It works offline: nothing you open leaves this computer, and it never connects to the internet. What it remembers (recent files, what you last read, your comments) stays in this Windows account.") +
 		"\n\n" + L.T("Keyboard shortcuts: F1."), L.T("OK"));
 
@@ -175,7 +175,7 @@ public partial class MainPage
 
 		_titleBar = new TitleBar
 		{
-			Title = "Sumi",
+			Title = "SumiMD",
 			HeightRequest = 44,
 			// Left, where every desktop app keeps its File menu (the user's call): menu first, then Open, then the title.
 			LeadingContent = new HorizontalStackLayout { Spacing = 2, Padding = new Thickness(4, 0, 8, 0), Children = { more, open } },
@@ -207,7 +207,7 @@ public partial class MainPage
 		if (Window is null) return;
 		// Task 50: the encoding shows only when it isn't UTF-8 ("notes.md · Big5"); there's no status bar since Task 25b.
 		var name = Active is { } a ? Path.GetFileName(a.Doc.Path) + (a.Doc.Encoding is { } enc ? $" · {enc}" : "") : "";
-		Window.Title = name.Length > 0 ? $"{name} — Sumi" : "Sumi"; // Task 80
+		Window.Title = name.Length > 0 ? $"{name} — SumiMD" : "SumiMD"; // Task 80
 		if (_titleBar is not null) _titleBar.Subtitle = name;
 	}
 }

@@ -17,9 +17,9 @@ public static class DocumentLoader
 	/// <summary>Why a file couldn't be opened, in words a beginner understands (Task 54) — never the runtime's own text alone.</summary>
 	public static string Explain(Exception e) => e switch
 	{
-		NotTextException => L.T("This doesn't look like a text file. Sumi opens Markdown and plain text files."),
+		NotTextException => L.T("This doesn't look like a text file. SumiMD opens Markdown and plain text files."),
 		FileNotFoundException or DirectoryNotFoundException => L.T("This file isn't there any more. It may have been moved, renamed or deleted."),
-		UnauthorizedAccessException => L.T("Windows didn't let Sumi read this file."),
+		UnauthorizedAccessException => L.T("Windows didn't let SumiMD read this file."),
 		IOException io when (io.HResult & 0xFFFF) is 32 or 33 => L.T("Another program is using this file. Try again in a moment."), // sharing / lock violation
 		_ => L.T("The file couldn't be read. ({reason})", ("reason", e.Message)),
 	};

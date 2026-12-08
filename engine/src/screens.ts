@@ -50,10 +50,10 @@ export function welcomeScreen(recent: RecentEntry[]): HTMLElement {
   const logo = el('span', 'welcome-mark');
   logo.innerHTML = MARK_SVG; // static, ours
   const mark = el('h1', 'wordmark');
-  mark.setAttribute('aria-label', 'Sumi');
+  mark.setAttribute('aria-label', 'SumiMD');
   const i = el('span', 'wordmark-i', 'ı');
   i.append(el('span', 'wordmark-dot'));
-  mark.append(el('span', 'wordmark-sum', 'Sum'), i);
+  mark.append(el('span', 'wordmark-sum', 'Sum'), i, el('span', 'wordmark-md', 'MD')); // the user, 2026-12-08: SumiMD
   mark.querySelectorAll('span').forEach((s) => s.setAttribute('aria-hidden', 'true'));
   const words = el('div', 'welcome-words');
   words.append(mark, el('p', 'wordmark-tagline', t('Ink · the review reader')));

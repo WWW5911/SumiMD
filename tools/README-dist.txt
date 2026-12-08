@@ -1,4 +1,4 @@
-Sumi — a Markdown reader for reviewing changes (Windows)
+SumiMD — a Markdown reader for reviewing changes (Windows)
 
 Run:      MdViewerr.exe   (the program file keeps the app's first name)
 Open:     Ctrl+O · drag a .md file onto the window · or "Open with" → MdViewerr.exe

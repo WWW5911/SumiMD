@@ -199,7 +199,7 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
     row('autospace', t('Space between Chinese / Japanese and Latin'), check()),
     row('motion', t('Animations'), check()));
   const missing = h(doc, 'p', { className: 'hint set-missing' });
-  const sample = h(doc, 'p', { className: 'set-sample' }, 'Sumi 眉批 — The quick brown fox, 永和九年，岁在癸丑。', h(doc, 'code', {}, ' const x = 1;'));
+  const sample = h(doc, 'p', { className: 'set-sample' }, 'SumiMD 眉批 — The quick brown fox, 永和九年，岁在癸丑。', h(doc, 'code', {}, ' const x = 1;'));
   form.append(
     h(doc, 'h2', {}, t('Settings')),
     ...(styles.length ? [h(doc, 'div', { className: 'row set-style-row' }, h(doc, 'span', { className: 'row-label' }, t('Style')),

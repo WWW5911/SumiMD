@@ -85,7 +85,7 @@ export function bindMissingImages(doc: Document = document): void {
     box.setAttribute('role', 'img');
     const why = doc.createElement('span');
     why.className = 'img-blocked-why';
-    why.textContent = ours ? t('Image not found') : t('Web image — not loaded (Sumi works offline)');
+    why.textContent = ours ? t('Image not found') : t('Web image — not loaded (SumiMD works offline)');
     const path = doc.createElement('code');
     path.textContent = name; // text, never markup
     box.setAttribute('aria-label', img.alt ? t('{alt}: {why} — {name}', { alt: img.alt, why: why.textContent ?? '', name }) : t('{why} — {name}', { why: why.textContent ?? '', name }));

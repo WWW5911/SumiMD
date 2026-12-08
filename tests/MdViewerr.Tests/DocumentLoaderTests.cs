@@ -131,7 +131,7 @@ public sealed class DocumentLoaderTests : IDisposable
 			var locked = await Assert.ThrowsAnyAsync<IOException>(() => DocumentLoader.ReadAsync(_path));
 			Assert.Equal("Another program is using this file. Try again in a moment.", DocumentLoader.Explain(locked));
 		}
-		Assert.Equal("Windows didn't let Sumi read this file.", DocumentLoader.Explain(new UnauthorizedAccessException("Access denied.")));
+		Assert.Equal("Windows didn't let SumiMD read this file.", DocumentLoader.Explain(new UnauthorizedAccessException("Access denied.")));
 		Assert.Equal("The file couldn't be read. (disk on fire)", DocumentLoader.Explain(new IOException("disk on fire")));
 	}
 

@@ -46,7 +46,7 @@ public partial class MainPage : ContentPage
 		Platforms.Windows.WebViewGuard.Attach(Web,
 			files => MainThread.BeginInvokeOnMainThread(async () =>
 			{
-				if (files.Count == 0) Notify(L.T("Sumi opens Markdown files (.md, .markdown, .txt).")); // Task 55: never a silent drop
+				if (files.Count == 0) Notify(L.T("SumiMD opens Markdown files (.md, .markdown, .txt).")); // Task 55: never a silent drop
 				foreach (var f in files) await OpenFileAsync(f); // each in its own tab; the last one in front
 			}),
 			state => { if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new DragMessage(state, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))); },
@@ -530,7 +530,7 @@ public partial class MainPage : ContentPage
 
 	async Task ClearReviewHistoryAsync()
 	{
-		if (await DisplayAlertAsync(L.T("Forget what you've read?"), L.T("Sumi forgets what you last read in every file (kept only on this computer). Changes will show again from the next time you read a file."), L.T("Clear"), L.T("Cancel")))
+		if (await DisplayAlertAsync(L.T("Forget what you've read?"), L.T("SumiMD forgets what you last read in every file (kept only on this computer). Changes will show again from the next time you read a file."), L.T("Clear"), L.T("Cancel")))
 		{
 			_review.Clear();
 			Interlocked.Increment(ref _relatedGen);
@@ -767,7 +767,7 @@ public partial class MainPage : ContentPage
 					else
 					{
 						lock (_offeredFolders) _offeredFolders.Add(t.Path);
-						Notify(L.T("{name} isn't a Markdown file, so Sumi doesn't open it.", ("name", name)), L.T("Show in folder"), t.Path);
+						Notify(L.T("{name} isn't a Markdown file, so SumiMD doesn't open it.", ("name", name)), L.T("Show in folder"), t.Path);
 					}
 				});
 				break;
@@ -847,7 +847,7 @@ public partial class MainPage : ContentPage
 						_migrationTold = true;
 						var data = Services.DataFolder.Current.Path;
 						lock (_offeredFolders) _offeredFolders.Add(data);
-						Notify(L.T("Your recent files and reading history were copied into Sumi's folder ({path}). The old copy stays where it was.", ("path", data)), L.T("Show in folder"), data);
+						Notify(L.T("Your recent files and reading history were copied into SumiMD's folder ({path}). The old copy stays where it was.", ("path", data)), L.T("Show in folder"), data);
 					}
 #endif
 				});
