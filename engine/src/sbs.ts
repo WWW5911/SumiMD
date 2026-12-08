@@ -52,9 +52,15 @@ let current: { box: HTMLElement; list?: ChangeList; rowFor: (c: Change) => HTMLE
 /** Bring a row to the top of the view (both columns: they're one grid) and flash it. */
 function show(box: HTMLElement, row: HTMLElement): void {
   const head = box.querySelector<HTMLElement>('.sbs-head')?.offsetHeight ?? 0;
-  const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - head - 8;
-  const smooth = !box.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  box.scrollTo?.({ top, behavior: smooth ? 'smooth' : 'auto' });
+  const top = () => row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - head - 8;
+  const win = box.ownerDocument.defaultView;
+  const smooth = !win?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  box.scrollTo?.({ top: top(), behavior: smooth ? 'smooth' : 'auto' });
+  // Blocks off screen are laid out lazily (content-visibility): their heights were estimates, so land exactly once
+  // the glide ends (as Task 79's jumps do).
+  const land = () => { box.removeEventListener('scrollend', land); const t = top(); if (Math.abs(t - box.scrollTop) > 2) box.scrollTo?.({ top: t }); };
+  box.addEventListener('scrollend', land);
+  win?.setTimeout(() => box.removeEventListener('scrollend', land), 1500);
   row.classList.remove('change-flash');
   void row.offsetWidth;
   row.classList.add('change-flash');

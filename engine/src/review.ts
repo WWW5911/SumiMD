@@ -223,6 +223,7 @@ function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, li
   text.title = t(LEGEND); // Task 74: what each mark means, by shape
   const button = doc.createElement('button');
   button.type = 'button';
+  button.className = 'review-mark-read'; // Task 85: the "All changes seen" notice presses it
   button.textContent = t('Mark as read');
   button.title = t('I\u2019ve read this: next time, changes are shown from this version'); // Task 61: says what happens
   button.addEventListener('click', () => { read(); postEvent('review-read', path); });

@@ -2407,8 +2407,51 @@ Check 'sbs-list-84' {
     $null = Js $app 'document.querySelector(".sbs-list-toggle").click(); true'
     $shown = Js $app 'getComputedStyle(document.querySelector(".sbs-changes")).display !== "none" && getComputedStyle(document.querySelector(".sbs-grid")).marginRight === "0px"'
     Assert ($n.off -and $shown) "narrow: hidden first ($($n.off)), then over the columns ($shown)"
-    "$($sbsList.Split('","').Count) changes listed as in the document; a click brings its row to the top ($top px), Shift+F7 steps back, the tick is shared; narrow: hidden, then over the columns"
+    "$([regex]::Matches($sbsList, '","').Count + 1) changes listed as in the document; a click brings its row to the top ($top px), Shift+F7 steps back, the tick is shared; narrow: hidden, then over the columns"
   } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); localStorage.removeItem("mdv.sbs.list"); true'; Stop-App $app }
+}
+Check 'tick-next-85' {
+  # Task 85: ticking a change moves on — to the next change not yet seen (skipping seen ones), its ✓ focused so Space
+  # walks the review; unticking stays; the last tick offers Mark as read; the same inside side by side.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $fill = (1..12 | ForEach-Object { "Filler paragraph $_ keeps the changes apart on screen." }) -join "`n`n"
+  $v1 = "# Ticks`n`nOne.`n`n$fill`n`nTwo.`n`n$fill`n`nThree.`n`n$fill`n`nFour.`n`n$fill`n"
+  $v2 = $v1.Replace("One.", "One changed.").Replace("Two.", "Two changed.").Replace("Three.", "Three changed.").Replace("Four.", "Four changed.")
+  [IO.File]::WriteAllText("$Run\tick85.md", $v1, $utf8)
+  $app = Start-App $Exe $Run "$Run\tick85.md"
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    if (Js $app 'document.querySelector("nav.related").hidden') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+f' }
+    Start-Sleep -Milliseconds 700
+    [IO.File]::WriteAllText("$Run\tick85.md", $v2, $utf8)
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll(".rel-changes .change-seen").length') -eq 4 } 10000) "4 changes not listed"
+    $state = '(() => { const f = document.activeElement; const li = f && f.closest("li"); return JSON.stringify({ focus: li ? li.querySelector("button.change").textContent : "", seen: document.querySelectorAll(".rel-changes .change-seen[aria-pressed=true]").length, inView: [...document.querySelectorAll("#doc .review-changed")].filter((b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }).map((b) => b.textContent.trim().split(" ")[0]) }); })()'
+    $null = Js $app 'document.querySelectorAll(".rel-changes .change-seen")[0].click(); true'
+    Start-Sleep -Milliseconds 900
+    $a = (Js $app $state) | ConvertFrom-Json
+    Assert ($a.focus -like 'Two*' -and $a.seen -eq 1 -and (@($a.inView) -contains 'Two')) "after ticking One: $($a | ConvertTo-Json -Compress)"
+    $null = Invoke-Cdp $app 'key' 'space'
+    Start-Sleep -Milliseconds 900
+    $b = (Js $app $state) | ConvertFrom-Json
+    Assert ($b.focus -like 'Three*' -and $b.seen -eq 2 -and (@($b.inView) -contains 'Three')) "Space didn't walk on: $($b | ConvertTo-Json -Compress)"
+    $y = Js $app 'Math.round(scrollY)'
+    $null = Js $app 'document.querySelectorAll(".rel-changes .change-seen")[0].click(); true' # untick One: stays
+    Start-Sleep -Milliseconds 700
+    Assert ((Js $app 'Math.round(scrollY)') -eq $y) "unticking moved the page"
+    # side by side: the next unseen change's row comes up there
+    $null = Js $app '(() => { [...document.querySelectorAll(".review-bar button")].find((x) => /side by side/i.test(x.textContent)).click(); return true; })()'
+    Assert (Wait-Until { Js $app '!!document.querySelector(".sbs .sbs-changes .change-seen")' } 5000) "no list in side by side"
+
+    $null = Js $app '(() => { const t = [...document.querySelectorAll(".sbs .sbs-changes li")].find((li) => li.textContent.startsWith("Three")); t.querySelector(".change-seen").click(); return true; })()' # tick Three (unseen) → the next unseen: Four
+    Start-Sleep -Milliseconds 900
+    $s = Js $app '(() => { const s = document.querySelector(".sbs"); const head = s.querySelector(".sbs-head").getBoundingClientRect().bottom; const key = [...s.querySelectorAll(".sbs-changes button.change")].find((b) => b.textContent.startsWith("Four")).dataset.key; const row = [...s.querySelectorAll(".sbs-row[data-change]")].find((r) => r.dataset.change === key); return Math.round(row.getBoundingClientRect().top - head); })()'
+    Assert ($s -ge 0 -and $s -le 24) "side by side: the next unseen change's row isn't at the top ($s px)"at ") || !a[i + 1]?.startsWith("at ")))')"
+    $null = Invoke-Cdp $app 'key' 'escape'
+    # the last one: tick everything left → the notice
+    $null = Js $app '(() => { for (const t of document.querySelectorAll(".rel-changes .change-seen[aria-pressed=false]")) t.click(); return true; })()'
+    Assert (Wait-Until { Js $app '(() => { const n = document.querySelector(".notice"); return !!n && !n.hidden && n.textContent.includes("All changes seen") && n.querySelector(".notice-action")?.textContent === "Mark as read"; })()' } 3000) "no 'All changes seen' notice after the last tick"
+    "tick One -> Two in view, its tick focused; Space -> Three; untick stays; side by side: tick -> Four's row at the top ($s px); last tick -> 'All changes seen' + Mark as read"
+  } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
 }
 Check 'panes-resize' {
   # The user, 2026-12-07: a divider on each side panel drags its width (remembered, the column stays centred); a closed

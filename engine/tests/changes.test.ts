@@ -127,3 +127,41 @@ describe('where the changes are (Task 70)', () => {
     expect(document.querySelector('.outline a[aria-label]')!.getAttribute('aria-label')).toBe('A, 2 changes');
   });
 });
+
+describe('ticking moves on (Task 85)', () => {
+  it('a tick jumps to the next unseen change (skipping seen ones, wrapping) and focuses its ✓; unticking stays; the last one offers Mark as read', () => {
+    const now = ['# T', 'One changed.', 'Keep a.', 'Two changed.', 'Keep b.', 'Three changed.', 'Keep c.', 'Four changed.'].join(String.fromCharCode(10, 10));
+    const was = ['# T', 'One.', 'Keep a.', 'Two.', 'Keep b.', 'Three.', 'Keep c.', 'Four.'].join(String.fromCharCode(10, 10));
+    const view = renderDocument(now, 'fast');
+    document.body.replaceChildren(view.root);
+    applyReview(view.root, view.blocks, was, 'p');
+    const root = view.root;
+    const list = changesIn(root);
+    expect(list).toHaveLength(4);
+    const ticked = new Set<string>([list[1].key]); // the second one already seen
+    const nav = document.createElement('nav');
+    document.body.append(nav);
+    const jumps: string[] = [];
+    let changes: ReturnType<typeof bindChanges>;
+    const paint = () => { nav.replaceChildren(changes.list((c) => jumps.push(c.key))); }; // a tick rebuilds the list, as main.ts does
+    changes = bindChanges(() => root, document, { isSeen: (k) => ticked.has(k), toggle: (k) => { if (!ticked.delete(k)) ticked.add(k); paint(); } });
+    paint();
+    const tickOf = (key: string) => [...nav.querySelectorAll<HTMLElement>('button.change')].find((b) => b.dataset.key === key)!.parentElement!.querySelector<HTMLButtonElement>('.change-seen')!;
+    tickOf(list[0].key).click();
+    expect(jumps).toEqual([list[2].key]); // the seen second one skipped
+    expect(document.activeElement).toBe(tickOf(list[2].key)); // Space walks on from here
+    tickOf(list[0].key).click(); // untick: no move
+    expect(jumps).toHaveLength(1);
+    tickOf(list[2].key).click(); // on to the fourth (still unseen)
+    expect(jumps.at(-1)).toBe(list[3].key);
+    tickOf(list[3].key).click(); // nothing after it: wraps back to the first (unticked again)
+    expect(jumps.at(-1)).toBe(list[0].key);
+    for (const c of list) if (!ticked.has(c.key) && c.key !== list[0].key) ticked.add(c.key);
+    paint();
+    tickOf(list[0].key).click(); // the last one
+    const notice = document.querySelector('.notice')!;
+    expect(notice.textContent).toContain('All changes seen');
+    expect(notice.querySelector('.notice-action')!.textContent).toBe('Mark as read');
+    expect(jumps).toHaveLength(3); // no jump after the last
+  });
+});

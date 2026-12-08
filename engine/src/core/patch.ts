@@ -30,9 +30,15 @@ export function commonBlocks(a: readonly string[], b: readonly string[]): [numbe
         const i = inA.get(b[j]);
         if (i !== undefined && i >= 0 && inB.get(b[j]) === j) anchors.push([i, j]);
       }
+      const run = longestIncreasingByOld(anchors);
+      if (!run.length) { // nothing unique to anchor on (repeated paragraphs): a plain LCS over the gap
+        pairs.push(...lcs(a, b, a0, a1, b0, b1));
+        for (let k = tail.length - 1; k >= 0; k--) pairs.push(tail[k]);
+        return;
+      }
       let pa = a0;
       let pb = b0;
-      for (const [i, j] of longestIncreasingByOld(anchors)) {
+      for (const [i, j] of run) {
         diff(pa, i, pb, j);
         pairs.push([i, j]);
         pa = i + 1;
@@ -45,6 +51,26 @@ export function commonBlocks(a: readonly string[], b: readonly string[]): [numbe
 
   diff(0, a.length, 0, b.length);
   return pairs;
+}
+
+/**
+ * Classic LCS table over a[a0..a1) × b[b0..b1). ponytail: O(n·m) memory, so only for gaps up to 1M cells (4 MB); a bigger
+ * gap with no unique block stays replaced (Myers' O(ND) if that ever matters).
+ */
+function lcs(a: readonly string[], b: readonly string[], a0: number, a1: number, b0: number, b1: number): [number, number][] {
+  const n = a1 - a0, m = b1 - b0;
+  if (n * m > 1_000_000) return [];
+  const t = new Uint32Array((n + 1) * (m + 1)); // t[i][j] = LCS of a[a0+i..), b[b0+j..)
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--)
+      t[i * (m + 1) + j] = a[a0 + i] === b[b0 + j] ? t[(i + 1) * (m + 1) + j + 1] + 1 : Math.max(t[(i + 1) * (m + 1) + j], t[i * (m + 1) + j + 1]);
+  const out: [number, number][] = [];
+  for (let i = 0, j = 0; i < n && j < m;) {
+    if (a[a0 + i] === b[b0 + j]) out.push([a0 + i++, b0 + j++]);
+    else if (t[(i + 1) * (m + 1) + j] >= t[i * (m + 1) + j + 1]) i++;
+    else j++;
+  }
+  return out;
 }
 
 /** Longest subsequence (already sorted by new index) whose old indices also increase. O(k log k). */

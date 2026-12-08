@@ -118,6 +118,12 @@ describe('commonBlocks — which blocks survive', () => {
     expect(kept(['a', 'b', 'c', 'd'], ['b', 'c', 'd', 'a'])).toEqual(['b', 'c', 'd']);
   });
 
+  it('only repeated blocks between the edits (no unique anchor) are still kept, not all replaced', () => {
+    const a = ['h', 'One', 'f1', 'f2', 'Two', 'f1', 'f2', 'Three'];
+    const b = ['h', 'One!', 'f1', 'f2', 'Two!', 'f1', 'f2', 'Three!'];
+    expect(kept(a, b)).toEqual(['h', 'f1', 'f2', 'f1', 'f2']);
+  });
+
   it('nothing in common → nothing kept', () => {
     expect(commonBlocks(['a', 'b'], ['x', 'y'])).toEqual([]);
   });

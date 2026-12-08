@@ -1,4 +1,5 @@
 import { readingY } from './spine';
+import { showNotice } from './screens';
 import { t } from './i18n';
 
 /**
@@ -89,15 +90,33 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
     if (i < 0 || !list[i].key) return;
     e.preventDefault();
     if (!seen.isSeen(list[i].key)) seen.toggle(list[i].key);
-    // The next one in document order (not "below the reading line": F7's smooth scroll may still be on its way).
-    const next = changesIn(root())[i + 1];
-    if (next) goTo(next.el);
+    // Task 85: the next unseen one in document order (not "below the reading line": F7's smooth scroll may still be on
+    // its way), wrapping; the focus stays in the document.
+    afterTick(list[i].key, (c) => goTo(c.el), null);
   });
   doc.addEventListener('keydown', (e) => {
     if (e.key !== 'F7' || e.ctrlKey || e.altKey || e.metaKey) return;
     e.preventDefault();
     step(e.shiftKey ? -1 : 1);
   });
+
+  /**
+   * Task 85: after a tick, the next change not yet seen after it (wrapping to the first one before it) — jumped to the
+   * way the list jumps, and, in a list, its ✓ focused so Space walks on. None left: a notice offering Mark as read.
+   */
+  const afterTick = (key: string, jump: (c: Change) => void, scope: Element | null) => {
+    const list = changesIn(root());
+    const i = list.findIndex((c) => c.key === key);
+    const next = [...list.slice(i + 1), ...list.slice(0, Math.max(0, i))].find((c) => c.key && !seen?.isSeen(c.key));
+    if (!next) {
+      showNotice(t('All changes seen'), { label: t('Mark as read'), run: () => root()?.querySelector<HTMLElement>('.review-mark-read')?.click() }, doc);
+      return;
+    }
+    jump(next);
+    if (!scope) return;
+    const entry = [...scope.querySelectorAll<HTMLElement>('button.change')].find((b) => b.dataset.key === next.key);
+    entry?.parentElement?.querySelector<HTMLElement>('.change-seen')?.focus({ preventScroll: true });
+  };
 
   /** The entries — under their section's heading, with a ✓ each (Task 66) — jumping where `jump` says (the document
    *  here; side by side's rows in Task 84). */
@@ -139,7 +158,12 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
         tick.title = on ? t('Seen — click to show it as new again') : t('Mark this change as seen (Space, after F7)');
         tick.setAttribute('aria-label', t('Seen: {text}', { text: c.text }));
         tick.setAttribute('aria-pressed', String(on));
-        tick.addEventListener('click', () => seen.toggle(c.key));
+        tick.addEventListener('click', () => {
+          const was = seen.isSeen(c.key);
+          const scope = tick.closest('nav'); // the panel stays; its list is rebuilt by the tick
+          seen.toggle(c.key);
+          if (!was) afterTick(c.key, jump, scope); // Task 85: ticking moves on; unticking never does
+        });
         if (on) li.classList.add('seen');
         li.append(tick);
       }
