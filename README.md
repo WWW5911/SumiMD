@@ -2,46 +2,45 @@
 
 **English** · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md)
 
-**A Markdown reader for Windows that shows you what changed.** It's made for plans, specs and notes that AI agents,
-colleagues or commits keep rewriting. Open a file, let the agent work, and SumiMD marks every word it changed, live,
-while keeping your place. Math, diagrams and Chinese / Japanese typography render properly, and nothing ever leaves
-your computer.
+SumiMD is a Markdown reader for Windows. When a file changes while it is open, or since you last read it, SumiMD marks
+what changed. It is meant for documents that AI agents, other people or commits edit often. It also renders math,
+diagrams and Chinese / Japanese text, and it makes no network connections.
 
 <p align="center"><img src="docs/media/hero.gif" alt="An agent edits plan.md while it is open in SumiMD: changed words are underlined and struck, a moved paragraph is marked, the config change shows +1 −1, the other files it touched are listed, and a burst of writes settles into one review" width="100%"></p>
 
 <p align="center">
   <a href="https://apps.microsoft.com/detail/9NVDT7DMN3VJ"><b>Microsoft Store</b></a> ·
   <a href="https://github.com/WWW5911/SumiMD/releases/latest"><b>Installer / portable zip</b></a> ·
-  <a href="docs/features.md">Every feature</a> ·
+  <a href="docs/features.md">Feature list</a> ·
   <a href="docs/PRIVACY.md">Privacy</a>
 </p>
 
-## See what changed, not just the new text
+## Change review
 
-- **Live, without losing your place.** An outside edit re-renders only the blocks that changed.
-- **Changed words:** new words are underlined and old ones struck through beside them, character by character in
-  Chinese and Japanese. Code changes are marked by line (`+1 −1`), and a moved paragraph shows as a move, not a
-  deletion plus an insertion.
-- **Since you last read:** reopen a file tomorrow and you see everything that changed since you last read it.
-- **Any version:** compare with the write before (what did the *last* edit do?), any earlier version from this
-  session, or the file's last git commit or another branch.
-- **Across the folder:** *Changed files* lists the other Markdown files the agent touched; Ctrl+F7 opens the newest.
-- **While it's still writing:** a burst of writes shows a "Being written…" pill and settles into one review when the
-  writing stops.
+- When the file changes on disk, only the changed blocks are re-rendered. The scroll position stays where it was.
+- Added words are underlined and removed words are struck through next to them. Chinese and Japanese text is compared
+  per character. Code blocks are compared per line (`+1 −1`). A moved paragraph is shown as moved.
+- When you reopen a file, the changes since you last read it are marked.
+- You can compare with the previous write, any earlier version from this session, the last git commit, or another
+  branch.
+- *Changed files* lists other Markdown files in the folder that changed. Ctrl+F7 opens the most recent one.
+- During a series of quick writes, a "Being written…" label is shown. The review updates when the writes stop.
 
-## Walk the review with the keyboard
+## Keyboard review
 
-<p align="center"><img src="docs/media/walk.gif" alt="F7 steps from change to change, Space ticks each one off, Only changes folds the rest away, Side by side shows old and new text in two columns, and Compare with switches to the write before" width="100%"></p>
+<p align="center"><img src="docs/media/walk.gif" alt="F7 steps from change to change, Space marks each one as seen, Only changes hides the rest, Side by side shows old and new text in two columns, and Compare with switches to the previous write" width="100%"></p>
 
-**F7 / Shift+F7** step through the changes and **Space** ticks one off ("2 of 5 seen"). *Only changes* (Ctrl+Shift+H)
-folds the unchanged parts away, and *Side by side* lines up the old and new text. When you're done, *Mark as read*:
-the next review starts from here.
+- **F7 / Shift+F7:** next / previous change. **Space:** mark the change as seen ("2 of 5 seen").
+- **Only changes** (Ctrl+Shift+H) hides unchanged blocks. **Side by side** shows old and new text in two columns.
+- **Mark as read** makes the current version the base for the next review.
 
-**Answer back:** comment on any block (Ctrl+Shift+A), then **Copy as prompt** gives you the file name, exact line
-ranges, the quoted source and your comment, ready to paste back to the agent. *Copy changes* puts the whole review
-into text for a PR or a chat. Comments are kept beside the review data, never in your file.
+## Comments
 
-## Reads technical writing properly
+Add a comment to a block with Ctrl+Shift+A. **Copy as prompt** copies the file name, line ranges, quoted source and
+your comments as text you can paste to an agent. **Copy changes** copies the whole review as text. Comments are stored
+in SumiMD's data folder, not in the Markdown file.
+
+## Rendering
 
 <table>
   <tr>
@@ -49,84 +48,60 @@ into text for a PR or a chat. Comments are kept beside the review data, never in
     <td width="50%"><img src="docs/media/diagrams.png" alt="A Mermaid flowchart and sequence diagram in the dark theme"></td>
   </tr>
   <tr>
-    <td><b>Math:</b> KaTeX, or MathJax for full LaTeX (Ctrl+Shift+M). Equations, figures and tables are numbered and
-    cross-referenced (<code>{#eq:…}</code>, <code>@eq:…</code>).</td>
-    <td><b>Diagrams:</b> Mermaid flowcharts, sequence, class, state, Gantt and ER diagrams in light, dark and High
-    Contrast. Syntax highlighting for code, with a Copy button on each block.</td>
+    <td><b>Math:</b> KaTeX by default, MathJax as an option (Ctrl+Shift+M). Numbered equations, figures and tables with
+    cross-references (<code>{#eq:…}</code>, <code>@eq:…</code>).</td>
+    <td><b>Diagrams:</b> Mermaid (flowchart, sequence, class, state, Gantt, ER) in light, dark and High Contrast.
+    Syntax highlighting and a Copy button for code blocks.</td>
   </tr>
   <tr>
     <td><img src="docs/media/cjk.png" alt="Mixed Chinese and English text with automatic spacing and correct punctuation"></td>
     <td><img src="docs/media/vault.png" alt="An Obsidian note with wikilinks, an embedded section, a callout and the related-files panel"></td>
   </tr>
   <tr>
-    <td><b>Chinese / Japanese:</b> automatic spacing between CJK and Latin text, punctuation trimming, strict line
-    breaks, and Big5 / GB18030 / Shift-JIS detection.</td>
+    <td><b>Chinese / Japanese:</b> spacing between CJK and Latin text, punctuation compression, line-break rules, and
+    detection of Big5, GB18030 and Shift-JIS.</td>
     <td><b>Obsidian vaults (read-only):</b> wikilinks, <code>![[note#section]]</code> embeds, callouts, tags and
     backlinks.</td>
   </tr>
 </table>
 
-Also GitHub-flavoured Markdown, footnotes, front matter, alerts, task lists and definition lists, plus an outline,
-find, tabs, and files of any size.
+Also: GitHub-flavored Markdown, footnotes, front matter, alerts, task lists, definition lists, outline, find, tabs. No
+file size limit.
 
-## Make it yours
+## Appearance
 
-<p align="center"><img src="docs/media/styles.gif" alt="The ⋯ menu switches the page between the Sumi, GitHub and Book styles, Ctrl+Shift+W narrows the text to a column, and Settings shows the fonts, sizes, spacing and styles" width="80%"></p>
+<p align="center"><img src="docs/media/styles.gif" alt="The menu switches the page between the Sumi, GitHub and Book styles, Ctrl+Shift+W switches to a narrower column, and Settings shows the fonts, sizes, spacing and styles" width="80%"></p>
 
-Four built-in styles (Default, Sumi, GitHub, Book) or your own as a small JSON file. Fonts (including a separate
-Chinese / Japanese font), size, line and paragraph spacing, full width or a reading column, light or dark following
-Windows. English, 繁體中文 and 简体中文.
+- Four built-in styles (Default, Sumi, GitHub, Book). You can add your own as a JSON file.
+- Settings for font, Chinese / Japanese font, text size, line spacing, paragraph spacing, and full width or column.
+- Light and dark themes, following Windows by default.
+- Interface languages: English, Traditional Chinese, Simplified Chinese.
 
 <p align="center"><img src="docs/media/review-dark.png" alt="The review in the dark theme" width="80%"></p>
 
-## Share it
+## Export
 
-Print, **PDF**, standalone **HTML**, a long **PNG**, or **Word (.docx)** with native equations, all with no Pandoc.
-**Copy for Word / Outlook** keeps formulas, coloured code and tables. **Open in VS Code** (Ctrl+E) jumps to the line
-you're reading.
+Print, PDF, standalone HTML, PNG, and Word (.docx) with equations. Pandoc is not needed. **Copy for Word / Outlook**
+keeps formulas, code colors and tables. **Open in VS Code** (Ctrl+E) opens the file at the current line.
 
-## Private and safe
+## Privacy and security
 
-- **No network access, no telemetry.** Web images aren't fetched; a link opens in your browser only when you click it.
-- **Never modifies your files.** It's a reader: what it remembers (recent files, what you last read, comments) is
-  listed in [docs/PRIVACY.md](docs/PRIVACY.md), with how to clear each.
-- Every block is sanitized, behind a strict content security policy, and tested against hostile Markdown and TeX.
-- Keyboard use of every panel, screen readers, Windows High Contrast and reduced motion:
-  [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md).
+- No network connections and no telemetry. Web images are not loaded. Links open in your browser only when clicked.
+- SumiMD does not write to your Markdown files. The data it stores (recent files, read positions, comments) is listed
+  in [docs/PRIVACY.md](docs/PRIVACY.md), with instructions to clear it.
+- Rendered content is sanitized and runs under a strict content security policy.
+- Accessibility (keyboard use, screen readers, High Contrast, reduced motion): [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md).
 
 ## Install
 
-- **Microsoft Store:** [SumiMD](https://apps.microsoft.com/detail/9NVDT7DMN3VJ) (no SmartScreen warning).
-- **Installer:** `SumiMD-Setup-<version>-x64.exe` from [Releases](https://github.com/WWW5911/SumiMD/releases/latest)
-  (for you or for everyone on the PC; adds "Open with" for Markdown files).
+- **Microsoft Store:** [SumiMD](https://apps.microsoft.com/detail/9NVDT7DMN3VJ).
+- **Installer:** `SumiMD-Setup-<version>-x64.exe` from [Releases](https://github.com/WWW5911/SumiMD/releases/latest).
+  It installs for the current user or for all users, and adds "Open with" entries for Markdown files.
 - **Portable:** `MdViewerr-<version>-win-x64.zip` from [Releases](https://github.com/WWW5911/SumiMD/releases/latest).
-  Unzip and run `MdViewerr.exe`; its data stays in the `data` folder beside it.
+  Unzip and run `MdViewerr.exe`. Its data is kept in the `data` folder next to it.
 
-To open Markdown files with SumiMD by double-click: Settings > Files > *Open Markdown files with SumiMD* (the installer
-does this for you), then choose SumiMD in Windows' *Default apps*. Windows doesn't let an app make itself the default.
+To open Markdown files with SumiMD by double-click, turn on Settings > Files > *Open Markdown files with SumiMD* (the
+installer does this), then select SumiMD in Windows *Default apps*. Windows does not allow an app to set itself as the
+default.
 
-Needs Windows 10 1809 or later, x64, with the Microsoft Edge WebView2 Runtime (built into Windows 11).
-
-## Build
-
-Requirements: the .NET 10 SDK with the MAUI workload, Node.js (for the web engine), and Windows 10/11.
-
-```powershell
-dotnet build src\MdViewerr\MdViewerr.csproj -c Debug     # also builds the engine (npm ci + npm run build)
-dotnet test tests\MdViewerr.Tests                         # host tests
-cd engine; npm test                                       # engine tests
-powershell -ExecutionPolicy Bypass -File tools\e2e\run-all.ps1   # end-to-end checks against a built app
-```
-
-Packages:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\publish.ps1            # dist\MdViewerr + the portable zip
-powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1    # the installer (needs Inno Setup 6)
-powershell -ExecutionPolicy Bypass -File tools\msix\build.ps1         # the Store package (needs the Windows SDK)
-```
-
-Publishing a GitHub release (tag `v1.2.3`) builds the installer and the zip and attaches them to the release.
-
-The program file is still called `MdViewerr.exe` (the project's first name), so existing scripts and
-shortcuts keep working.
+Requirements: Windows 10 1809 or later, x64, Microsoft Edge WebView2 Runtime (included in Windows 11).
