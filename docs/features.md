@@ -27,7 +27,7 @@ cloud service.
 | Mark as read | Accepts what you've seen: the next review starts from this version. |
 | Comments → prompt | Comment on blocks (Ctrl+Shift+A), then **Copy as prompt**: file, exact line ranges, quoted source and comment for each — ready to paste back to the agent. Comments live beside the review data, never in the file; outdated ones are flagged. |
 | Copy changes | The whole review as text — sections, lines, before / after, ~~old~~ **new** — for a PR, a chat or the agent. |
-| One window | `MdViewerr.exe plan.md` while it's open adds a tab to that window: an agent can show you its document (docs/agents.md). |
+| One window | `MdViewerr.exe plan.md` while it's open adds a tab to that window: an agent can show you its document. |
 | Background tabs | An "updated" dot until you look at them. |
 
 ## 2. Reading

@@ -31,7 +31,7 @@
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
       </uap:VisualElements>
       <Extensions>
-        <!-- Agents' commands keep working: "MdViewerr.exe plan.md" from any terminal (docs/agents.md). -->
+        <!-- Agents' commands keep working: "MdViewerr.exe plan.md" from any terminal. -->
         <uap3:Extension Category="windows.appExecutionAlias" EntryPoint="Windows.FullTrustApplication">
           <uap3:AppExecutionAlias>
             <desktop:ExecutionAlias Alias="MdViewerr.exe" />

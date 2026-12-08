@@ -7,7 +7,6 @@ nothing ever leaves your computer.
 - **What it does:** [docs/features.md](docs/features.md)
 - **Privacy:** [docs/PRIVACY.md](docs/PRIVACY.md): no network access, no telemetry; what it keeps and where.
 - **Accessibility:** [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md)
-- **Showing an agent's documents in SumiMD:** [docs/agents.md](docs/agents.md)
 
 ## Install
 
