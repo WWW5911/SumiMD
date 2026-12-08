@@ -1,5 +1,7 @@
 # SumiMD
 
+**English** · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md)
+
 **A Markdown reader for Windows that shows you what changed.** It's made for plans, specs and notes that AI agents,
 colleagues or commits keep rewriting. Open a file, let the agent work, and SumiMD marks every word it changed, live,
 while keeping your place. Math, diagrams and Chinese / Japanese typography render properly, and nothing ever leaves
