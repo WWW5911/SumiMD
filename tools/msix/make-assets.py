@@ -6,7 +6,7 @@ import sys
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'installer'))
-from make_icon import page  # noqa: E402  (the document icon)
+from make_icon import page, sakura  # noqa: E402  (the document icon)
 
 PAPER, RIM, INK, NOTE = (244, 239, 228, 255), (226, 218, 203, 255), (27, 26, 23, 255), (194, 59, 34, 255)
 S = 1024  # drawing size; the SVG's 96-unit box scaled
@@ -23,7 +23,7 @@ def mark(d, ox, oy, k):
         line(30, y, e, y, 15, INK)
     d.line([(ox + 156 * k, oy + 44 * k), (ox + 156 * k, oy + 158 * k)], fill=INK, width=max(1, round(3 * k)))
     line(114, 116, 160, 116, 4, NOTE)
-    d.ellipse([ox + 163 * k, oy + 105 * k, ox + 185 * k, oy + 127 * k], fill=NOTE)
+    sakura(d, ox + 176 * k, oy + 116 * k, 15 * k, NOTE)
 
 
 def icon(size, plate=True):

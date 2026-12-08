@@ -1,12 +1,33 @@
 # Task 89: the Markdown document icon (a page with a folded corner and the Sumi mark: four ink lines, the margin
-# rule, the vermilion note). Drawn with Pillow at 1024 px and scaled down; 16 / 32 the strokes are thickened so
+# rule, the vermilion note, a cherry blossom). Drawn with Pillow at 1024 px and scaled down; 16 / 32 the strokes are thickened so
 # they still read. Writes markdown.ico (16, 24, 32, 48, 64, 256) and a preview PNG beside it.
 #   python tools/installer/make_icon.py   (tools/msix/make-assets.py imports page())
+import math
 import os
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAPER, EDGE, INK, NOTE, FOLD = (251, 250, 247, 255), (98, 93, 85, 255), (27, 26, 23, 255), (194, 59, 34, 255), (226, 221, 210, 255)
+
+
+# One petal of the blossom, pointing up, length 1: the left half (two curves from near the centre out to the tip),
+# then the notch; the right half mirrors it. The same curve as the SVG mark (src/MdViewerr/Resources/Images/sumi_mark.svg).
+HALF = [(0, -.1), (-.22, -.26), (-.46, -.58), (-.38, -.86), (-.33, -1), (-.14, -1.03), (-.09, -.96)]
+NOTCH = (0, -.84)
+
+
+def sakura(d, cx, cy, r, fill):
+    """A cherry blossom: five petals around (cx, cy), r long."""
+    def bez(p0, p1, p2, p3):
+        return [tuple((1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * e
+                      for a, b, c, e in zip(p0, p1, p2, p3)) for t in (i / 16 for i in range(17))]
+    h = HALF
+    left = bez(*h[0:4]) + bez(*h[3:7])
+    petal = left + [NOTCH] + [(-x, y) for x, y in reversed(left)]
+    for k in range(5):
+        a = k * 2 * math.pi / 5
+        d.polygon([(cx + (x * math.cos(a) - y * math.sin(a)) * r, cy + (x * math.sin(a) + y * math.cos(a)) * r)
+                   for x, y in petal], fill=fill)
 
 
 def page(size):
@@ -32,8 +53,7 @@ def page(size):
         d.line([(740, 330), (740, 800)], fill=INK, width=int(12 * bold))
     note_y = rows[2]
     d.line([(560, note_y), (700, note_y)], fill=NOTE, width=int(18 * bold))
-    r = int(46 * bold)
-    d.ellipse([760 - r + 20, note_y - r, 760 + r + 20, note_y + r], fill=NOTE)
+    sakura(d, 790, note_y, 66 * bold, NOTE)
     return im.resize((size, size), Image.LANCZOS)
 
 
