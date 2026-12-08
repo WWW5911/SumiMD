@@ -13,18 +13,35 @@ public sealed record DataFolder(string Path, bool FellBack)
 
 	/// <summary>This process's folder, decided once.</summary>
 	public static DataFolder Current => _current ??= Resolve(
-		Environment.GetEnvironmentVariable("MDV_DATA_DIR"), AppContext.BaseDirectory, Legacy());
+		Environment.GetEnvironmentVariable("MDV_DATA_DIR"), AppContext.BaseDirectory, Legacy(),
+		PackageState(AppContext.BaseDirectory, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
 
 	/// <summary>Where every version up to Task 88 kept its data (and the fallback). MDV_LEGACY_DIR: tests only — the
 	/// portable check migrates from a folder of its own, never the user's.</summary>
 	public static string Legacy() => Environment.GetEnvironmentVariable("MDV_LEGACY_DIR") is { Length: > 0 } dir ? dir
 		: System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MdViewerr");
 
-	public static DataFolder Resolve(string? env, string installDir, string legacy)
+	public static DataFolder Resolve(string? env, string installDir, string legacy, string? packageState = null)
 	{
 		if (!string.IsNullOrEmpty(env)) return new(env, false);
+		if (packageState is not null) return new(packageState, true);
 		var portable = System.IO.Path.Combine(installDir, "data");
 		return Writable(portable) ? new(portable, false) : new(legacy, true);
+	}
+
+	/// <summary>
+	/// Task 90: installed from the Store (MSIX) the install folder is read-only and %LOCALAPPDATA% is virtualised, so
+	/// the data goes to the package's own LocalState — the real path, shown as it is. Recognised by where Windows puts
+	/// packages: <c>…\WindowsApps\&lt;Name&gt;_&lt;Version&gt;_&lt;Arch&gt;_&lt;Resource&gt;_&lt;PublisherId&gt;\</c> →
+	/// <c>%LOCALAPPDATA%\Packages\&lt;Name&gt;_&lt;PublisherId&gt;\LocalState</c>. Null when not packaged.
+	/// </summary>
+	public static string? PackageState(string installDir, string localAppData)
+	{
+		var dir = new DirectoryInfo(installDir.TrimEnd('\\', '/'));
+		if (!string.Equals(dir.Parent?.Name, "WindowsApps", StringComparison.OrdinalIgnoreCase)) return null;
+		var parts = dir.Name.Split('_');
+		return parts.Length == 5 && parts[0].Length > 0 && parts[4].Length > 0
+			? System.IO.Path.Combine(localAppData, "Packages", $"{parts[0]}_{parts[4]}", "LocalState") : null;
 	}
 
 	static bool Writable(string dir)

@@ -23,6 +23,9 @@ open it for me with SumiMD — don't paste it into the chat:
 SumiMD shows me what changed since I last read the file, so you don't need to summarise your edits.
 ```
 
+Installed from the Microsoft Store (SumiMD), the command is just `MdViewerr.exe "<file>"`: the package registers
+`MdViewerr.exe` as an app execution alias, so it runs from any terminal without a path.
+
 ## What you see when the agent writes
 
 - **Live:** the document re-renders as the agent writes; changed words are marked, removed ones struck, moved paragraphs

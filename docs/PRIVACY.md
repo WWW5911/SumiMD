@@ -11,6 +11,10 @@ Everything lives in one folder: **`data` beside `MdViewerr.exe`**, in the folder
 folder can't be written (for example under `C:\Program Files`, or on a read-only share), SumiMD uses
 `%LOCALAPPDATA%\MdViewerr` instead (the folder keeps the app's first name). Tests use `MDV_DATA_DIR`.
 
+Installed from the Microsoft Store (as SumiMD), the program's folder is read-only, so the data lives in the
+package's own folder, `%LOCALAPPDATA%\Packages\<SumiMD package>\LocalState`; Windows deletes it when you uninstall
+the app. The Store version connects to nothing either — the Store, not the app, handles updates.
+
 **The data travels with the folder.** Copy or zip SumiMD's folder and the copy carries your recent files, your
 reading history (the last-read text of documents) and your comments with it. Delete `data` to start fresh; give
 someone a copy of SumiMD without its `data` folder. Two unzipped copies are two separate apps, each with its own data

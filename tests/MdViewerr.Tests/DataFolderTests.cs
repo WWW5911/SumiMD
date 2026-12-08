@@ -39,6 +39,19 @@ public sealed class DataFolderTests : IDisposable
 	}
 
 	[Fact]
+	public void StorePackageKeepsDataInItsLocalState() // Task 90
+	{
+		var local = @"C:\Users\u\AppData\Local";
+		var state = DataFolder.PackageState(@"C:\Program Files\WindowsApps\12345Pub.SumiMD_1.0.0.0_x64__8wekyb3d8bbwe\", local);
+		Assert.Equal(@"C:\Users\u\AppData\Local\Packages\12345Pub.SumiMD_8wekyb3d8bbwe\LocalState", state);
+		Assert.Null(DataFolder.PackageState(_root, local)); // unzipped: not a package
+		Assert.Null(DataFolder.PackageState(@"C:\Program Files\WindowsApps\Odd_Name", local));
+		var d = DataFolder.Resolve(null, _root, @"C:\legacy", state);
+		Assert.Equal((state, true), (d.Path, d.FellBack));
+		Assert.Equal(@"C:\x", DataFolder.Resolve(@"C:\x", _root, @"C:\legacy", state).Path); // tests still win
+	}
+
+	[Fact]
 	public void MigratesOnceByCopyingAndSkipsCaches()
 	{
 		var from = Path.Combine(_root, "old");
