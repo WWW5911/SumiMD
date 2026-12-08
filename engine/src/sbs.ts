@@ -1,3 +1,4 @@
+import type { Change } from './changes';
 import { renderDiagrams } from './core/render/diagram';
 import { parseBlocks, renderBlocks } from './core';
 import type { Block } from './core/blocks';
@@ -37,12 +38,65 @@ export function rowsOf(old: Block[], now: Block[]): Array<[number | null, number
 }
 
 export function closeSideBySide(doc: Document = document): void {
+  current = null;
   doc.querySelector('.sbs')?.remove();
   doc.body.classList.remove('with-sbs');
 }
 
+/** Task 84: the change list's entries for this view (changes.ts builds them; side by side says where a click goes). */
+export type ChangeList = (jump: (c: Change) => void) => HTMLElement;
+const LIST_KEY = 'mdv.sbs.list';
+/** The open view's change list: rebuilt when a tick changes (main.ts), stepped with F7 / Shift+F7. */
+let current: { box: HTMLElement; list?: ChangeList; rowFor: (c: Change) => HTMLElement | undefined } | null = null;
+
+/** Bring a row to the top of the view (both columns: they're one grid) and flash it. */
+function show(box: HTMLElement, row: HTMLElement): void {
+  const head = box.querySelector<HTMLElement>('.sbs-head')?.offsetHeight ?? 0;
+  const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - head - 8;
+  const smooth = !box.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  box.scrollTo?.({ top, behavior: smooth ? 'smooth' : 'auto' });
+  row.classList.remove('change-flash');
+  void row.offsetWidth;
+  row.classList.add('change-flash');
+}
+
+/** Fill (or refill) the panel: the document's changes, each jumping to its row; ones with no row are shown, inert. */
+export function refreshSideList(doc: Document = document): void {
+  if (!current?.list) return;
+  const { box, list, rowFor } = current;
+  const panel = box.querySelector<HTMLElement>('.sbs-changes');
+  if (!panel) return;
+  const scroll = panel.scrollTop;
+  const ul = list((c) => { const row = rowFor(c); if (row) show(box, row); });
+  for (const b of ul.querySelectorAll<HTMLButtonElement>('button.change')) {
+    const row = rowFor({ key: b.dataset.key ?? '' } as Change);
+    if (row) row.dataset.change = b.dataset.key ?? '';
+    else b.setAttribute('aria-disabled', 'true');
+  }
+  panel.querySelector('ul')?.remove();
+  panel.append(ul);
+  panel.scrollTop = scroll;
+  const h = panel.querySelector('h2');
+  if (h) h.textContent = t('Changes · {n}', { n: ul.querySelectorAll('button.change').length });
+  void doc;
+}
+
+/** F7 / Shift+F7 inside the view: the next / previous change's row below / above the top of the view. */
+function step(dir: 1 | -1): boolean {
+  if (!current) return false;
+  const { box } = current;
+  const rows = [...box.querySelectorAll<HTMLElement>('.sbs-row[data-change]')];
+  if (!rows.length) return true;
+  const head = (box.querySelector<HTMLElement>('.sbs-head')?.getBoundingClientRect().bottom ?? 0) + 12;
+  const tops = rows.map((r) => r.getBoundingClientRect().top);
+  let i = dir > 0 ? tops.findIndex((t) => t > head + 4) : -1;
+  if (dir < 0) for (let k = tops.length - 1; k >= 0 && i < 0; k--) if (tops[k] < head - 4) i = k;
+  show(box, rows[i >= 0 ? i : dir > 0 ? 0 : rows.length - 1]);
+  return true;
+}
+
 /** Open (or rebuild) the side-by-side layer for a document compared with `baseline`. */
-export function openSideBySide(baseline: string, markdown: string, title: string, base: string | undefined, doc: Document = document): HTMLElement {
+export function openSideBySide(baseline: string, markdown: string, title: string, base: string | undefined, doc: Document = document, list?: ChangeList): HTMLElement {
   closeSideBySide(doc);
   const old = parseBlocks(baseline), now = parseBlocks(markdown);
   const left = [...renderBlocks(old, 'fast', base).children].map(strip);
@@ -66,9 +120,14 @@ export function openSideBySide(baseline: string, markdown: string, title: string
   head.append(was, is, close);
   const grid = doc.createElement('div');
   grid.className = 'sbs-grid';
+  const byNow = new Map<string, HTMLElement>(), byOld = new Map<string, HTMLElement>();
   for (const [l, r, kind] of rowsOf(old, now)) {
     const row = doc.createElement('div');
     row.className = `sbs-row sbs-${kind}`;
+    if (kind !== 'same') { // Task 84: which change this row shows (content keys, as review.ts gives them)
+      if (r !== null && !byNow.has(now[r].key)) byNow.set(now[r].key, row);
+      if (l !== null && !byOld.has(old[l].key)) byOld.set(old[l].key, row);
+    }
     const cell = (el: Element | undefined, side: string) => {
       const c = doc.createElement('div');
       c.className = `sbs-cell sbs-${side}`;
@@ -85,6 +144,48 @@ export function openSideBySide(baseline: string, markdown: string, title: string
     grid.append(row);
   }
   box.append(head, grid);
+  // Task 84: the change list at the side — the document's entries (same order, counts and ticks), each to its row.
+  // A removal's key is "-" + the removed blocks' keys; a moved block shows here as added at its new place.
+  // Block keys are the blocks' source text (spaces and all): a removal's key starts with its first removed block's.
+  const rowFor = (c: Change): HTMLElement | undefined => {
+    if (!c.key.startsWith('-')) return byNow.get(c.key);
+    let best: [string, HTMLElement] | undefined;
+    for (const [k, row] of byOld) if ((c.key === `-${k}` || c.key.startsWith(`-${k} `)) && (!best || k.length > best[0].length)) best = [k, row];
+    return best?.[1];
+  };
+  if (list) {
+    const panel = doc.createElement('nav');
+    panel.className = 'sbs-changes';
+    panel.setAttribute('aria-label', t('Changes'));
+    const h = doc.createElement('h2');
+    panel.append(h);
+    const toggle = doc.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'sbs-list-toggle';
+    toggle.textContent = t('Changes');
+    toggle.title = t('Show or hide the list of changes (F7 / Shift+F7 step through them)');
+    const hidden = () => box.classList.contains('sbs-list-off');
+    if (localStorage.getItem(LIST_KEY) === '0' || doc.documentElement.classList.contains('narrow')) box.classList.add('sbs-list-off');
+    toggle.setAttribute('aria-pressed', String(!hidden()));
+    toggle.addEventListener('click', () => {
+      box.classList.toggle('sbs-list-off');
+      toggle.setAttribute('aria-pressed', String(!hidden()));
+      if (!doc.documentElement.classList.contains('narrow')) localStorage.setItem(LIST_KEY, hidden() ? '0' : '1');
+    });
+    head.insertBefore(toggle, close);
+    box.append(panel);
+    box.classList.add('sbs-with-list');
+  }
+  current = { box, list, rowFor };
+  refreshSideList(doc);
+  box.addEventListener('scroll', () => { // the current change: the last one whose row has reached the top
+    const panel = box.querySelector('.sbs-changes');
+    if (!panel) return;
+    const line = (box.querySelector<HTMLElement>('.sbs-head')?.getBoundingClientRect().bottom ?? 0) + 16;
+    let at = '';
+    for (const r of box.querySelectorAll<HTMLElement>('.sbs-row[data-change]')) if (r.getBoundingClientRect().top <= line) at = r.dataset.change ?? '';
+    for (const b of panel.querySelectorAll<HTMLElement>('button.change')) b.classList.toggle('current', !!at && b.dataset.key === at);
+  }, { passive: true });
   doc.body.append(box);
   doc.body.classList.add('with-sbs');
   close.focus();
@@ -93,6 +194,11 @@ export function openSideBySide(baseline: string, markdown: string, title: string
 }
 
 export function bindSideBySide(doc: Document = document): void {
+  // Task 84: F7 / Shift+F7 step through the comparison while it's open (before the document's own F7 handler).
+  doc.addEventListener('keydown', (e) => {
+    if (e.key !== 'F7' || e.ctrlKey || e.altKey || e.metaKey || !doc.querySelector('.sbs')) return;
+    if (step(e.shiftKey ? -1 : 1)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
   doc.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && doc.querySelector('.sbs')) { e.preventDefault(); closeSideBySide(doc); }
   });

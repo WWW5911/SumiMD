@@ -2361,6 +2361,55 @@ Check 'mathjax-83' {
     "$($r.n) formulas: glyphs drawn, MathML present and visually hidden, 0 errors (MathJax 4)"
   } finally { $null = Js $app 'localStorage.removeItem("mdv.math"); true'; Stop-App $app }
 }
+Check 'sbs-list-84' {
+  # Task 84: side by side covers the document's change list, so it carries its own: the same entries (order, count),
+  # a click brings that change's row to the top of both columns, F7 steps through the comparison, a tick there is the
+  # tick in the document's list; in a narrow window the list starts hidden and opens over the columns.
+  Add-Type -Namespace E2E -Name Win84 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);' -ErrorAction SilentlyContinue
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $paras = (1..30 | ForEach-Object { "Paragraph $_ about the export and its schedule for the team." })
+  $v1 = "# Plan`n`n" + ($paras -join "`n`n") + "`n"
+  $v2p = $paras.Clone(); $v2p[3] = "Paragraph 4 about the nightly export and its schedule for the team."; $v2p[14] = $null; $v2p[26] = "Paragraph 27 rewritten for the queue."
+  $v2 = "# Plan`n`n" + (($v2p | Where-Object { $_ }) -join "`n`n") + "`n`nA new closing line.`n"
+  [IO.File]::WriteAllText("$Run\sbs84.md", $v1, $utf8)
+  $app = Start-App $Exe $Run "$Run\sbs84.md"
+  try {
+    [E2E.Win84]::SetWindowPos($app.Process.MainWindowHandle, [IntPtr]::Zero, 40, 40, 1800, 1000, 0x0044) | Out-Null
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    if (Js $app 'document.querySelector("nav.related").hidden') { $null = Invoke-Cdp $app 'key' 'ctrl+shift+f' }
+    Start-Sleep -Milliseconds 700
+    [IO.File]::WriteAllText("$Run\sbs84.md", $v2, $utf8)
+    Assert (Wait-Until { Js $app '!!document.querySelector(".rel-changes button.change")' } 10000) "no review"
+    $docList = Js $app 'JSON.stringify([...document.querySelectorAll(".rel-changes button.change")].map((b) => b.textContent))'
+    $null = Js $app '(() => { [...document.querySelectorAll(".review-bar button")].find((x) => /side by side/i.test(x.textContent)).click(); return true; })()'
+    Assert (Wait-Until { Js $app '!!document.querySelector(".sbs .sbs-changes button.change")' } 5000) "side by side has no change list"
+    $sbsList = Js $app 'JSON.stringify([...document.querySelectorAll(".sbs .sbs-changes button.change")].map((b) => b.textContent))'
+    Assert ($sbsList -eq $docList) "lists differ: doc $docList / side by side $sbsList"
+    Assert ((Js $app '[...document.querySelectorAll(".sbs .sbs-changes button.change")].every((b) => !b.hasAttribute("aria-disabled"))') -eq $true) "a change has no row"
+    $null = Js $app '(() => { [...document.querySelectorAll(".sbs .sbs-changes button.change")][1].click(); return true; })()'
+    Start-Sleep -Milliseconds 900
+    $top = Js $app '(() => { const s = document.querySelector(".sbs"); const head = s.querySelector(".sbs-head").getBoundingClientRect().bottom; const key = [...s.querySelectorAll(".sbs-changes button.change")][1].dataset.key; const row = [...s.querySelectorAll(".sbs-row[data-change]")].find((r) => r.dataset.change === key); return Math.round(row.getBoundingClientRect().top - head); })()'
+    Assert ($top -ge 0 -and $top -le 24) "the clicked change's row isn't at the top of the view ($top px below the header)"
+    $before = Js $app 'document.querySelector(".sbs").scrollTop'
+    $null = Invoke-Cdp $app 'key' 'shift+f7'
+    Start-Sleep -Milliseconds 900
+    Assert ((Js $app 'document.querySelector(".sbs").scrollTop') -lt $before) "Shift+F7 didn't step back inside side by side"
+    $null = Js $app '(() => { document.querySelector(".sbs .sbs-changes .change-seen").click(); return true; })()'
+    Start-Sleep -Milliseconds 300
+    Assert ((Js $app 'document.querySelector(".rel-changes .change-seen").getAttribute("aria-pressed") + "/" + document.querySelector(".sbs .sbs-changes .change-seen").getAttribute("aria-pressed")') -eq 'true/true') "the tick isn't shared with the document's list"
+    $null = Invoke-Cdp $app 'key' 'escape'
+    # narrow: the list starts hidden, opens over the columns
+    [E2E.Win84]::SetWindowPos($app.Process.MainWindowHandle, [IntPtr]::Zero, 40, 40, 900, 900, 0x0044) | Out-Null
+    Assert (Wait-Until { (Js $app 'document.documentElement.classList.contains("narrow")') -eq $true } 4000) "900 px is not narrow"
+    $null = Js $app '(() => { [...document.querySelectorAll(".review-bar button")].find((x) => /side by side/i.test(x.textContent)).click(); return true; })()'
+    Assert (Wait-Until { Js $app '!!document.querySelector(".sbs")' } 4000) "side by side didn't reopen"
+    $n = (Js $app 'JSON.stringify({ off: document.querySelector(".sbs").classList.contains("sbs-list-off"), margin: getComputedStyle(document.querySelector(".sbs-grid")).marginRight })') | ConvertFrom-Json
+    $null = Js $app 'document.querySelector(".sbs-list-toggle").click(); true'
+    $shown = Js $app 'getComputedStyle(document.querySelector(".sbs-changes")).display !== "none" && getComputedStyle(document.querySelector(".sbs-grid")).marginRight === "0px"'
+    Assert ($n.off -and $shown) "narrow: hidden first ($($n.off)), then over the columns ($shown)"
+    "$($sbsList.Split('","').Count) changes listed as in the document; a click brings its row to the top ($top px), Shift+F7 steps back, the tick is shared; narrow: hidden, then over the columns"
+  } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); localStorage.removeItem("mdv.sbs.list"); true'; Stop-App $app }
+}
 Check 'panes-resize' {
   # The user, 2026-12-07: a divider on each side panel drags its width (remembered, the column stays centred); a closed
   # panel's window edge shows a tab that opens it. Mouse steps go through CDP (the real cursor never moves).

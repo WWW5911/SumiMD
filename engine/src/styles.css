@@ -609,7 +609,7 @@ del.rv-del, .rv-del { text-decoration: line-through 1.5px; text-decoration-color
 li.rv-del-item { list-style-type: "−  "; }
 /* Task 71: side by side — one row per block pair, both columns scroll together. */
 .sbs { position: fixed; inset: var(--top, 0px) 0 0 0; z-index: 10; overflow: auto; background: var(--bg); }
-.sbs-head { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 1fr 1fr auto; gap: 24px; align-items: center;
+.sbs-head { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 24px; align-items: center;
   padding: 10px 24px; font: 600 12px var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted);
   background: var(--surface); border-bottom: 1px solid var(--rule); }
 .sbs-close { text-transform: none; letter-spacing: 0; font: 600 12px var(--font-ui); padding: 4px 12px; border: 0; border-radius: 6px; color: var(--bg); background: var(--accent); cursor: pointer; }
@@ -853,3 +853,32 @@ mjx-container { position: relative; }
 mjx-assistive-mml { position: absolute !important; top: 0; left: 0; clip: rect(1px, 1px, 1px, 1px); clip-path: inset(50%);
   padding: 1px 0 0 0 !important; border: 0 !important; display: block !important; width: auto !important;
   overflow: hidden !important; user-select: none; }
+
+/* Task 84: the change list inside side by side — the right panel's entries and ticks, at the view's right edge; over
+   the columns (a pop-over) in a narrow window, where it starts hidden. */
+.sbs-with-list:not(.sbs-list-off) .sbs-grid { margin-right: 280px; }
+html.narrow .sbs-with-list .sbs-grid { margin-right: 0; }
+.sbs-changes { position: fixed; top: calc(var(--top, 0px) + 46px); right: 0; bottom: 0; width: 264px; overflow: auto; box-sizing: border-box;
+  padding: 8px 12px 48px; font: 14px/22px var(--font-ui); background: var(--bg); border-left: 1px solid var(--rule); z-index: 2; }
+.sbs-list-off .sbs-changes { display: none; }
+html.narrow .sbs-changes { box-shadow: var(--shadow-pop); }
+.sbs-changes h2 { font: 600 11px/22px var(--font-ui); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0; padding: 3px 8px; }
+.sbs-changes ul { list-style: none; margin: 0; padding: 0; }
+.sbs-changes li { display: flex; align-items: center; }
+.sbs-changes li > .change { flex: 1; min-width: 0; }
+.sbs-changes li.seen > .change { opacity: 0.55; }
+.sbs-changes .rel { position: relative; display: block; width: 100%; box-sizing: border-box; padding: 3px 8px 3px 18px; text-align: left; font: inherit;
+  color: var(--fg); background: none; border: 0; border-radius: 4px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sbs-changes .rel:hover, .sbs-changes .rel:focus-visible { background: var(--code-bg); }
+.sbs-changes .rel.current { color: var(--accent); background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.sbs-changes .rel[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+.sbs-changes .change::before { content: ""; position: absolute; left: 7px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; }
+.sbs-changes .change-changed::before { background: var(--alert-warning); }
+.sbs-changes .change-added::before, .sbs-changes .change-moved::before { background: var(--alert-tip); }
+.sbs-changes .change-removed::before { background: var(--alert-caution); }
+.sbs-changes .change-removed { color: var(--muted); text-decoration: line-through; }
+.sbs-list-toggle { text-transform: none; letter-spacing: 0; font: 600 12px var(--font-ui); padding: 3px 11px; border: 1px solid var(--rule); border-radius: 6px;
+  color: var(--fg); background: none; cursor: pointer; }
+.sbs-list-toggle[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.sbs-list-toggle:hover, .sbs-list-toggle:focus-visible { background: var(--code-bg); }
+@media print { .sbs-changes, .sbs-list-toggle { display: none !important; } }

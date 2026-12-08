@@ -195,6 +195,7 @@
   "Show in folder": "在資料夾中顯示",
   "Show only the changes (fold the rest away) / everything": "只顯示變更（收合其餘部分）/ 顯示全部",
   "Show or hide related files (links, backlinks, this folder)": "顯示或隱藏相關檔案（連結、反向連結、這個資料夾）",
+  "Show or hide the list of changes (F7 / Shift+F7 step through them)": "顯示或隱藏變更清單（用 F7 / Shift+F7 逐一檢視）",
   "Show or hide the outline (the list of headings)": "顯示或隱藏大綱（標題清單）",
   "Show removed words": "顯示刪除的字",
   "Show the headings under this one": "顯示這個標題底下的標題",

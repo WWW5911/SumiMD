@@ -46,7 +46,7 @@ import { bindZoom, currentZoom, setZoom, stepZoom } from './zoom';
 import { bindHelp, showShortcuts } from './help';
 import { gitShort, versionControl, Versions, type Compare, type GitRev } from './versions';
 import { clearFolds, foldUnchanged } from './fold';
-import { bindSideBySide, closeSideBySide, openSideBySide } from './sbs';
+import { bindSideBySide, closeSideBySide, openSideBySide, refreshSideList } from './sbs';
 import { changeReport } from './report';
 import { onLang, setLang, t, tn } from './i18n';
 
@@ -209,6 +209,7 @@ const changes = bindChanges(() => active()?.root, document, {
     saveSeen(tab.path);
     paintSeen(tab.path);
     showChanges();
+    refreshSideList(); // Task 84: the same tick in side by side's list
   },
 });
 
@@ -374,7 +375,7 @@ function review(path: string): void {
     read: () => { baselines.set(path, tab.markdown); compare.delete(path); seen.delete(path); showChanges(); }, // this version is now "read"
     list: () => related.reveal(),
     only: { on: onlyChanges, toggle: toggleOnly },
-    sideBySide: () => openSideBySide(baseline, tab.markdown, sinceLabel ?? t('What you last read'), tab.base),
+    sideBySide: () => openSideBySide(baseline, tab.markdown, sinceLabel ?? t('What you last read'), tab.base, document, changes.list),
     since: sinceText,
   });
   const moved = top?.isConnected && was !== undefined ? top.getBoundingClientRect().top - was : 0;
@@ -383,7 +384,7 @@ function review(path: string): void {
   // Task 71: open side by side follows the document (a live reload, another comparison).
   if (tab === tabs.active && document.querySelector('.sbs')) {
     if (baseline === undefined || baseline === tab.markdown) closeSideBySide();
-    else openSideBySide(baseline, tab.markdown, sinceLabel ?? t('What you last read'), tab.base);
+    else openSideBySide(baseline, tab.markdown, sinceLabel ?? t('What you last read'), tab.base, document, changes.list);
   }
   if (onlyChanges && tab === tabs.active && tab.root.querySelector('.review-bar')) foldUnchanged(tab.root); // Task 68
   if (tab === tabs.active) { showChanges(); changes.refollow(); }

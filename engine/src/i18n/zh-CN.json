@@ -195,6 +195,7 @@
   "Show in folder": "在文件夹中显示",
   "Show only the changes (fold the rest away) / everything": "只显示更改（折叠其余部分）/ 显示全部",
   "Show or hide related files (links, backlinks, this folder)": "显示或隐藏相关文件（链接、反向链接、此文件夹）",
+  "Show or hide the list of changes (F7 / Shift+F7 step through them)": "显示或隐藏更改列表（用 F7 / Shift+F7 逐一查看）",
   "Show or hide the outline (the list of headings)": "显示或隐藏大纲（标题列表）",
   "Show removed words": "显示删除的字",
   "Show the headings under this one": "显示此标题下的标题",

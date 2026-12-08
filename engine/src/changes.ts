@@ -99,6 +99,55 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
     step(e.shiftKey ? -1 : 1);
   });
 
+  /** The entries — under their section's heading, with a ✓ each (Task 66) — jumping where `jump` says (the document
+   *  here; side by side's rows in Task 84). */
+  const items = (list: Change[], jump: (c: Change) => void): HTMLUListElement => {
+    const ul = doc.createElement('ul');
+    const { of } = sectionsOf(root()); // Task 70: entries under the heading of their section
+    let section: HTMLElement | null | undefined;
+    if (!list.length) {
+      const none = doc.createElement('li');
+      none.className = 'rel-empty';
+      none.textContent = t('No changes against this version');
+      ul.append(none);
+    }
+    for (const c of list) {
+      const h = of.get(c.el) ?? null;
+      if (h !== section && h) {
+        const head = doc.createElement('li');
+        head.className = 'change-section';
+        head.setAttribute('role', 'presentation');
+        head.textContent = (h.textContent ?? '').trim();
+        ul.append(head);
+      }
+      section = h;
+      const b = doc.createElement('button');
+      b.type = 'button';
+      b.className = `rel change change-${c.kind}`;
+      b.title = { changed: t('Changed · F7 / Shift+F7'), added: t('Added · F7 / Shift+F7'), removed: t('Removed · F7 / Shift+F7'), moved: t('Moved · F7 / Shift+F7') }[c.kind];
+      b.textContent = c.text;
+      b.addEventListener('click', () => jump(c));
+      b.dataset.key = c.key;
+      const li = doc.createElement('li');
+      li.append(b);
+      if (seen && c.key) { // Task 66: tick it off
+        const on = seen.isSeen(c.key);
+        const tick = doc.createElement('button');
+        tick.type = 'button';
+        tick.className = 'change-seen';
+        tick.textContent = '\u2713';
+        tick.title = on ? t('Seen — click to show it as new again') : t('Mark this change as seen (Space, after F7)');
+        tick.setAttribute('aria-label', t('Seen: {text}', { text: c.text }));
+        tick.setAttribute('aria-pressed', String(on));
+        tick.addEventListener('click', () => seen.toggle(c.key));
+        if (on) li.classList.add('seen');
+        li.append(tick);
+      }
+      ul.append(li);
+    }
+    return ul;
+  };
+
   /** The "Changes" section for the related panel, or null when there's nothing to list (Task 65: the version
    *  choice keeps it, even when the chosen comparison shows nothing). */
   const section = (versions?: HTMLElement | null): HTMLElement | null => {
@@ -131,48 +180,7 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
       c.addEventListener('click', () => seen.copy!());
       head.insertBefore(c, toggle);
     }
-    const ul = doc.createElement('ul');
-    const { of } = sectionsOf(root()); // Task 70: entries under the heading of their section
-    let section: HTMLElement | null | undefined;
-    if (!list.length) {
-      const none = doc.createElement('li');
-      none.className = 'rel-empty';
-      none.textContent = t('No changes against this version');
-      ul.append(none);
-    }
-    for (const c of list) {
-      const h = of.get(c.el) ?? null;
-      if (h !== section && h) {
-        const head = doc.createElement('li');
-        head.className = 'change-section';
-        head.setAttribute('role', 'presentation');
-        head.textContent = (h.textContent ?? '').trim();
-        ul.append(head);
-      }
-      section = h;
-      const b = doc.createElement('button');
-      b.type = 'button';
-      b.className = `rel change change-${c.kind}`;
-      b.title = { changed: t('Changed · F7 / Shift+F7'), added: t('Added · F7 / Shift+F7'), removed: t('Removed · F7 / Shift+F7'), moved: t('Moved · F7 / Shift+F7') }[c.kind];
-      b.textContent = c.text;
-      b.addEventListener('click', () => goTo(c.el));
-      const li = doc.createElement('li');
-      li.append(b);
-      if (seen && c.key) { // Task 66: tick it off
-        const on = seen.isSeen(c.key);
-        const tick = doc.createElement('button');
-        tick.type = 'button';
-        tick.className = 'change-seen';
-        tick.textContent = '\u2713';
-        tick.title = on ? t('Seen — click to show it as new again') : t('Mark this change as seen (Space, after F7)');
-        tick.setAttribute('aria-label', t('Seen: {text}', { text: c.text }));
-        tick.setAttribute('aria-pressed', String(on));
-        tick.addEventListener('click', () => seen.toggle(c.key));
-        if (on) li.classList.add('seen');
-        li.append(tick);
-      }
-      ul.append(li);
-    }
+    const ul = items(list, (c) => goTo(c.el));
     box.append(head);
     if (versions) box.append(versions);
     box.append(ul);
@@ -194,5 +202,8 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
     last = undefined;
   };
 
-  return { section, followed, refollow, step, get follow() { return follow; } };
+  /** Task 84: the same entries for another view (side by side), jumping where it says. */
+  const list = (jump: (c: Change) => void): HTMLUListElement => items(changesIn(root()), jump);
+
+  return { section, list, followed, refollow, step, get follow() { return follow; } };
 }
