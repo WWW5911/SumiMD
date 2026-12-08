@@ -92,20 +92,6 @@ you're reading.
 - Keyboard use of every panel, screen readers, Windows High Contrast and reduced motion:
   [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md).
 
-## Let your agent show you its documents
-
-SumiMD keeps one window: `MdViewerr.exe plan.md` while it's open adds a tab and brings it to the front. Tell your
-agent (in `CLAUDE.md`, `AGENTS.md` or similar):
-
-```markdown
-When you write or substantially change a Markdown document I should read, open it for me with SumiMD
-instead of pasting it into the chat:  MdViewerr.exe "<absolute path to the .md file>"
-SumiMD shows me what changed since I last read it, so you don't need to summarise your edits.
-```
-
-The Store version registers `MdViewerr.exe` as a command that works from any terminal. With the installer, it's on
-your PATH if you ticked that option; with the zip, use the full path.
-
 ## Install
 
 - **Microsoft Store:** [SumiMD](https://apps.microsoft.com/detail/9NVDT7DMN3VJ) (no SmartScreen warning).
@@ -140,5 +126,5 @@ powershell -ExecutionPolicy Bypass -File tools\msix\build.ps1         # the Stor
 
 Publishing a GitHub release (tag `v1.2.3`) builds the installer and the zip and attaches them to the release.
 
-The program file is still called `MdViewerr.exe` (the project's first name), so existing scripts and agent
-instructions keep working.
+The program file is still called `MdViewerr.exe` (the project's first name), so existing scripts and
+shortcuts keep working.
