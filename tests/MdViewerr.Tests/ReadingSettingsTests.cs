@@ -50,6 +50,28 @@ public sealed class ReadingSettingsTests
 	}
 
 	[Fact]
+	public void StyleTemplatesAreReadAsTextForThePage() // Task 86
+	{
+		var dir = Path.Combine(Path.GetTempPath(), "mdv-styles-" + Guid.NewGuid().ToString("N"));
+		try
+		{
+			Assert.Empty(ReadingSettings.ReadStyles(dir)); // no folder yet
+			Directory.CreateDirectory(dir);
+			File.WriteAllText(Path.Combine(dir, "b.json"), "{}");
+			File.WriteAllText(Path.Combine(dir, "a.json"), "{\"name\":\"A\"}");
+			File.WriteAllText(Path.Combine(dir, "big.json"), new string(' ', 70_000)); // over 64 KB: skipped
+			File.WriteAllText(Path.Combine(dir, "README.txt"), "not a template");
+			Assert.Equal(["a.json", "b.json"], ReadingSettings.ReadStyles(dir).Select(f => f.File));
+			Assert.Equal("{\"name\":\"A\"}", ReadingSettings.ReadStyles(dir)[0].Text);
+			var json = BridgeJson.Serialize(new SettingsMessage(new ReadingSettings(Style: "a.json"), Styles: ReadingSettings.ReadStyles(dir)));
+			Assert.Contains("\"style\":\"a.json\"", json);
+			Assert.Contains("\"styles\":[{\"file\":\"a.json\"", json);
+			Assert.Equal("x", ReadingSettings.Parse("""{"style":"x\""}""").Style); // cleaned like a font name
+		}
+		finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+	}
+
+	[Fact]
 	public void FamiliesFromRegistryNames()
 	{
 		Assert.Equal(["Arial", "Arial Narrow", "Microsoft JhengHei", "Microsoft JhengHei UI", "Segoe UI Variable"], InstalledFonts.Families([

@@ -315,8 +315,6 @@ html { scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
    accent (the user: the mark alone, until the design pass). */
 @font-face { font-family: 'Sumi Wordmark'; font-weight: 600; font-display: block;
   src: url('./assets/fonts/SourceSerif4-Semibold-latin.woff2') format('woff2'); }
-body { --brand-ink: #1b1a17; --brand-accent: #c23b22; }
-@media screen and (prefers-color-scheme: dark) { body { --brand-ink: #ece6d8; --brand-accent: #e2664d; } } /* as tokens.css */
 .brand-note { stroke: var(--brand-accent); }
 .brand-note-dot { fill: var(--brand-accent); }
 .welcome-head { display: flex; align-items: center; gap: 20px; margin-bottom: 40px; }
@@ -912,3 +910,13 @@ dialog.settings .set-detailed { border-top: 1px solid var(--rule); padding-top: 
 dialog.settings .set-detailed summary { cursor: pointer; font: 600 13px var(--font-ui); color: var(--muted); padding: 4px 0; }
 dialog.settings .set-detailed[open] { display: flex; flex-direction: column; gap: 12px; }
 dialog.settings .set-control > input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+/* Task 86: style templates in Settings — each a swatch of its paper, ink, accent and body font. */
+dialog.settings .set-style-row .set-control { flex-wrap: wrap; }
+dialog.settings .set-styles { display: flex; flex-wrap: wrap; gap: 8px; }
+dialog.settings .set-styles label { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; font: 12px var(--font-ui); cursor: pointer; }
+dialog.settings .set-styles input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+dialog.settings .set-swatch { display: grid; place-items: center; width: 64px; height: 44px; border: 1px solid var(--rule); border-bottom: 4px solid; border-radius: 6px; font-size: 18px; }
+dialog.settings .set-styles input:checked ~ .set-swatch { box-shadow: 0 0 0 2px var(--accent); }
+dialog.settings .set-styles input:checked ~ span:last-child { color: var(--accent); font-weight: 600; }
+dialog.settings .set-styles input:focus-visible ~ .set-swatch { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (forced-colors: active) { dialog.settings .set-styles input:checked ~ .set-swatch { outline: 2px solid Highlight; } }

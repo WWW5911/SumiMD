@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 
 export default defineConfig({
@@ -11,4 +12,6 @@ export default defineConfig({
     // being inlined and then blocked). Local files cost nothing in a desktop app.
     assetsInlineLimit: 0,
   },
+  // Vitest leaves CSS out by default, ?raw included: tokens.test.ts then read an empty string and passed vacuously.
+  test: { css: true },
 });

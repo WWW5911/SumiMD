@@ -2562,6 +2562,78 @@ Check 'reading-88' {
     "$($fonts.Count) fonts listed; Georgia + $cjk + 22 px + dark applied live, reading place kept ($($before.top) -> $($after.top) px), panels unchanged ($panel); mixed paragraph: $byFont; detailed: Animations off + links on hover applied and remembered; High Contrast wins over Appearance; every control named; remembered after a restart; a gone font falls back to Sitka Text, named in Settings"
   } finally { Stop-App $app; Remove-Item $settingsFile -ErrorAction SilentlyContinue }
 }
+Check 'style-86' {
+  # Task 86: style templates. ⋯ > Style > Book switches live (no reload: the review mark and the reading place stay);
+  # Settings lists the built-ins and own templates; an own template applies its token values only (junk ignored); one
+  # failing the contrast guard rail is skipped, named in a notice; remembered across a restart; High Contrast still
+  # wins; the template is a stylesheet of the page, so Export HTML takes it along.
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $styles = "$Run\data\styles"
+  New-Item -ItemType Directory -Force $styles | Out-Null
+  [IO.File]::WriteAllText("$styles\ocean.json", '{"name":"Ocean","tokens":{"--text":"17px","--evil":"x"},"light":{"--bg":"#f2f8ff","--accent":"url(https://example.com/x)"},"dark":{"--bg":"#0e1620"}}', $utf8)
+  [IO.File]::WriteAllText("$styles\grey.json", '{"light":{"--fg":"#bbbbbb"}}', $utf8)
+  $settingsFile = "$Run\data\settings.json"
+  Remove-Item $settingsFile -ErrorAction SilentlyContinue
+  $doc = "$Run\style86.md"
+  $paras = @(1..40 | ForEach-Object { "Paragraph $_ of the style test, long enough to wrap once or twice at the default column width." })
+  $write = { [IO.File]::WriteAllText($doc, "# Style`n`n" + ($paras -join "`n`n") + "`n", $utf8) }
+  & $write
+  $place = '(() => { const b = [...document.querySelectorAll("#doc .md-block")]; const i = b.findIndex((x) => x.getBoundingClientRect().bottom > 0); return JSON.stringify({ i, top: Math.round(b[i].getBoundingClientRect().top) }); })()'
+  $look = 'JSON.stringify({ style: document.documentElement.dataset.style, size: getComputedStyle(document.querySelector("#doc p")).fontSize, bg: getComputedStyle(document.documentElement).backgroundColor, accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(), marks: document.querySelectorAll("#doc .review-changed").length, evil: getComputedStyle(document.documentElement).getPropertyValue("--evil") })'
+  $pick = { param($id) $null = Js $app "(() => { const r = [...document.querySelectorAll('input[name=style]')].find((x) => x.value === '$id'); r.checked = true; r.dispatchEvent(new Event('input', { bubbles: true })); return true; })()" }
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    Assert (Wait-Until { (Js $app 'document.querySelector(".notice")?.textContent ?? ""') -like '*grey.json*' } 8000) "the broken template wasn't named in a notice"
+    Start-Sleep -Milliseconds 700
+    $paras[22] = $paras[22].Replace('style test', 'style check')
+    & $write
+    Assert (Wait-Until { (Js $app 'document.querySelectorAll("#doc .review-changed").length') -eq 1 } 8000) "the change wasn't marked"
+    $null = Js $app 'document.querySelectorAll("#doc .md-block")[20].scrollIntoView(); true'
+    Start-Sleep -Milliseconds 500
+    $before = (Js $app $place) | ConvertFrom-Json
+    $base = (Js $app $look) | ConvertFrom-Json
+    $sub = Open-AppMenu $app 'Style'
+    $sub.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $item = $null; $deadline = (Get-Date).AddSeconds(4)
+    do { Start-Sleep -Milliseconds 300; $item = Find-InApp $app (ByName 'Book') } until ($item -or (Get-Date) -gt $deadline)
+    Assert ($null -ne $item) "no Book in the Style submenu"
+    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert (Wait-Until { (Js $app 'document.documentElement.dataset.style') -eq 'book' } 8000) "Book wasn't applied"
+    Start-Sleep -Milliseconds 700
+    $after = (Js $app $place) | ConvertFrom-Json
+    $book = (Js $app $look) | ConvertFrom-Json
+    Assert ($after.i -eq $before.i -and [Math]::Abs($after.top - $before.top) -le 1) "reading place moved: $($before | ConvertTo-Json -Compress) -> $($after | ConvertTo-Json -Compress)"
+    Assert ($book.size -eq '19px' -and $book.bg -ne $base.bg -and $book.marks -eq 1) "Book: $($book | ConvertTo-Json -Compress) (was $($base | ConvertTo-Json -Compress))"
+    $item = Open-AppMenu $app ('Settings' + [char]0x2026)
+    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert (Wait-Until { Js $app '!!document.querySelector("dialog.settings[open]")' } 8000) "Settings didn't open"
+    $list = (Js $app '[...document.querySelectorAll("input[name=style]")].map((r) => r.value + (r.checked ? "*" : "")).join(",")')
+    Assert ($list -eq ',sumi,github,book*,ocean.json') "Settings' styles: $list"
+    & $pick 'ocean.json'
+    Start-Sleep -Milliseconds 700
+    $ocean = (Js $app $look) | ConvertFrom-Json
+    Assert ($ocean.style -eq 'ocean.json' -and $ocean.size -eq '17px' -and $ocean.bg -in @('rgb(242, 248, 255)', 'rgb(14, 22, 32)') -and $ocean.accent -eq $base.accent -and -not $ocean.evil) "own template: $($ocean | ConvertTo-Json -Compress)"
+    $hcProbe = '(() => { const p = document.createElement("div"); p.style.backgroundColor = "Canvas"; document.body.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return JSON.stringify({ forced: matchMedia("(forced-colors: active)").matches, page: getComputedStyle(document.documentElement).backgroundColor, canvas: c }); })()'
+    $hc = (Invoke-Cdp $app 'eval-as' "1280x800 light forced -- $hcProbe") | ConvertFrom-Json
+    Assert ($hc.forced -and $hc.page -eq $hc.canvas) "High Contrast didn't win over the template: $($hc | ConvertTo-Json -Compress)"
+    & $pick 'github'
+    Start-Sleep -Milliseconds 900
+    $sheet = Js $app '[...document.styleSheets].some((s) => s.ownerNode?.id === "mdv-style" && s.ownerNode.textContent.includes("--bg: #ffffff"))'
+    Assert ($sheet -eq $true) "the template isn't one of the page's stylesheets (Export HTML reads those)"
+    $saved = Get-Content $settingsFile -Raw | ConvertFrom-Json
+    Assert ($saved.style -eq 'github') "not remembered: $(Get-Content $settingsFile -Raw)"
+    $null = Invoke-Cdp $app 'key' 'escape'
+  } finally { Stop-App $app }
+  Start-Sleep -Milliseconds 800
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    $gh = (Js $app $look) | ConvertFrom-Json
+    Assert ($gh.style -eq 'github' -and $gh.size -eq '16px' -and $gh.bg -in @('rgb(255, 255, 255)', 'rgb(13, 17, 23)')) "after a restart: $($gh | ConvertTo-Json -Compress)"
+    "Style > Book live: 19 px, paper $($base.bg) -> $($book.bg), review mark kept, reading place kept ($($before.top) -> $($after.top) px); Settings lists $list; Ocean: 17 px + its paper, url() accent and unknown variable ignored; grey.json skipped with a notice; High Contrast wins; GitHub remembered after a restart"
+  } finally { Stop-App $app; Remove-Item $settingsFile, $styles -Recurse -ErrorAction SilentlyContinue }
+}
 Check 'panes-resize' {
   # The user, 2026-12-07: a divider on each side panel drags its width (remembered, the column stays centred); a closed
   # panel's window edge shows a tab that opens it. Mouse steps go through CDP (the real cursor never moves).

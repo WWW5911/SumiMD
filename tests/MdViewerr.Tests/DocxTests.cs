@@ -107,6 +107,11 @@ public class DocxWriterTests
 		Assert.Contains("w:ascii=\"A&amp;B Mono\"", styles); // escaped, still well-formed
 		Assert.Contains("<w:sz w:val=\"29\" />", styles);
 		Assert.Equal(new DocxFonts(), DocxFonts.From(new ReadingSettings())); // nothing chosen: Word's own defaults
+		// Task 86: the style template's fonts come next — Settings' own still win; a name from the page is cleaned.
+		Assert.Equal(new DocxFonts("Cambria", "Microsoft JhengHei", "Cascadia Mono", "Segoe UI Variable Text", 22),
+			DocxFonts.From(new ReadingSettings(Body: "Cambria"), new DocxTemplateFonts("Segoe UI", "Segoe UI Variable Text", "Cascadia\" Mono")));
+		Assert.Equal(new DocxFonts(), DocxFonts.From(new ReadingSettings(), new DocxTemplateFonts("", null, new string('x', 200))));
+		Assert.Equal("Segoe UI", DocxDoc.Parse("""{"title":"t","lists":[],"blocks":[],"fonts":{"body":"Segoe UI"}}""")!.Fonts!.Body);
 	}
 
 	[Fact]

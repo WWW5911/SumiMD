@@ -59,6 +59,10 @@
   --syn-property: #1d5c86;
   --syn-meta: #6b665d;
   --syn-invalid: #b3361b;
+
+  /* The brand (Task 80): vermilion whatever the UI accent or style template */
+  --brand-ink: #1b1a17;
+  --brand-accent: #c23b22;
 }
 
 @media screen and (prefers-color-scheme: dark) { /* screen only: print / PDF stays paper-light */
@@ -94,6 +98,9 @@
     --syn-property: #82bce9;
     --syn-meta: #8f897e;
     --syn-invalid: #f08a6c;
+
+    --brand-ink: #ece6d8;
+    --brand-accent: #e2664d;
   }
 }
 

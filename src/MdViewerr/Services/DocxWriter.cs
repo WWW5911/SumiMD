@@ -15,7 +15,10 @@ public sealed record DocxList(int Num, int Level);
 public sealed record DocxBlock(string K, string? Style = null, List<DocxRun>? Runs = null, int? Quote = null, DocxList? List = null,
 	string? Alert = null, string? Bookmark = null, string? Align = null, List<string>? Cols = null, List<List<List<DocxRun>>>? Rows = null, int? Header = null);
 public sealed record DocxListKind(bool Ordered);
-public sealed record DocxDoc(string Title, List<DocxListKind> Lists, List<DocxBlock> Blocks)
+/// <summary>Task 86: the style template's fonts (first family of each; empty = none).</summary>
+public sealed record DocxTemplateFonts(string? Body = null, string? Heading = null, string? Code = null);
+
+public sealed record DocxDoc(string Title, List<DocxListKind> Lists, List<DocxBlock> Blocks, DocxTemplateFonts? Fonts = null)
 {
 	static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -40,10 +43,18 @@ public sealed record DocxPicture(byte[] Bytes, string Ext, double W, double H);
 /// Georgia, Microsoft JhengHei, Consolas, Segoe UI headings; 11 pt for the screen's 18 px).</summary>
 public sealed record DocxFonts(string Body = "Georgia", string EastAsia = "Microsoft JhengHei", string Code = "Consolas", string Heading = "Segoe UI", int HalfPt = 22)
 {
-	public static DocxFonts From(ReadingSettings r) => new(
-		r.Body is { Length: > 0 } b ? b : "Georgia", r.Cjk is { Length: > 0 } c ? c : "Microsoft JhengHei",
-		r.Code is { Length: > 0 } m ? m : "Consolas", r.Heading is { Length: > 0 } h ? h : "Segoe UI",
+	/// <summary>Settings' own fonts win; then the style template's (Task 86); then Word's defaults.</summary>
+	public static DocxFonts From(ReadingSettings r, DocxTemplateFonts? t = null) => new(
+		Pick(r.Body, t?.Body, "Georgia"), Pick(r.Cjk, null, "Microsoft JhengHei"),
+		Pick(r.Code, t?.Code, "Consolas"), Pick(r.Heading, t?.Heading, "Segoe UI"),
 		(int)Math.Round(22 * r.Size / 18));
+
+	static string Pick(string? setting, string? template, string fallback)
+	{
+		// The template's name comes from the page: as Settings' fonts, no quotes, backslashes or control characters.
+		var t = new string((template ?? "").Where(c => c is not ('"' or '\\') && !char.IsControl(c)).ToArray()).Trim();
+		return setting is { Length: > 0 } ? setting : t.Length is > 0 and <= 100 ? t : fallback;
+	}
 }
 
 public static class DocxWriter

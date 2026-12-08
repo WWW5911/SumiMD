@@ -73,6 +73,15 @@ public partial class MainPage
 		_menu.Add(Command("Fix garbled text…", (_, _) => _ = ReopenWithEncodingAsync()));
 		_menu.Add(Command("Image folders you allowed…", (_, _) => _ = ManageTrustedFoldersAsync()));
 		_menu.Add(Command("Forget what I've read…", (_, _) => _ = ClearReviewHistoryAsync()));
+		// Task 86: the style templates — built-ins, then own files (read when the menu is built), then their folder.
+		var style = new MenuFlyoutSubItem { Text = L.T("Style") };
+		var looks = new List<(string Id, string Name)> { ("", L.T("Default")), ("sumi", "Sumi"), ("github", "GitHub"), ("book", L.T("Book")) };
+		looks.AddRange(Services.ReadingSettings.ReadStyles(Services.ReadingSettings.StylesFolder()).Select(f => (f.File, Path.GetFileNameWithoutExtension(f.File))));
+		foreach (var (id, name) in looks)
+			style.Add(Command((id == _reading.Style ? "✓ " : "") + name, (_, _) => Dispatcher.Dispatch(() => { SetStyle(id); BuildMenu(); RebuildRecentMenu(); })));
+		style.Add(new MenuFlyoutSeparator());
+		style.Add(Command("Open styles folder", (_, _) => OpenStylesFolder()));
+		_menu.Add(style);
 		_menu.Add(Command("Settings…", (_, _) => OpenSettings())); // Task 88
 		_menu.Add(new MenuFlyoutSeparator());
 		// Task 60: help you can find — every shortcut on one sheet (the page's, so it works without a document), and About.

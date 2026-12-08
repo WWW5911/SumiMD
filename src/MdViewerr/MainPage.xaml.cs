@@ -149,9 +149,55 @@ public partial class MainPage : ContentPage
 		_ = Task.Run(() =>
 		{
 			var fonts = Services.InstalledFonts.Read();
-			MainThread.BeginInvokeOnMainThread(() => Web.SendRawMessage(BridgeJson.Serialize(new SettingsMessage(reading, fonts, true))));
+			var styles = Services.ReadingSettings.ReadStyles(Services.ReadingSettings.StylesFolder());
+			MainThread.BeginInvokeOnMainThread(() => Web.SendRawMessage(BridgeJson.Serialize(new SettingsMessage(reading, fonts, true, styles))));
 		});
 	}
+
+	/// <summary>⋯ > Style (Task 86): pick a template; the page applies it (and drops an id it doesn't know).</summary>
+	void SetStyle(string id)
+	{
+		_reading = _reading with { Style = id };
+		_reading.Save(Services.ReadingSettings.DefaultFile());
+		if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new SettingsMessage(_reading, Styles: Services.ReadingSettings.ReadStyles(Services.ReadingSettings.StylesFolder()))));
+	}
+
+	/// <summary>⋯ > Style > Open styles folder: made on first use, with a README saying what a template may set.</summary>
+	void OpenStylesFolder()
+	{
+		var folder = Services.ReadingSettings.StylesFolder();
+		try
+		{
+			Directory.CreateDirectory(folder);
+			var readme = Path.Combine(folder, "README.txt");
+			if (!File.Exists(readme)) File.WriteAllText(readme, StylesReadme);
+			System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe") { ArgumentList = { folder } })?.Dispose();
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { System.Diagnostics.Debug.WriteLine($"[styles] {e.Message}"); }
+	}
+
+	const string StylesReadme = """
+		Sumi style templates
+		====================
+		Each .json file here is a style template; pick it in ... > Style or in Settings. Example (ocean.json):
+
+		{
+		  "name": "Ocean",
+		  "tokens": { "--font-read": "Georgia, serif", "--text": "17px", "--leading": "1.6", "--measure": "44rem" },
+		  "light":  { "--bg": "#f4f8fb", "--fg": "#14202b", "--accent": "#0a5c99" },
+		  "dark":   { "--bg": "#0e1620", "--fg": "#dde7f0", "--accent": "#6cb6f0" }
+		}
+
+		"tokens" apply in both light and dark; "light" and "dark" in one of them. Only these variables, with plain values:
+		  fonts:   --font-read --font-display --font-ui --font-mono  (a list of font names)
+		  sizes:   --text (12-28px) --leading (1.2-2.4) --measure (20-80rem) --radius (0-16px)
+		  colours: --bg --surface --fg --muted --rule --code-bg --accent --mark --find --find-line --find-current
+		           --find-current-fg --changed --alert-note --alert-tip --alert-important --alert-warning --alert-caution
+		           --syn-keyword --syn-string --syn-number --syn-comment --syn-type --syn-def --syn-property --syn-meta
+		           --syn-invalid  (#rgb, #rrggbb or rgb(...))
+		Anything else is ignored. A template whose text, muted text or links don't stand out from the paper (WCAG AA), or
+		whose review marks would be hard to tell apart, is skipped with a notice. Windows High Contrast always wins.
+		""";
 
 	/// <summary>Settings > Appearance: the page (WebView2's colour scheme) and the app's own chrome.</summary>
 	void ApplyAppearance()
@@ -579,7 +625,7 @@ public partial class MainPage : ContentPage
 					return;
 				}
 				var pictures = await Platforms.Windows.WebViewGuard.DocxPicturesAsync(model);
-				try { await File.WriteAllBytesAsync(path, DocxWriter.Write(model, pictures, DocxFonts.From(_reading))); }
+				try { await File.WriteAllBytesAsync(path, DocxWriter.Write(model, pictures, DocxFonts.From(_reading, model.Fonts))); }
 				catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await DisplayAlertAsync(L.T("Export Word"), L.T("Couldn't write {path}.", ("path", path)), L.T("OK")); }
 			}
 			finally
@@ -781,7 +827,7 @@ public partial class MainPage : ContentPage
 				{
 					_engineReady = true;
 					Web.SendRawMessage(BridgeJson.Serialize(new LangMessage(L.Lang))); // Task 77: before the documents
-					Web.SendRawMessage(BridgeJson.Serialize(new SettingsMessage(_reading))); // Task 88: so are the reading settings
+					Web.SendRawMessage(BridgeJson.Serialize(new SettingsMessage(_reading, Styles: Services.ReadingSettings.ReadStyles(Services.ReadingSettings.StylesFolder())))); // Task 88: so are the reading settings (86: and own style templates)
 					ApplyAppearance();
 					SendAll();
 					UpdateRelated();
@@ -818,11 +864,16 @@ public partial class MainPage : ContentPage
 					catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { }
 				});
 				break;
+			case "styles-folder": // Task 86: Settings' Open styles folder
+				MainThread.BeginInvokeOnMainThread(OpenStylesFolder);
+				break;
 			case "settings-save": // Task 88: a change in ⋯ > Settings… (already applied in the page)
 				MainThread.BeginInvokeOnMainThread(() =>
 				{
+					var style = _reading.Style;
 					_reading = Services.ReadingSettings.Parse(ev.Data);
 					_reading.Save(Services.ReadingSettings.DefaultFile());
+					if (style != _reading.Style) { BuildMenu(); RebuildRecentMenu(); } // ⋯ > Style's tick (Task 86)
 					ApplyAppearance();
 				});
 				break;

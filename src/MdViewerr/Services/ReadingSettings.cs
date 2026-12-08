@@ -8,13 +8,17 @@ namespace MdViewerr.Services;
 /// app's theme). Anything out of range, or a file that won't parse, falls back to the defaults.
 /// Pure System.* (the test project links it).
 /// </summary>
+/// <summary>An own style template's file, as the page gets it.</summary>
+public sealed record StyleFile(string File, string Text);
+
 public sealed record ReadingSettings(
 	string Body = "", string Cjk = "", string Code = "",
 	double Size = 18, double Leading = 1.72, double Para = 0.9, double Measure = 40,
 	string Appearance = "follow",
 	// Detailed settings
 	double Tracking = 0, bool Indent = false, bool Justify = false, string Heading = "", double CodeSize = 0.84, int Tab = 8,
-	bool Ligatures = false, double ImgMax = 100, string Underline = "always", bool Autospace = true, bool Motion = true)
+	bool Ligatures = false, double ImgMax = 100, string Underline = "always", bool Autospace = true, bool Motion = true,
+	string Style = "") // Task 86: the style template's id; "" = Default
 {
 	static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -33,7 +37,7 @@ public sealed record ReadingSettings(
 			In(Size, 12, 28, 18), In(Leading, 1.4, 2, 1.72), In(Para, 0.3, 2, 0.9), In(Measure, 30, 60, 40),
 			Appearance is "light" or "dark" ? Appearance : "follow",
 			In(Tracking, -0.05, 0.15, 0), Indent, Justify, Font(Heading), In(CodeSize, 0.7, 1.1, 0.84), Tab is 2 or 4 or 8 ? Tab : 8,
-			Ligatures, In(ImgMax, 30, 100, 100), Underline == "hover" ? "hover" : "always", Autospace, Motion);
+			Ligatures, In(ImgMax, 30, 100, 100), Underline == "hover" ? "hover" : "always", Autospace, Motion, Font(Style));
 	}
 
 	public static ReadingSettings Parse(string? json)
@@ -47,6 +51,23 @@ public sealed record ReadingSettings(
 		try { return Parse(File.ReadAllText(file)); }
 		catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(); }
 	}
+
+	/// <summary>Task 86: own style templates, <c>styles\*.json</c> in the data folder, as text for the page to check
+	/// (it takes token values only). At most 50 files of 64 KB; unreadable ones skipped.</summary>
+	public static List<StyleFile> ReadStyles(string folder)
+	{
+		var list = new List<StyleFile>();
+		try
+		{
+			foreach (var f in Directory.EnumerateFiles(folder, "*.json").Order(StringComparer.OrdinalIgnoreCase).Take(50))
+				try { if (new FileInfo(f).Length <= 65536) list.Add(new(Path.GetFileName(f), File.ReadAllText(f))); }
+				catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // no folder yet
+		return list;
+	}
+
+	public static string StylesFolder() => Path.Combine(DataFolder.Current.Path, "styles");
 
 	public void Save(string file)
 	{

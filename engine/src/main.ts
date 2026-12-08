@@ -43,7 +43,8 @@ import { bindPanes } from './panes';
 import { wake } from './wake';
 import { restore, Tabs, topOf } from './tabs';
 import { bindZoom, currentZoom, setZoom, stepZoom } from './zoom';
-import { applyReading, showSettings, still } from './reading';
+import { applyReading, showSettings, still, type Reading } from './reading';
+import { applyStyle, BUILT_IN, firstFamily, loadTemplates, type StyleTemplate } from './style';
 import { bindHelp, showShortcuts } from './help';
 import { gitShort, versionControl, Versions, type Compare, type GitRev } from './versions';
 import { clearFolds, foldUnchanged } from './fold';
@@ -545,20 +546,31 @@ onLang(() => {
 
 bindShortcuts();
 bindLinks();
+let styles: StyleTemplate[] = BUILT_IN; // Task 86
+let template: StyleTemplate = BUILT_IN[0];
+const named = new Set<string>(); // broken templates already shown in a notice
 const hosted = connect((m: HostMessage) => {
   if (m.type === 'math-toggle') return toggleMath();
   if (m.type === 'close') return tabs.closeActive();
   if (m.type === 'help') return void showShortcuts();
   if (m.type === 'lang') return setLang(m.lang); // Task 77
   if (m.type === 'settings') { // Task 88: on ready (applied before the documents), and ⋯ > Settings… (open)
-    keepPlace(() => applyReading(m.settings));
+    if (m.styles) { // Task 86: own templates, as the host read them; a broken one is named once
+      const { list, broken } = loadTemplates(m.styles);
+      styles = list;
+      const fresh = broken.filter((b) => !named.has(b));
+      fresh.forEach((b) => named.add(b));
+      if (fresh.length) showNotice(t('A style template was skipped: {list}', { list: fresh.join('; ') }));
+    }
+    const apply = (r: Reading) => keepPlace(() => { template = applyStyle(styles, r.style); applyReading(r); });
+    apply(m.settings);
     if (m.open) {
       let timer = 0;
       showSettings(m.settings, m.fonts ?? [], (r) => {
-        keepPlace(() => applyReading(r));
+        apply(r);
         clearTimeout(timer);
         timer = window.setTimeout(() => postEvent('settings-save', JSON.stringify(r)), 250); // a slider fires per step
-      });
+      }, document, styles, () => postEvent('styles-folder'));
     }
     return;
   }
@@ -591,7 +603,9 @@ const hosted = connect((m: HostMessage) => {
     const tab = active();
     if (!tab) return;
     const title = tab.root.querySelector('h1')?.textContent?.trim() || tab.path.split(/[\\/]/).pop() || 'Document';
-    return postEvent('export-docx-data', JSON.stringify(docxModel(tab.root, title)));
+    // Task 86: Word takes the template's fonts (Settings' own still win, host-side).
+    const f = { body: firstFamily(template.tokens['--font-read']), heading: firstFamily(template.tokens['--font-display']), code: firstFamily(template.tokens['--font-mono']) };
+    return postEvent('export-docx-data', JSON.stringify({ ...docxModel(tab.root, title), fonts: f }));
   }
   if (m.type === 'export-html') {
     const tab = active();

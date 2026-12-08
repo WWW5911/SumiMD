@@ -1,11 +1,12 @@
 import { t } from './i18n';
+import { previewOf, type StyleTemplate } from './style';
 
 /**
  * Task 88: reading settings — the page's half. The host keeps them (data\settings.json) and sends them when the page
  * is ready and with ⋯ > Settings… (then with the installed fonts, which the page can't list offline). Each change
  * applies live (the caller keeps the reading place) and goes back to the host to be remembered; Appearance is the
  * host's to apply (WebView2's preferred colour scheme), the rest are CSS variables on <html>.
- * Personal overrides: a style template (Task 86) will set the defaults these win over.
+ * Personal overrides: the style template (Task 86, `style`) sets the defaults these win over.
  */
 export interface Reading {
   body: string; // font family; '' = the theme's
@@ -28,12 +29,13 @@ export interface Reading {
   underline: 'always' | 'hover';
   autospace: boolean; // CJK–Latin spacing and punctuation trimming (Task 49)
   motion: boolean; // panel animations and gliding jumps (reduced motion still wins)
+  style: string; // the style template's id (Task 86); '' = Default
 }
-export interface SettingsMessage { type: 'settings'; settings: Reading; fonts?: string[]; open?: boolean }
+export interface SettingsMessage { type: 'settings'; settings: Reading; fonts?: string[]; open?: boolean; styles?: { file: string; text: string }[] }
 
 export const READING_DEFAULTS: Reading = {
   body: '', cjk: '', code: '', size: 18, leading: 1.72, para: 0.9, measure: 40, appearance: 'follow',
-  tracking: 0, indent: false, justify: false, heading: '', codeSize: 0.84, tab: 8, ligatures: false, imgMax: 100, underline: 'always', autospace: true, motion: true,
+  tracking: 0, indent: false, justify: false, heading: '', codeSize: 0.84, tab: 8, ligatures: false, imgMax: 100, underline: 'always', autospace: true, motion: true, style: '',
 };
 const RANGES = { size: [12, 28, 1], leading: [1.4, 2, 0.02], para: [0.3, 2, 0.1], measure: [30, 60, 1], tracking: [-0.05, 0.15, 0.01], codeSize: [0.7, 1.1, 0.02], imgMax: [30, 100, 5] } as const;
 const BOOLS = ['indent', 'justify', 'ligatures', 'autospace', 'motion'] as const;
@@ -60,7 +62,7 @@ export function parseReading(v: unknown): Reading {
     appearance: APPEARANCES.includes(r.appearance as never) ? (r.appearance as Reading['appearance']) : 'follow',
     tracking: num(r.tracking, 'tracking'), heading: fontName(r.heading), codeSize: num(r.codeSize, 'codeSize'), imgMax: num(r.imgMax, 'imgMax'),
     tab: TABS.includes(r.tab as never) ? (r.tab as Reading['tab']) : 8,
-    underline: r.underline === 'hover' ? 'hover' : 'always',
+    underline: r.underline === 'hover' ? 'hover' : 'always', style: fontName(r.style),
     ...(Object.fromEntries(BOOLS.map((k) => [k, typeof r[k] === 'boolean' ? r[k] : READING_DEFAULTS[k]])) as Pick<Reading, (typeof BOOLS)[number]>),
   };
 }
@@ -72,7 +74,10 @@ export function still(doc: Document = document): boolean {
 
 export function parseSettingsMessage(m: Record<string, unknown>): SettingsMessage {
   const fonts = Array.isArray(m.fonts) ? m.fonts.map(fontName).filter(Boolean) : undefined;
-  return { type: 'settings', settings: parseReading(m.settings), ...(fonts ? { fonts } : {}), ...(m.open === true ? { open: true } : {}) };
+  const styles = Array.isArray(m.styles)
+    ? m.styles.filter((f) => typeof f?.file === 'string' && typeof f?.text === 'string' && f.text.length <= 65536).slice(0, 50).map((f) => ({ file: fontName(f.file), text: f.text as string }))
+    : undefined;
+  return { type: 'settings', settings: parseReading(m.settings), ...(fonts ? { fonts } : {}), ...(m.open === true ? { open: true } : {}), ...(styles ? { styles } : {}) };
 }
 
 /** Put the settings on the page: CSS variables on <html>; a default removes its override. */
@@ -121,8 +126,10 @@ const h = <K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, props: 
 /**
  * ⋯ > Settings…: each control applies as it moves (`change` gets the new settings); ↺ resets one, Reset all every
  * one. Close (or Esc) keeps what's shown — there is nothing to confirm, every change is already applied.
+ * `styles`: the style templates to pick from (Task 86), each shown with its paper, ink and accent.
  */
-export function showSettings(r: Reading, fonts: string[], change: (r: Reading) => void, doc: Document = document): HTMLDialogElement {
+export function showSettings(r: Reading, fonts: string[], change: (r: Reading) => void, doc: Document = document,
+  styles: StyleTemplate[] = [], openStyles?: () => void): HTMLDialogElement {
   doc.querySelector('dialog.settings')?.remove();
   let cur = { ...r };
   const form = h(doc, 'form', { method: 'dialog' });
@@ -166,6 +173,17 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
   const radios = seg('appearance', APPEARANCES, [t('Follow Windows'), t('Light'), t('Dark')]);
   radios.setAttribute('aria-label', t('Appearance'));
   const check = () => h(doc, 'input', { type: 'checkbox' });
+  const dark = !!doc.defaultView?.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  const looks = h(doc, 'div', { className: 'set-styles', role: 'radiogroup' }, ...styles.map((s) => {
+    const p = previewOf(s, dark);
+    const swatch = h(doc, 'span', { className: 'set-swatch' }, 'Aa');
+    swatch.setAttribute('aria-hidden', 'true');
+    swatch.style.cssText = `background:${p.bg};color:${p.fg};font-family:${p.font};border-bottom-color:${p.accent}`;
+    return h(doc, 'label', {}, h(doc, 'input', { type: 'radio', name: 'style', value: s.id }), swatch, h(doc, 'span', {}, s.id.endsWith('.json') ? s.name : t(s.name)));
+  }));
+  looks.setAttribute('aria-label', t('Style'));
+  const folder = h(doc, 'button', { type: 'button', className: 'set-folder' }, t('Open styles folder'));
+  folder.addEventListener('click', () => openStyles?.());
   const detailed = h(doc, 'details', { className: 'set-detailed' }, h(doc, 'summary', {}, t('Detailed settings')),
     row('tracking', t('Letter spacing'), range('tracking'), h(doc, 'output', {})),
     row('indent', t('First-line indent'), check()),
@@ -182,6 +200,8 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
   const sample = h(doc, 'p', { className: 'set-sample' }, 'Sumi 眉批 — The quick brown fox, 永和九年，岁在癸丑。', h(doc, 'code', {}, ' const x = 1;'));
   form.append(
     h(doc, 'h2', {}, t('Settings')),
+    ...(styles.length ? [h(doc, 'div', { className: 'row set-style-row' }, h(doc, 'span', { className: 'row-label' }, t('Style')),
+      h(doc, 'span', { className: 'set-control' }, looks, ...(openStyles ? [folder] : [])), reset('style', t('Style')))] : []),
     row('body', t('Font'), fontSelect('body', 'Sitka Text')),
     row('cjk', t('Chinese / Japanese font'), fontSelect('cjk', 'Microsoft JhengHei')),
     row('code', t('Code font'), fontSelect('code', 'Cascadia Code')),
@@ -234,6 +254,6 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
   doc.body.append(dialog);
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else dialog.setAttribute('open', '');
-  inputs.get('body')?.focus();
+  (form.querySelector<HTMLInputElement>('input[name="style"]:checked') ?? inputs.get('body'))?.focus();
   return dialog;
 }
