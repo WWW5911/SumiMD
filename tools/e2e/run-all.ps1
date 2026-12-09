@@ -3229,6 +3229,55 @@ Check 'blocks-95' {
   }
 }
 
+Check 'merge-96' {
+  # Task 96: an agent writes while there are unsaved edits. Untouched blocks take the file's version, the edited block
+  # stays; a block both changed opens a side-by-side choice, and saving waits until it is decided.
+  $doc = "$Run\merge96.md"
+  $utf8 = New-Object Text.UTF8Encoding $false
+  [IO.File]::WriteAllText($doc, "# M`n`nGoal: ship.`n`nSteps: one.`n`nRisks: none.`n", $utf8)
+  New-Item -ItemType Directory -Force "$Run\data" | Out-Null
+  [IO.File]::WriteAllText("$Run\data\settings.json", '{"editing":true}', $utf8)
+  $app = Start-App $Exe $Run $doc
+  $cm = 'document.querySelector(".block-edit .cm-content")'
+  $text = { Js $app '(() => { const c = document.querySelector("#doc .md-doc").cloneNode(true); c.querySelectorAll("del, details, .review-bar").forEach((e) => e.remove()); return c.textContent; })()' }   # without the review's removed words
+  $edit = { param($n, $add)
+    $null = Invoke-Cdp $app 'dblclick' "#doc .md-block.md-paragraph:nth-of-type($n)"
+    Assert (Wait-Until { Js $app "!!$cm" } 8000) "no editor for paragraph $n"
+    $null = Invoke-Cdp $app 'key' 'home'
+    $null = Invoke-Cdp $app 'type' $add
+    $null = Invoke-Cdp $app 'key' 'ctrl+enter'
+    $null = Wait-Until { Js $app '!document.querySelector(".block-edit")' } 4000 }
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    & $edit 2 'Now '   # "Goal: ship." (div 2, after the h1) -> "Now Goal: ship.", unsaved
+    [IO.File]::WriteAllText($doc, "# M`n`nGoal: ship.`n`nSteps: one, three.`n`nRisks: the queue.`n", $utf8)
+    Assert (Wait-Until { $t = & $text; $t.Contains('Now Goal: ship.') -and $t.Contains('Steps: one, three.') -and $t.Contains('Risks: the queue.') } 6000) "no clean merge: $(& $text)"
+    Assert ((Js $app '!document.querySelector("dialog.merge")') -eq $true) "a clean merge asked anyway"
+
+    & $edit 3 'Mine '   # "Steps: one, three." -> "Mine Steps: one, three."
+    [IO.File]::WriteAllText($doc, "# M`n`nGoal: ship.`n`nSteps: one, three, five.`n`nRisks: the queue.`n", $utf8)
+    Assert (Wait-Until { Js $app '!!document.querySelector("dialog.merge[open]")' } 6000) "a block changed on both sides didn't ask"
+    $sides = (Js $app 'JSON.stringify([...document.querySelectorAll("dialog.merge .merge-text")].map((p) => p.textContent))') | ConvertFrom-Json | ForEach-Object { $_ }
+    Assert (($sides -join '|') -eq 'Mine Steps: one, three.|Steps: one, three, five.') "sides: $($sides -join '|')"
+    $null = Js $app '[...document.querySelectorAll("dialog.merge button")].find((b) => b.textContent === "Decide later").click(); true'
+    Start-Sleep -Milliseconds 1700   # past the host's "still being written" window
+    $null = Invoke-Cdp $app 'key' 'ctrl+s'
+    Assert (Wait-Until { Js $app '!!document.querySelector("dialog.merge[open]")' } 4000) "Ctrl+S with an undecided block didn't bring the choice back"
+    Assert ([IO.File]::ReadAllText($doc).Contains('five') -and -not [IO.File]::ReadAllText($doc).Contains('Now')) "saved with an undecided block"
+    $null = Js $app '[...document.querySelectorAll("dialog.merge button")].find((b) => b.textContent.startsWith("Use the file")).click(); true'
+    Assert (Wait-Until { Js $app '!document.querySelector("dialog.merge")' } 3000) "the dialog stayed after the last choice"
+    Assert (Wait-Until { (& $text).Contains('Steps: one, three, five.') } 3000) "the file's version wasn't taken: $(& $text)"
+
+    $null = Invoke-Cdp $app 'key' 'ctrl+s'
+    $expect = "# M`n`nNow Goal: ship.`n`nSteps: one, three, five.`n`nRisks: the queue.`n"
+    Assert (Wait-Until { [IO.File]::ReadAllText($doc) -eq $expect } 5000) "saved:`n$([IO.File]::ReadAllText($doc))"
+    "clean merge (mine kept, theirs in); conflict shown side by side; save refused until decided; file's version taken; saved"
+  } finally {
+    Stop-App $app
+    Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
+  }
+}
+
 $perfSkip = if (-not $IncludePerf) { 'needs -IncludePerf' } elseif (-not $edge) { 'Microsoft Edge not found' } else { '' }
 Check 'perf-1mb' -SkipReason $perfSkip -Body {
   $engine = Join-Path $Repo "engine"

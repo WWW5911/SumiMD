@@ -10,6 +10,7 @@ import { postEvent } from './bridge';
 import type { BlockEditor } from './blockedit';
 import type { Block } from './core/blocks';
 import { t } from './i18n';
+import { merge3, type Conflict } from './merge';
 import { showNotice } from './screens';
 import type { Tab } from './tabs';
 
@@ -83,6 +84,7 @@ interface Open {
   sep?: string;
 }
 
+const nameOf = (path: string) => path.split(/[\\/]/).pop()!;
 const blocksOf = (root: Element) => [...root.children].filter((c) => c.classList.contains('md-block')) as HTMLElement[];
 
 export class Editing {
@@ -99,6 +101,8 @@ export class Editing {
   private readonly saving = new Map<string, string>();
   /** A write that arrived while the draft had unsaved edits or an editor was open (Task 96 merges these). */
   private readonly pending = new Map<string, LoadDocument>();
+  /** Task 96: blocks changed both in the draft and in the file, not decided yet (saving waits for them). */
+  private readonly conflicts = new Map<string, Conflict[]>();
   /** Closing a tab with Save: the tab closes when its save is confirmed. */
   private readonly afterSave = new Map<string, () => void>();
   private open: Open | null = null;
@@ -125,8 +129,10 @@ export class Editing {
     const busy = this.isDirty(m.path) || this.open?.tab === tab;
     if (busy && m.markdown !== (this.drafts.get(m.path) ?? tab.markdown)) {
       if (m.focus) this.host.activate(m.path); // opened again: the tab comes forward, the draft stays
-      this.pending.set(m.path, m);
-      showNotice(t("{name} changed on disk. Your edits are kept, but they can't be saved over the new version.", { name: m.path.split(/[\\/]/).pop()! }));
+      if (this.open?.tab === tab) { // merged when this block is finished (the open editor's text is part of the draft)
+        this.pending.set(m.path, m);
+        showNotice(t('{name} changed on disk. Your edits are kept; the file’s changes come in when you finish this block.', { name: nameOf(m.path) }));
+      } else this.mergeIn(m.path, m.markdown);
       return true;
     }
     this.disk.set(m.path, m.markdown);
@@ -241,11 +247,102 @@ export class Editing {
     const o = this.close();
     if (!o) return;
     o.el?.focus?.();
-    const p = this.pending.get(o.tab.path);
-    if (p && !this.isDirty(o.tab.path)) { this.pending.delete(o.tab.path); this.disk.set(p.path, p.markdown); this.host.apply(p.path, p.markdown); }
+    this.flushPending(o.tab.path);
+  }
+
+  /** A write held while an editor was open: merged into the draft now, or simply shown if there are no edits. */
+  private flushPending(path: string): void {
+    const p = this.pending.get(path);
+    if (!p) return;
+    this.pending.delete(path);
+    if (this.isDirty(path)) this.mergeIn(path, p.markdown);
+    else { this.disk.set(path, p.markdown); this.host.apply(path, p.markdown); }
+  }
+
+  /**
+   * Task 96: the file changed while the draft had unsaved edits. Blocks only the file changed come in, blocks only the
+   * draft changed stay, blocks both changed keep the draft's text and wait for the user (a dialog; saving is refused
+   * until each is decided). The draft is now based on the new file; older undo steps (based on the old one) are dropped.
+   */
+  private mergeIn(path: string, theirs: string): void {
+    const base = this.disk.get(path) ?? theirs;
+    const mine = this.drafts.get(path) ?? base;
+    const r = merge3(base, mine, theirs);
+    this.disk.set(path, theirs);
+    this.undos.delete(path);
+    this.redos.delete(path);
+    if (r.text === theirs) this.drafts.delete(path); else this.drafts.set(path, r.text);
+    if (r.conflicts.length) this.conflicts.set(path, r.conflicts); else this.conflicts.delete(path);
+    this.host.apply(path, r.text);
+    this.report(path);
+    if (r.conflicts.length) this.showConflicts(path);
+    else showNotice(t('{name} changed on disk; its changes were merged with your edits (not saved yet).', { name: nameOf(path) }));
+  }
+
+  /** Task 96: each block changed on both sides, the two versions side by side; pick one (and edit it afterwards). */
+  showConflicts(path: string): void {
+    this.doc.querySelector('dialog.merge')?.remove();
+    const list = this.conflicts.get(path);
+    if (!list?.length) return;
+    const d = this.doc.createElement('dialog');
+    d.className = 'export merge';
+    const el = (tag: string, cls: string, text = '') => { const e = this.doc.createElement(tag); e.className = cls; e.textContent = text; return e; };
+    const paint = () => {
+      const left = this.conflicts.get(path) ?? [];
+      if (!left.length) { d.close(); d.remove(); showNotice(t('All decided. Ctrl+S saves.')); return; }
+      const body = el('div', 'merge-body');
+      left.forEach((c) => {
+        const pick = (theirs: boolean) => () => { this.resolve(path, c, theirs); paint(); };
+        const keep = el('button', '', t('Keep mine')) as HTMLButtonElement;
+        const take = el('button', '', t('Use the file’s')) as HTMLButtonElement;
+        keep.type = take.type = 'button';
+        keep.addEventListener('click', pick(false));
+        take.addEventListener('click', pick(true));
+        body.append(el('div', 'merge-pair'));
+        const pair = body.lastElementChild!;
+        pair.append(
+          el('div', 'merge-side', ''), el('div', 'merge-side', ''),
+        );
+        const [mine, theirs] = pair.children;
+        mine.append(el('h3', '', t('Your version')), el('pre', 'merge-text', c.mine.trim()), keep);
+        theirs.append(el('h3', '', t('In the file')), el('pre', 'merge-text', c.theirs.trim() || t('(removed)')), take);
+      });
+      const later = el('button', '', t('Decide later')) as HTMLButtonElement;
+      later.type = 'button';
+      later.addEventListener('click', () => { d.close(); d.remove(); });
+      const actions = el('div', 'actions');
+      actions.append(later);
+      d.replaceChildren(el('h2', '', t('Changed on disk while you were editing')),
+        el('p', 'hint', t('These blocks were changed both by you and in the file. Pick one for each; you can edit it afterwards.')), body, actions);
+    };
+    paint();
+    d.addEventListener('cancel', () => d.remove());
+    this.doc.body.append(d);
+    d.showModal();
+  }
+
+  private resolve(path: string, c: Conflict, theirs: boolean): void {
+    const list = (this.conflicts.get(path) ?? []).filter((x) => x !== c);
+    const draft = this.drafts.get(path);
+    if (theirs && draft !== undefined && draft.slice(c.start, c.end) === c.mine) {
+      const delta = c.theirs.length - c.mine.length;
+      for (const x of list) if (x.start >= c.end) { x.start += delta; x.end += delta; }
+      const next = draft.slice(0, c.start) + c.theirs + draft.slice(c.end);
+      if (next === this.disk.get(path)) this.drafts.delete(path); else this.drafts.set(path, next);
+      this.host.apply(path, next);
+      this.report(path);
+    }
+    if (list.length) this.conflicts.set(path, list); else this.conflicts.delete(path);
   }
 
   commit(given?: string): string | null {
+    const path = this.open?.tab.path;
+    const r = this.commitBlock(given);
+    if (path !== undefined) this.flushPending(path);
+    return r;
+  }
+
+  private commitBlock(given?: string): string | null {
     const o = this.open;
     if (!o) return null;
     const text = this.fix(o, given ?? o.editor?.text() ?? o.original);
@@ -309,6 +406,12 @@ export class Editing {
     if (kind === 'undo') (this.redos.get(path) ?? this.redos.set(path, []).get(path)!).push(old);
     if (next === this.disk.get(path)) this.drafts.delete(path); // undone back to what's on disk
     else this.drafts.set(path, next);
+    // Undecided conflicts follow their text; one the user has edited away counts as decided.
+    const open = this.conflicts.get(path);
+    if (open) {
+      const kept = open.filter((c) => { const at = next.indexOf(c.mine); if (at < 0) return false; c.start = at; c.end = at + c.mine.length; return true; });
+      if (kept.length) this.conflicts.set(path, kept); else this.conflicts.delete(path);
+    }
     this.host.apply(path, next);
     this.report(path);
   }
@@ -323,6 +426,11 @@ export class Editing {
 
   save(path: string): void {
     if (this.open?.tab.path === path) this.commit();
+    if (this.conflicts.get(path)?.length) {
+      showNotice(t('Decide the blocks changed on both sides first.'));
+      this.showConflicts(path);
+      return;
+    }
     const text = this.drafts.get(path);
     if (text === undefined || !this.isDirty(path)) return;
     this.saving.set(path, text);
@@ -389,6 +497,6 @@ export class Editing {
   }
 
   private forget(path: string): void {
-    for (const m of [this.disk, this.drafts, this.undos, this.redos, this.reported, this.saving, this.pending, this.afterSave] as Map<string, unknown>[]) m.delete(path);
+    for (const m of [this.disk, this.drafts, this.conflicts, this.undos, this.redos, this.reported, this.saving, this.pending, this.afterSave] as Map<string, unknown>[]) m.delete(path);
   }
 }
