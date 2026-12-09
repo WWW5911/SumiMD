@@ -350,10 +350,8 @@
   "Don't save": "不保存",
   "Save your edits to {names}?": "要保存你对 {names} 的编辑吗？",
   "The footnotes are gathered from their definitions: edit a definition where it is written ([^1]: …).": "脚注是从各自的定义汇总而来：请到定义所在处（[^1]: …）编辑。",
-  "Editing this block. Esc cancels, Ctrl+Enter applies.": "正在编辑这个区块。Esc 取消，Ctrl+Enter 应用。",
   "Edit (when Settings > Editing is on)": "编辑（“设置 > 编辑”开启时）",
   "Edit the paragraph in view (or double-click it)": "编辑屏幕上的段落（或双击它）",
-  "Apply / cancel the edit": "应用／取消编辑",
   "Undo / redo an edit": "撤销／重做编辑",
   "Something sits between these two blocks (a link reference or footnote definition), so they are not joined.": "这两个区块之间还有其他内容（链接引用或脚注定义），所以不会合并。",
   "{name} changed on disk. Your edits are kept; the file’s changes come in when you finish this block.": "{name} 已在磁盘上更改。你的编辑都还在；完成这个区块后，会并入文件的更改。",
@@ -376,5 +374,16 @@
   "Undo": "撤销",
   "Change undone.": "已撤销这处更改。",
   "Undo this change? The earlier text is written back to {name}.": "要撤销这处更改吗？先前的文字会写回 {name}。",
-  "Undo every change in {name}? The file is put back as it was in the compared version.": "要撤销 {name} 的所有更改吗？文件会还原成比较版本的样子。"
+  "Undo every change in {name}? The file is put back as it was in the compared version.": "要撤销 {name} 的所有更改吗？文件会还原成比较版本的样子。",
+  "Editing off": "已关闭编辑",
+  "Edit": "编辑",
+  "Turn on editing, then double-click a block to edit it": "开启编辑后，双击区块即可编辑该段落",
+  "Save to the file (Ctrl+S)": "保存到文件（Ctrl+S）",
+  "You have unsaved edits.": "还有未保存的修改。",
+  "Editing on: double-click a block to edit it. Esc or a click outside finishes; Ctrl+S saves.": "已开启编辑：双击区块即可编辑，按 Esc 或点别处完成，Ctrl+S 保存。",
+  "Editing this block. Esc or a click outside finishes; Ctrl+Z undoes.": "正在编辑这个区块。按 Esc 或点别处完成，Ctrl+Z 撤销。",
+  "Saved.": "已保存。",
+  "Done editing": "完成编辑",
+  "Double-click a block to edit it. Click here when you are done.": "双击区块即可编辑该段落。编辑完点这里。",
+  "Finish editing the block (a click elsewhere does too)": "完成这个区块的编辑（点别处也可以）"
 }

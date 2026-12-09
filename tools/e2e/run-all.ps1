@@ -2972,8 +2972,69 @@ Check 'editing-92' {
   }
 }
 
+Check 'edit-button' {
+  # The edit bar at the reading column's bottom right: Edit turns Settings > Editing on (saved); an own edit shows
+  # Save beside it and never a "Changes" panel; turning off with unsaved edits keeps the block and offers Save.
+  $doc = "$Run\editbtn.md"
+  [IO.File]::WriteAllText($doc, "# Button`n`nA paragraph.`n", (New-Object Text.UTF8Encoding $false))
+  New-Item -ItemType Directory -Force "$Run\data" | Out-Null
+  Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
+  $app = Start-App $Exe $Run $doc
+  $btn = 'document.querySelector(".toggle-edit")'
+  $save = 'document.querySelector(".edit-save")'
+  $para = '#doc .md-block.md-paragraph'
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    Assert (Wait-Until { Js $app '!document.querySelector(".edit-bar").hidden' } 5000) "no edit button"
+    Assert ((Js $app "(() => { const r = $btn.getBoundingClientRect(); return r.bottom > innerHeight - 60 && r.right > innerWidth / 2; })()") -eq $true) "the edit button isn't at the bottom right"
+    Assert ((Js $app "$btn.getAttribute('aria-pressed') + '|' + $btn.textContent + '|' + $save.hidden") -eq 'false|Edit|true') "off state: $(Js $app "$btn.getAttribute('aria-pressed') + '|' + $btn.textContent")"
+    Assert ((Js $app "$btn.title") -match 'double-click a block') "the tooltip doesn't say double-click: $(Js $app "$btn.title")"
+    $null = Invoke-Cdp $app 'dblclick' $para
+    Start-Sleep -Milliseconds 600
+    Assert ((Js $app '!document.querySelector(".block-edit")') -eq $true) "double-click edited before the button"
+
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+f'   # the related panel open, where "Changes" would show
+    $null = Js $app "$btn.click(); true"
+    Assert ((Js $app "$btn.getAttribute('aria-pressed') + '|' + $btn.textContent + '|' + document.body.classList.contains('editing-on')") -eq 'true|Done editing|true') "the button didn't turn editing on"
+    Assert (Wait-Until { (Test-Path "$Run\data\settings.json") -and ((Get-Content "$Run\data\settings.json" -Raw) -match '"editing":\s*true') } 5000) "editing not saved"
+    $null = Invoke-Cdp $app 'dblclick' $para
+    Assert (Wait-Until { Js $app '!!document.querySelector(".block-edit .cm-content")' } 8000) "double-click didn't edit after the button"
+    $null = Invoke-Cdp $app 'key' 'end'
+    $null = Invoke-Cdp $app 'type' ' More.'
+    $null = Invoke-Cdp $app 'key' 'escape'
+    Assert (Wait-Until { Js $app "!document.querySelector('.block-edit') && document.querySelector('$para').textContent.trim() === 'A paragraph. More.'" } 3000) "Esc didn't keep the typing: $(Js $app "JSON.stringify([!!document.querySelector('.block-edit'), document.querySelector('$para').textContent])")"
+    Assert (Wait-Until { Js $app "!$save.hidden" } 3000) "no Save button with unsaved edits"
+    Assert ((Js $app '!document.querySelector(".rel-changes")') -eq $true) "an own edit showed a Changes section: $(Js $app 'document.querySelector(".rel-changes")?.textContent')"
+
+    $null = Invoke-Cdp $app 'dblclick' $para
+    $null = Wait-Until { Js $app '!!document.querySelector(".block-edit .cm-content")' } 8000
+    $null = Invoke-Cdp $app 'key' 'end'
+    $null = Invoke-Cdp $app 'type' ' Again.'
+    $null = Js $app "$btn.click(); true"   # with the block open and unsaved edits: kept, still on, Save offered
+    Assert ((Js $app "$btn.getAttribute('aria-pressed')") -eq 'true') "turned off with unsaved edits"
+    Assert ((Js $app "!document.querySelector('.block-edit') && document.querySelector('$para').textContent.trim() === 'A paragraph. More. Again.'") -eq $true) "the open block wasn't kept"
+    Assert (Wait-Until { Js $app '[...document.querySelectorAll(".notice")].some((n) => n.textContent.includes("You have unsaved edits."))' } 3000) "no notice about unsaved edits"
+    $null = Js $app "$save.click(); true"
+    Assert (Wait-Until { (Read-Text $doc) -eq "# Button`n`nA paragraph. More. Again.`n" } 5000) "Save didn't write: $(Read-Text $doc)"
+    Assert (Wait-Until { Js $app "$save.hidden && [...document.querySelectorAll('.notice')].some((n) => n.textContent.includes('Saved.'))" } 3000) "no Saved notice, or Save stayed"
+    Start-Sleep -Milliseconds 900
+    Assert ((Js $app '!document.querySelector(".rel-changes") && !document.querySelector("#doc .review-bar")') -eq $true) "an own save showed changes"
+
+    $null = Js $app "$btn.click(); true"
+    Assert ((Js $app "$btn.getAttribute('aria-pressed')") -eq 'false') "the button didn't turn editing off"
+    Assert (Wait-Until { (Get-Content "$Run\data\settings.json" -Raw) -match '"editing":\s*false' } 5000) "off not saved"
+    $null = Invoke-Cdp $app 'dblclick' $para
+    Start-Sleep -Milliseconds 600
+    Assert ((Js $app '!document.querySelector(".block-edit")') -eq $true) "double-click edited after turning off"
+    "Edit bar bottom right (tooltip: double-click): on (saved); Esc keeps; Save appears, no Changes panel; off with unsaved edits keeps the block and offers Save; Save writes, Saved; off (saved)"
+  } finally {
+    Stop-App $app
+    Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
+  }
+}
+
 Check 'edit-93' {
-  # Task 93: one block in CodeMirror; Esc cancels, Ctrl+Enter applies, IME composes once, Ctrl+S saves only that
+  # Task 93: one block in CodeMirror; Esc keeps (Ctrl+Z takes it back), Ctrl+Enter applies, IME composes once, Ctrl+S saves only that
   # block's bytes (CRLF and the link reference kept), Ctrl+Z / Ctrl+Y undo / redo, F2, closing asks.
   $doc = "$Run\edit93.md"
   $orig = "# Edit 93`r`n`r`nFirst paragraph with a [link][r].`r`n`r`nSecond paragraph stays.`r`n`r`n[r]: https://example.com/`r`n`r`n``````js`r`nlet x = 1;`r`n```````r`n"
@@ -3002,7 +3063,9 @@ Check 'edit-93' {
     $null = Invoke-Cdp $app 'type' 'NOPE '
     $null = Invoke-Cdp $app 'key' 'escape'
     Start-Sleep -Milliseconds 400
-    Assert ((Js $app '!document.querySelector(".block-edit") && !document.querySelector("#doc").textContent.includes("NOPE")') -eq $true) "Esc didn't cancel"
+    Assert ((Js $app '!document.querySelector(".block-edit") && document.querySelector("#doc").textContent.includes("NOPE")') -eq $true) "Esc didn't keep the typing"
+    $null = Invoke-Cdp $app 'key' 'ctrl+z'
+    Assert (Wait-Until { Js $app '!document.querySelector("#doc").textContent.includes("NOPE")' } 3000) "Ctrl+Z didn't take the Esc-kept edit back"
 
     $null = Invoke-Cdp $app 'dblclick' $para
     $null = Wait-Until { Js $app "!!$cm" } 8000
@@ -3046,7 +3109,7 @@ Check 'edit-93' {
     $null = Js $app '[...document.querySelectorAll("dialog.confirm-close button")].find((b) => b.textContent === "Don''t save").click(); true'
     Assert (Wait-Until { Js $app '![...document.querySelectorAll(".tab")].some((t) => (t.dataset.path ?? "").endsWith("edit93.md"))' } 4000) "Don't save didn't close the tab: $(Js $app 'JSON.stringify([...document.querySelectorAll(".tab")].map((t) => t.dataset.path))')"
     Assert ((Read-Text $doc) -eq $expect) "Don't save wrote the file"
-    "off: no editor; Esc cancels; Ctrl+Enter applies (reference still resolves); IME once; Ctrl+S = only that block's bytes, CRLF kept, no review; undo/redo; F2; close asks"
+    "off: no editor; Esc keeps, Ctrl+Z undoes; Ctrl+Enter applies (reference still resolves); IME once; Ctrl+S = only that block's bytes, CRLF kept, no review; undo/redo; F2; close asks"
   } finally {
     Stop-App $app
     Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue

@@ -1,6 +1,6 @@
 /**
  * Task 93: edit one block in place (Phase 11). Double-click a block, or F2, opens it in a CodeMirror editor holding
- * exactly its source; Esc cancels, Ctrl+Enter or leaving it applies the edit to the page's draft; Ctrl+S saves the
+ * exactly its source; Esc, Ctrl+Enter or leaving it applies the edit to the page's draft; Ctrl+S saves the
  * draft through the host (Task 91). Only the edited block's bytes change: the draft is the old text with that range
  * replaced, the gaps between blocks (link references, footnote definitions) untouched. Ctrl+Z / Ctrl+Y outside the
  * editor undo / redo whole edits. Nothing here runs unless Settings > Editing is on.
@@ -67,6 +67,8 @@ export interface EditHost {
   /** Bring an open tab to the front. */
   activate(path: string): void;
   baselines: Map<string, string>;
+  /** A tab gained or lost unsaved edits. */
+  dirty?(path: string): void;
 }
 
 interface Open {
@@ -227,8 +229,8 @@ export class Editing {
     const path = open.tab.path;
     const mine = (f: () => void) => () => { if (this.open === open) f(); }; // only while this editor is the open one
     open.editor = mountEditor(host, open.original, {
-      sep: open.sep, cursor, label: t('Editing this block. Esc cancels, Ctrl+Enter applies.'),
-      commit: mine(() => this.commit()), cancel: mine(() => this.cancel()), save: mine(() => { this.commit(); this.save(path); }),
+      sep: open.sep, cursor, label: t('Editing this block. Esc or a click outside finishes; Ctrl+Z undoes.'),
+      commit: mine(() => this.commit()), cancel: mine(() => this.commit()), save: mine(() => { this.commit(); this.save(path); }), // Esc keeps what was typed, as a click outside does
       newBlock: (text) => mine(() => this.newBlock(text))(), mergeUp: mine(() => this.mergeUp()),
     });
     open.box.style.minHeight = '';
@@ -476,6 +478,7 @@ export class Editing {
     this.reverts.delete(m.path);
     if (r && !m.ok) { this.drafts.delete(m.path); this.host.apply(m.path, this.disk.get(m.path) ?? r.old); } // the host said why
     this.report(m.path);
+    if (!r && m.ok && text !== undefined) showNotice(t('Saved.'));
     if (r && m.ok && text !== undefined) {
       r.then?.();
       if (r.back) showNotice(t('Change undone.'), { label: t('Undo'), run: () => {
@@ -493,6 +496,7 @@ export class Editing {
     if ((this.reported.get(path) ?? false) === dirty) return;
     this.reported.set(path, dirty);
     postEvent('doc-dirty', JSON.stringify({ path, dirty }));
+    this.host.dirty?.(path);
   }
 
   /**

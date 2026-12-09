@@ -34,7 +34,7 @@ export const SHORTCUTS: ReadonlyArray<{ group: string; items: ReadonlyArray<[key
   ] },
   { group: N_('Edit (when Settings > Editing is on)'), items: [
     ['F2', N_('Edit the paragraph in view (or double-click it)')],
-    ['Ctrl+Enter / Esc', N_('Apply / cancel the edit')],
+    ['Esc / Ctrl+Enter', N_('Finish editing the block (a click elsewhere does too)')],
     ['Ctrl+S', N_('Save')],
     ['Ctrl+Z / Ctrl+Y', N_('Undo / redo an edit')],
   ] },

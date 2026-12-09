@@ -32,6 +32,12 @@ export class Versions {
     this.map.set(path, list);
   }
 
+  /** The newest version, as the user edited it (their edits and saves aren't versions of their own). */
+  amend(path: string, md: string): void {
+    const last = this.map.get(path)?.at(-1);
+    if (last) last.md = md; else this.push(path, md);
+  }
+
   list(path: string): readonly Version[] {
     return this.map.get(path) ?? [];
   }

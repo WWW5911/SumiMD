@@ -62,6 +62,7 @@ const tabs = new Tabs(document.getElementById('doc')!, (fresh) => {
   if (!fresh) outline.refresh(); // a new document builds its outline after its first paint (show)
   spine.refresh();
   showChanges(); // the new tab's change list (Task 43)
+  syncEditButton();
 });
 const active = () => tabs.active;
 // Task 59: zoom first (panels read html.narrow); a change keeps the block at the top where it was.
@@ -465,7 +466,8 @@ function show(doc: LoadDocument, quiet = false, since?: number, settled = false)
     if (!tabs.get(doc.path) && doc.seen !== undefined) { // Task 66
       try { const a = JSON.parse(doc.seen); if (Array.isArray(a)) seen.set(doc.path, new Set(a.filter((x): x is string => typeof x === 'string'))); } catch { /* ignore */ }
     }
-    versions.push(doc.path, doc.markdown); // Task 65: every version seen while open (an unchanged save isn't one)
+    if (owning) versions.amend(doc.path, doc.markdown); // an own edit is this version, changed: no "Changes · 0" panel
+    else versions.push(doc.path, doc.markdown); // Task 65: every version seen while open (an unchanged save isn't one)
   }
   // After the frame that paints this document (rAF, then a task): measure load → painted (tools/e2e,
   // Task 20), then build the outline — built in the same frame it added ~0.3 s to a 1 MB first paint
@@ -561,17 +563,62 @@ bindShortcuts();
 bindLinks();
 let styles: StyleTemplate[] = BUILT_IN; // Task 86
 let template: StyleTemplate = BUILT_IN[0];
+let owning = false; // show() is putting up the user's own edit
 let reading: Reading | null = null; // Task 87: what Ctrl+Shift+W toggles (null until the host sent the settings)
 // Task 93: editing a block in place (only with Settings > Editing on).
 const edit = new Editing({
   enabled: () => reading?.editing === true,
   active: () => tabs.active,
   tab: (p) => tabs.get(p),
-  apply: (path, markdown) => { const base = tabs.get(path)?.base; show({ type: 'load', path, markdown, ...(base ? { base } : {}) }, true); },
+  apply: (path, markdown) => { // the user's own edit: shown, and not a new version (Task 65 lists outside writes)
+    const base = tabs.get(path)?.base;
+    owning = true;
+    try { show({ type: 'load', path, markdown, ...(base ? { base } : {}) }, true); } finally { owning = false; }
+  },
+  dirty: () => syncEditButton(),
   activate: (p) => tabs.activate(p),
   baselines,
 });
 tabs.beforeClose = (p, close) => edit.canClose(p, close);
+// The edit switch, bottom right of the reading column (Settings > Editing, one click away), and beside it, while the
+// tab has unsaved edits, Save. On, the block under the pointer is outlined: double-click edits it.
+const editBar = document.createElement('div');
+editBar.className = 'edit-bar';
+editBar.hidden = true;
+const saveButton = document.createElement('button');
+saveButton.className = 'edit-save';
+saveButton.addEventListener('click', () => { const p = active()?.path; if (p) edit.save(p); });
+const editButton = document.createElement('button');
+editButton.className = 'toggle-edit';
+editButton.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 13l.8-3.2 7-7a1.4 1.4 0 012 2l-7 7L3 13zM9.6 4l2.4 2.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span>'; // static, ours
+editBar.append(saveButton, editButton);
+document.body.append(editBar);
+function syncEditButton(): void {
+  const tab = active();
+  editBar.hidden = !reading || !tab?.path || tab.root.matches('.screen'); // welcome / error: nothing to edit
+  const on = reading?.editing === true;
+  document.body.classList.toggle('editing-on', on);
+  editButton.setAttribute('aria-pressed', String(on));
+  editButton.querySelector('span')!.textContent = on ? t('Done editing') : t('Edit');
+  editButton.title = on ? t('Double-click a block to edit it. Click here when you are done.') : t('Turn on editing, then double-click a block to edit it');
+  saveButton.hidden = !on || !tab?.path || !edit.isDirty(tab.path);
+  saveButton.textContent = t('Save');
+  saveButton.title = t('Save to the file (Ctrl+S)');
+}
+editButton.addEventListener('click', () => {
+  if (!reading) return;
+  if (reading.editing) {
+    if (edit.editing) edit.commit(); // the block being edited is kept, as a click anywhere else keeps it
+    if (tabs.list.some((x) => x.path && edit.isDirty(x.path))) return void showNotice(t('You have unsaved edits.'), { label: t('Save'), run: () => edit.saveAll() });
+  }
+  reading = { ...reading, editing: !reading.editing };
+  applyReading(reading);
+  postEvent('settings-save', JSON.stringify(reading));
+  syncEditButton();
+  const path = active()?.path;
+  if (path) review(path); // the review's undo buttons come and go with editing
+  showNotice(reading.editing ? t('Editing on: double-click a block to edit it. Esc or a click outside finishes; Ctrl+S saves.') : t('Editing off'));
+});
 // Task 87: Ctrl+Shift+W — full width / column, the top block kept in place, remembered like any setting.
 document.addEventListener('keydown', (e) => {
   if (!e.ctrlKey || !e.shiftKey || e.altKey || e.metaKey || e.key.toLowerCase() !== 'w' || !reading) return;
@@ -595,7 +642,7 @@ const hosted = connect((m: HostMessage) => {
       fresh.forEach((b) => named.add(b));
       if (fresh.length) showNotice(t('A style template was skipped: {list}', { list: fresh.join('; ') }));
     }
-    const apply = (r: Reading) => keepPlace(() => { reading = r; template = applyStyle(styles, r.style); applyReading(r); });
+    const apply = (r: Reading) => keepPlace(() => { reading = r; template = applyStyle(styles, r.style); applyReading(r); syncEditButton(); });
     apply(m.settings);
     if (m.open) {
       let timer = 0;

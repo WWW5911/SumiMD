@@ -42,8 +42,9 @@ in SumiMD's data folder, not in the Markdown file.
 
 ## Editing (off by default)
 
-Turn on **Settings > Editing** to fix a paragraph without leaving the reader. Double-click a block (or press F2) to
-edit it in place, and press Ctrl+S to save. Only that block changes; the file's encoding and line endings stay as they
+Click **Edit** at the bottom right (or turn on **Settings > Editing**) to fix a paragraph without leaving the reader.
+Double-click a block (or press F2) to edit it in place; press Esc or click elsewhere when done (Ctrl+Z takes it back), then
+click **Save** (or press Ctrl+S). Only that block changes; the file's encoding and line endings stay as they
 were. In the review, the ↶ button beside a change writes the earlier text back, and **Undo all** restores the whole
 version. If an agent writes the file while you have unsaved edits, the two are merged block by block.
 

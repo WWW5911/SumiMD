@@ -67,7 +67,7 @@ until you turn it on, and *Open in VS Code* is one key away), a notes app, or a 
 - Links and images stay inside the document's folder or project (repo / vault root); network paths are never read;
   an image outside is a placeholder until you load it once or trust its folder.
 - Every block sanitized, a strict content security policy behind it, tested with hostile Markdown and TeX.
-- **Never writes your Markdown unless you edit it.** Editing is off until Settings > Editing is turned on; a save
+- **Never writes your Markdown unless you edit it.** Editing is off until **Edit** at the bottom right (or Settings > Editing) turns it on; a save
   keeps the file's encoding, BOM and line endings, replaces the file in one step, and is refused if the file changed
   on disk or is still being written. What it remembers (recent files, what you last read, comments, trusted folders,
   encodings) is listed in `docs/PRIVACY.md`, with how to clear each.

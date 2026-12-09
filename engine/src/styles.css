@@ -476,6 +476,15 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .panel-toggle svg { display: block; }
 .toggle-related { position: fixed; top: calc(var(--top) + 24px); right: calc(var(--toggle-r) - 6px); z-index: 7; }
 .toggle-related[hidden] { display: none; }
+.edit-bar { position: fixed; bottom: 24px; right: calc(var(--toggle-r) - 6px); z-index: 7; display: flex; gap: 6px; }
+.edit-bar[hidden], .edit-bar [hidden] { display: none; }
+.edit-bar button { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--rule);
+  border-radius: 999px; background: var(--bg); color: var(--muted); font: 500 0.8rem var(--font-ui); cursor: pointer; }
+.edit-bar button:hover, .edit-bar button:focus-visible { color: var(--fg); background: var(--code-bg); }
+.edit-bar .toggle-edit[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+.edit-bar .edit-save, .edit-bar .edit-save:hover { color: var(--bg); background: var(--accent); border-color: transparent; }
+body.editing-on #doc > * > .md-block:hover { outline: 1px dashed var(--rule); outline-offset: 6px; cursor: text; }
+@media print { .edit-bar { display: none !important; } }
 /* Lit only while the panel is actually on screen (docked or open over the text). */
 body.outline-shown .toggle-outline, body.related-shown .toggle-related { color: var(--accent); background: var(--accent-soft); }
 @media print { .spine, .panel-toggle { display: none !important; } }
@@ -559,7 +568,7 @@ dialog.export button:focus-visible { outline: 2px solid var(--accent); outline-o
 
 /* Export ▸ PNG (Task 30c): the page alone — no chrome, every block painted (the host captures it in strips). */
 html.export-shot body { --tabs-h: 0px; --find-h: 0px; }
-html.export-shot :is(.tabbar, .find-bar, .outline, .related, .split, .edge-hint, .spine, .panel-toggle, .find-ticks, .img-blocked, .drop-overlay, .code-copy) { display: none !important; }
+html.export-shot :is(.tabbar, .find-bar, .outline, .related, .split, .edge-hint, .spine, .panel-toggle, .edit-bar, .find-ticks, .img-blocked, .drop-overlay, .code-copy) { display: none !important; }
 html.export-shot .md-block { content-visibility: visible; }
 html.export-shot body.with-outline, html.export-shot body.with-related { --side: 64px; }
 
@@ -780,7 +789,7 @@ details.markdown-alert[open] > summary.markdown-alert-title { margin-bottom: 0.4
   .tab.active { border-color: Highlight; }
   .tab.active::before { background: Highlight; forced-color-adjust: none; }
   .tab.updated .tab-label::after { background: Highlight; forced-color-adjust: none; }
-  body.outline-shown .toggle-outline, body.related-shown .toggle-related,
+  body.outline-shown .toggle-outline, body.related-shown .toggle-related, .toggle-edit[aria-pressed="true"],
   .related .follow-toggle[aria-pressed="true"] { outline: 1px solid Highlight; }
   dialog.export .seg input:checked + span { outline: 2px solid Highlight; outline-offset: -2px; }
   .find-bar input:focus { outline: 2px solid Highlight; }
