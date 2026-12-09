@@ -5,8 +5,8 @@
 **In one line:** a Windows Markdown reader for documents that change under you — written by AI agents, colleagues or
 commits — that shows what changed, renders math, references and CJK properly, and never sends anything off the machine.
 
-**What it is not:** an editor (it never writes your Markdown; *Open in VS Code* is one key away), a notes app, or a
-cloud service.
+**What it is not:** a writing app (it never writes your Markdown unless you edit it; editing a block in place is off
+until you turn it on, and *Open in VS Code* is one key away), a notes app, or a cloud service.
 
 ## 1. Reviewing changes (the core)
 
@@ -25,6 +25,7 @@ cloud service.
 | Only changes / side by side | *Only changes* (Ctrl+Shift+H) folds the unchanged parts away; *Side by side* shows the old and new text in two aligned columns. |
 | Follow | Keeps the newest change in view while an agent is still writing (off by default; never moves while you select). |
 | Mark as read | Accepts what you've seen: the next review starts from this version. |
+| Undo a change | With editing on: ↶ beside a change writes its earlier text back (exact bytes; the other changes stay), and the undo can be undone once; *Undo all* restores the compared version. Refused while the file is being written. |
 | Comments → prompt | Comment on blocks (Ctrl+Shift+A), then **Copy as prompt**: file, exact line ranges, quoted source and comment for each — ready to paste back to the agent. Comments live beside the review data, never in the file; outdated ones are flagged. |
 | Copy changes | The whole review as text — sections, lines, before / after, ~~old~~ **new** — for a PR, a chat or the agent. |
 | One window | `MdViewerr.exe plan.md` while it's open adds a tab to that window: an agent can show you its document. |
@@ -66,7 +67,9 @@ cloud service.
 - Links and images stay inside the document's folder or project (repo / vault root); network paths are never read;
   an image outside is a placeholder until you load it once or trust its folder.
 - Every block sanitized, a strict content security policy behind it, tested with hostile Markdown and TeX.
-- **Never modifies your files.** What it remembers (recent files, what you last read, comments, trusted folders,
+- **Never writes your Markdown unless you edit it.** Editing is off until Settings > Editing is turned on; a save
+  keeps the file's encoding, BOM and line endings, replaces the file in one step, and is refused if the file changed
+  on disk or is still being written. What it remembers (recent files, what you last read, comments, trusted folders,
   encodings) is listed in `docs/PRIVACY.md`, with how to clear each.
 
 ## 5. Friendly to beginners (Phase 8)
@@ -88,5 +91,5 @@ auto-update yet.
 
 ## Not yet
 
-Citations (Task 46, new dependencies), editing,
+Citations (Task 46, new dependencies), editing as one continuous page (blocks are edited one at a time),
 a folder tree, signing / installer / auto-update, macOS.

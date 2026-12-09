@@ -40,6 +40,13 @@ Add a comment to a block with Ctrl+Shift+A. **Copy as prompt** copies the file n
 your comments as text you can paste to an agent. **Copy changes** copies the whole review as text. Comments are stored
 in SumiMD's data folder, not in the Markdown file.
 
+## Editing (off by default)
+
+Turn on **Settings > Editing** to fix a paragraph without leaving the reader. Double-click a block (or press F2) to
+edit it in place, and press Ctrl+S to save. Only that block changes; the file's encoding and line endings stay as they
+were. In the review, the ↶ button beside a change writes the earlier text back, and **Undo all** restores the whole
+version. If an agent writes the file while you have unsaved edits, the two are merged block by block.
+
 ## Rendering
 
 <table>
@@ -87,8 +94,8 @@ keeps formulas, code colors and tables. **Open in VS Code** (Ctrl+E) opens the f
 ## Privacy and security
 
 - No network connections and no telemetry. Web images are not loaded. Links open in your browser only when clicked.
-- SumiMD does not write to your Markdown files. The data it stores (recent files, read positions, comments) is listed
-  in [docs/PRIVACY.md](docs/PRIVACY.md), with instructions to clear it.
+- SumiMD never writes your Markdown unless you edit it (Settings > Editing, off by default). The data it stores
+  (recent files, read positions, comments) is listed in [docs/PRIVACY.md](docs/PRIVACY.md), with instructions to clear it.
 - Rendered content is sanitized and runs under a strict content security policy.
 - Accessibility (keyboard use, screen readers, High Contrast, reduced motion): [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md).
 
