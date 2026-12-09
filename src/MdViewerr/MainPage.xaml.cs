@@ -24,6 +24,8 @@ public partial class MainPage : ContentPage
 		public string? GitRepo;
 		public List<GitRevision>? GitRevs;
 		public bool GitBusy, GitAgain;
+		/// <summary>Task 92: the page holds edits not yet saved ("doc-dirty").</summary>
+		public bool Dirty;
 	}
 
 	// Tabs live in the engine (order, rendering, reading position); the host owns files and watchers.
@@ -581,6 +583,7 @@ public partial class MainPage : ContentPage
 			var why = DocumentWriter.Explain(r);
 			Notify(why);
 			Web.SendRawMessage(BridgeJson.Serialize(new SavedMessage(od.Doc.Path, false, why)));
+			_closeAfterSave = false; // Save on close: one failed, so the window stays
 			return;
 		}
 		var old = od.Doc.Markdown;
@@ -902,6 +905,21 @@ public partial class MainPage : ContentPage
 			case "math-mode": // the engine's channel (on start and after every switch): the menu shows it
 				MainThread.BeginInvokeOnMainThread(() =>
 					{ _strictMath = ev.Data == "strict"; UpdateMathItem(); });
+				break;
+			case "doc-dirty": // Task 92: {path, dirty} — the page has edits not yet saved (the title shows "•"; closing asks)
+				MainThread.BeginInvokeOnMainThread(() =>
+				{
+					try
+					{
+						using var d = System.Text.Json.JsonDocument.Parse(ev.Data ?? "");
+						var p = d.RootElement.GetProperty("path").GetString();
+						if (p is null || !_docs.TryGetValue(p, out var od)) return;
+						od.Dirty = d.RootElement.GetProperty("dirty").GetBoolean();
+						if (od == Active) UpdateTitle();
+						if (_closeAfterSave && !_docs.Values.Any(x => x.Dirty)) CloseNow(); // Save on close: all saved
+					}
+					catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { }
+				});
 				break;
 			case "tab-closed":
 				MainThread.BeginInvokeOnMainThread(() => { if (ev.Data is { } p) CloseTab(p); });

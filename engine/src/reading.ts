@@ -232,10 +232,12 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
     h(doc, 'div', { className: 'row' }, h(doc, 'span', { className: 'row-label' }, t('Appearance')), radios, reset('appearance', t('Appearance'))),
     sample,
     ...(files ? [filesRow(files)] : []),
+    row('editing', t('Editing'), check()),
+    h(doc, 'p', { className: 'hint set-editing-hint' }, t('Off: SumiMD never changes your files. On: double-click a paragraph, or press F2, to edit it; Ctrl+S saves.')),
     detailed,
   );
   const all = h(doc, 'button', { type: 'button' }, t('Reset all'));
-  all.addEventListener('click', () => update({ ...READING_DEFAULTS }));
+  all.addEventListener('click', () => update({ ...READING_DEFAULTS, editing: cur.editing })); // Task 92: a reading reset, not a permission change
   const close = h(doc, 'button', { type: 'submit', value: 'close', className: 'primary' }, t('Close'));
   form.append(h(doc, 'div', { className: 'actions' }, all, close));
 

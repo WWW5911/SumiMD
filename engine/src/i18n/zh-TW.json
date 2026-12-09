@@ -344,5 +344,9 @@
   "“{char}” can't be saved in this file's encoding, so nothing was saved.": "「{char}」無法以這個檔案的編碼儲存，所以沒有儲存任何內容。",
   "The file is still being written. Save again when it has stopped.": "檔案還在寫入中，等寫入停止後再儲存一次。",
   "Editing is off. Turn it on in Settings > Editing.": "編輯功能已關閉，請在「設定 > 編輯」中開啟。",
-  "The file couldn't be saved. ({reason})": "無法儲存檔案。（{reason}）"
+  "The file couldn't be saved. ({reason})": "無法儲存檔案。（{reason}）",
+  "Editing": "編輯",
+  "Off: SumiMD never changes your files. On: double-click a paragraph, or press F2, to edit it; Ctrl+S saves.": "關閉：SumiMD 絕不修改你的檔案。開啟：雙擊段落或按 F2 即可編輯，Ctrl+S 儲存。",
+  "Don't save": "不要儲存",
+  "Save your edits to {names}?": "要儲存你對 {names} 的編輯嗎？"
 }

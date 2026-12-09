@@ -26,6 +26,14 @@ public sealed class ReadingSettingsTests
 	}
 
 	[Fact]
+	public void EditingIsOffUnlessTurnedOn() // Task 91 / 92
+	{
+		Assert.False(new ReadingSettings().Editing);
+		Assert.False(ReadingSettings.Parse("""{"size":20}""").Editing);
+		Assert.True(ReadingSettings.Parse("""{"editing":true}""").Editing);
+	}
+
+	[Fact]
 	public void SavesAndLoads()
 	{
 		var file = Path.Combine(Path.GetTempPath(), "mdv-settings-" + Guid.NewGuid().ToString("N"), "settings.json");

@@ -134,6 +134,7 @@ public partial class MainPage
 	{
 		if (Window is null || _titleBar is not null) return;
 		Window.Destroying += (_, _) => SaveReadState(); // closing the app: what's open has been read (Task 42)
+		AskBeforeClosing();
 
 		Button ChromeButton(string text, string name, string id)
 		{
@@ -202,11 +203,46 @@ public partial class MainPage
 	}
 
 	/// <summary>Taskbar title and the title bar's subtitle follow the front document.</summary>
+	/// <summary>
+	/// Task 92: closing the window with unsaved edits asks Save / Don't save / Cancel. Save asks the page for every
+	/// unsaved tab ("save-all"); the window closes once none is left ("doc-dirty"), or stays if a save is refused.
+	/// </summary>
+	void AskBeforeClosing()
+	{
+#if WINDOWS
+		void Hook()
+		{
+			if (Window?.Handler?.PlatformView is not Microsoft.UI.Xaml.Window native) return;
+			native.AppWindow.Closing += async (_, e) =>
+			{
+				if (_closing || !_docs.Values.Any(d => d.Dirty)) return;
+				e.Cancel = true;
+				var names = string.Join(", ", _docs.Values.Where(d => d.Dirty).Select(d => Path.GetFileName(d.Doc.Path)));
+				string save = L.T("Save"), discard = L.T("Don't save");
+				var pick = await DisplayActionSheetAsync(L.T("Save your edits to {names}?", ("names", names)), L.T("Cancel"), null, save, discard);
+				if (pick == discard) CloseNow();
+				else if (pick == save) { _closeAfterSave = true; Web.SendRawMessage(Bridge.BridgeJson.Serialize(new Bridge.SaveAllRequest())); }
+			};
+		}
+		if (Window?.Handler is not null) Hook();
+		else if (Window is not null) Window.HandlerChanged += (_, _) => Hook();
+#endif
+	}
+
+	bool _closing, _closeAfterSave;
+
+	void CloseNow()
+	{
+		_closing = true;
+		if (Window is not null) Application.Current?.CloseWindow(Window);
+	}
+
 	void UpdateTitle()
 	{
 		if (Window is null) return;
 		// Task 50: the encoding shows only when it isn't UTF-8 ("notes.md · Big5"); there's no status bar since Task 25b.
-		var name = Active is { } a ? Path.GetFileName(a.Doc.Path) + (a.Doc.Encoding is { } enc ? $" · {enc}" : "") : "";
+		// Task 92: "• " in front while the page holds unsaved edits.
+		var name = Active is { } a ? (a.Dirty ? "• " : "") + Path.GetFileName(a.Doc.Path) + (a.Doc.Encoding is { } enc ? $" · {enc}" : "") : "";
 		Window.Title = name.Length > 0 ? $"{name} — SumiMD" : "SumiMD"; // Task 80
 		if (_titleBar is not null) _titleBar.Subtitle = name;
 	}

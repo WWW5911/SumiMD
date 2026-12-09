@@ -1,4 +1,4 @@
-# End-to-end checks against a built MdViewerr.exe. ASCII-only (Windows PowerShell 5.1).
+﻿# End-to-end checks against a built MdViewerr.exe. ASCII-only (Windows PowerShell 5.1).
 #
 #   powershell -ExecutionPolicy Bypass -File tools\e2e\run-all.ps1 [-Exe <path>] [-IncludeMouse] [-IncludePerf] [-Only a,b]
 #
@@ -2919,6 +2919,55 @@ Check 'save-91' {
   } finally {
     Stop-App $app
     if (Test-Path $doc) { (Get-Item $doc).IsReadOnly = $false }
+    Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
+  }
+}
+
+Check 'editing-92' {
+  # Task 92: Settings > Editing (off by default, kept by Reset all, saved); "doc-dirty" puts a dot in the title;
+  # closing with unsaved edits asks, Cancel keeps the window, Don't save closes it.
+  $doc = "$Run\edit92.md"
+  [IO.File]::WriteAllText($doc, "# Edit 92`n`ntext`n", (New-Object Text.UTF8Encoding $false))
+  New-Item -ItemType Directory -Force "$Run\data" | Out-Null
+  Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    $item = Open-AppMenu $app ('Settings' + [char]0x2026)
+    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert (Wait-Until { Js $app '!!document.querySelector("dialog.settings[open] #set-editing")' } 8000) "no Editing switch in Settings"
+    Assert ((Js $app 'document.querySelector("#set-editing").checked') -eq $false) "editing on by default"
+    $null = Js $app '(() => { const e = document.querySelector("#set-editing"); e.checked = true; e.dispatchEvent(new Event("change", { bubbles: true })); e.dispatchEvent(new Event("input", { bubbles: true })); return true; })()'
+    Assert (Wait-Until { (Test-Path "$Run\data\settings.json") -and ((Get-Content "$Run\data\settings.json" -Raw) -match '"editing":\s*true') } 5000) "editing not saved"
+    $null = Js $app '[...document.querySelectorAll("dialog.settings .actions button")].find((b) => b.textContent === "Reset all").click(); true'
+    Start-Sleep -Milliseconds 600
+    Assert ((Js $app 'document.querySelector("#set-editing").checked') -eq $true) "Reset all turned editing off"
+    $null = Js $app 'document.querySelector("dialog.settings").close(); true'
+
+    $path = $doc -replace '\\', '\\'
+    $null = Js $app ('window.HybridWebView.SendRawMessage(JSON.stringify({ kind: "doc-dirty", data: JSON.stringify({ path: "' + $path + '", dirty: true }) })); true')
+    # (Windows PowerShell reads window titles through the ANSI code page: on a Big5 system U+2022 comes back as U+2027.)
+    Assert (Wait-Until { $t = Get-Title $app; ([int]$t[0] -eq 0x2022 -or [int]$t[0] -eq 0x2027) -and $t.Substring(1).StartsWith(' edit92.md') } 5000) "no unsaved dot in the title: $(((Get-Title $app).ToCharArray() | ForEach-Object { [int]$_ }) -join ',')"
+
+    $null = $app.Process.CloseMainWindow()
+    $cancel = $null; $deadline = (Get-Date).AddSeconds(6)
+    do { Start-Sleep -Milliseconds 300; $cancel = Find-InApp $app (ByName 'Cancel') } until ($cancel -or (Get-Date) -gt $deadline)
+    Assert ($null -ne $cancel) "closing with unsaved edits didn't ask"
+    Assert ($null -ne (Find-InApp $app (ByName "Don't save"))) "no Don't save choice"
+    $cancel.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 1200
+    Assert (-not $app.Process.HasExited) "Cancel closed the window"
+
+    $null = $app.Process.CloseMainWindow()
+    $discard = $null; $deadline = (Get-Date).AddSeconds(6)
+    do { Start-Sleep -Milliseconds 300; $discard = Find-InApp $app (ByName "Don't save") } until ($discard -or (Get-Date) -gt $deadline)
+    Assert ($null -ne $discard) "second close didn't ask"
+    $discard.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert ($app.Process.WaitForExit(8000)) "Don't save didn't close the window"
+    Assert ([IO.File]::ReadAllText($doc) -eq "# Edit 92`n`ntext`n") "the file changed"
+    "Editing off by default, saved, kept by Reset all; title dot; close asks: Cancel stays, Don't save closes; file untouched"
+  } finally {
+    Stop-App $app
     Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
   }
 }

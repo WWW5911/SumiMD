@@ -56,6 +56,13 @@ public sealed record EditorRequest
 	public string Type => "editor";
 }
 
+/// <summary>C# → JS (Task 92): closing the window with unsaved edits, the user chose Save — the engine sends "doc-save"
+/// for every tab with unsaved edits.</summary>
+public sealed record SaveAllRequest
+{
+	public string Type => "save-all";
+}
+
 /// <summary>C# → JS: {"type":"close"} — ⋯ > Close (Task 53): the engine closes its front tab, as on Ctrl+W.</summary>
 public sealed record CloseRequest
 {
@@ -229,6 +236,8 @@ public static class BridgeJson
 	public static string Serialize(SavedMessage message) => JsonSerializer.Serialize(message, Options);
 
 	public static string Serialize(CloseRequest request) => JsonSerializer.Serialize(request, Options);
+
+	public static string Serialize(SaveAllRequest request) => JsonSerializer.Serialize(request, Options);
 
 	public static string Serialize(MathToggle toggle) => JsonSerializer.Serialize(toggle, Options);
 

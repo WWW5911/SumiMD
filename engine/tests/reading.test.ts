@@ -41,6 +41,19 @@ describe('reading settings', () => {
     expect(document.documentElement.getAttribute('style') ?? '').toBe('');
   });
 
+  it('Task 92: the Editing switch, which Reset all leaves alone', () => {
+    const changes: Reading[] = [];
+    const dialog = showSettings({ ...READING_DEFAULTS }, [], (r) => changes.push(r));
+    const box = dialog.querySelector<HTMLInputElement>('#set-editing')!;
+    expect(box.checked).toBe(false);
+    box.checked = true;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(changes.at(-1)!.editing).toBe(true);
+    [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Reset all')!.click();
+    expect(changes.at(-1)!.editing).toBe(true);
+    expect(box.checked).toBe(true);
+  });
+
   it('the dialog: a slider applies as it moves, ↺ resets one, Reset all, a missing font is named', () => {
     const changes: Reading[] = [];
     const dialog = showSettings({ ...READING_DEFAULTS, body: 'Gone Font' }, ['Georgia', 'Segoe UI'], (r) => changes.push(r));
