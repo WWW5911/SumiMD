@@ -48,6 +48,8 @@ click **Save** (or press Ctrl+S). Only that block changes; the file's encoding a
 were. In the review, the ↶ button beside a change writes the earlier text back, and **Undo all** restores the whole
 version. If an agent writes the file while you have unsaved edits, the two are merged block by block.
 
+<p align="center"><img src="docs/media/edit.gif" alt="Edit turns editing on; a double-click opens the paragraph in place; typing adds a sentence; Esc finishes; Save writes it to the file and says Saved." width="80%"></p>
+
 ## Rendering
 
 <table>
@@ -82,8 +84,8 @@ file size limit.
 
 - Four built-in styles (Default, Sumi, GitHub, Book). You can add your own as a JSON file.
 - Settings for font, Chinese / Japanese font, text size, line spacing, paragraph spacing, and full width or column.
-- Light and dark themes, following Windows by default.
-- Interface languages: English, Traditional Chinese, Simplified Chinese.
+- Light and dark themes, following Windows by default; Ctrl+Shift+L (or ⋯ > Appearance) switches by hand.
+- Interface languages: English, Traditional Chinese, Simplified Chinese, Japanese.
 
 <p align="center"><img src="docs/media/review-dark.png" alt="The review in the dark theme" width="80%"></p>
 

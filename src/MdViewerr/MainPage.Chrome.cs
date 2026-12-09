@@ -71,6 +71,11 @@ public partial class MainPage
 		foreach (var (id, name) in new[] { ("full", L.T("Full width")), ("column", L.T("Column")) })
 			width.Add(Command((id == _reading.Width ? "✓ " : "") + name + "  (Ctrl+Shift+W)", (_, _) => Dispatcher.Dispatch(() => SetWidth(id))));
 		_menu.Add(width);
+		// Light / dark by hand, without opening Settings; Ctrl+Shift+L is the page's key (the other one of the two).
+		var look = new MenuFlyoutSubItem { Text = L.T("Appearance") };
+		foreach (var (id, name) in new[] { ("follow", L.T("Follow Windows")), ("light", L.T("Light")), ("dark", L.T("Dark")) })
+			look.Add(Command((id == _reading.Appearance ? "✓ " : "") + name + (id == "follow" ? "" : "  (Ctrl+Shift+L)"), (_, _) => Dispatcher.Dispatch(() => SetAppearance(id))));
+		_menu.Add(look);
 		_menu.Add(new MenuFlyoutSeparator());
 		StrictMathItem = Command("Math: exact layout (slower)", OnStrictMathClicked, ctrlShift, "M"); // = MathItemText (a literal: the key check reads it)
 		UpdateMathItem();

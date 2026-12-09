@@ -64,6 +64,8 @@
   --brand-ink: #1b1a17;
   --brand-accent: #c23b22;
 }
+/* A Japanese UI: the chrome in Yu Gothic UI (Japanese kana and kanji forms); a document keeps its own stacks. */
+:root:lang(ja) { --font-ui: "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Meiryo UI", sans-serif; }
 
 @media screen and (prefers-color-scheme: dark) { /* screen only: print / PDF stays paper-light */
   :root {

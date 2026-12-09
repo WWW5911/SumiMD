@@ -15,7 +15,9 @@ public class StringsTests
 	[InlineData("zh-Hans", "zh-CN")]
 	[InlineData("zh-SG", "zh-CN")]
 	[InlineData("en-US", "en")]
-	[InlineData("ja-JP", "en")]
+	[InlineData("ja-JP", "ja")]
+	[InlineData("ja", "ja")]
+	[InlineData("ko-KR", "en")]
 	[InlineData("", "en")]
 	public void Windows_display_language_maps_to_ours(string culture, string expected) =>
 		Assert.Equal(expected, L.FromCulture(new CultureInfo(culture)));

@@ -2205,6 +2205,28 @@ Check 'i18n-77' {
     "zh-TW at start (page, review bar, native menu); ⋯ > Language > 简体中文 relabelled the page live with the review intact; Copy changes in zh-CN"
   } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
 }
+Check 'i18n-ja' {
+  # Japanese: Windows in Japanese starts SumiMD in Japanese (page chrome, the edit button, the native menu with
+  # Language still readable in English).
+  $doc = "$Run\ja.md"
+  [IO.File]::WriteAllText($doc, "# Plan`n`n## Steps`n`ntext`n", (New-Object Text.UTF8Encoding $false))
+  $env:MDV_LANG_KEEP = '1'; $env:MDV_LANG = 'ja'
+  try { $app = Start-App $Exe $Run $doc } finally { Remove-Item Env:MDV_LANG_KEEP, Env:MDV_LANG -ErrorAction SilentlyContinue }
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    $ja = (Js $app 'JSON.stringify({ lang: document.documentElement.lang, outline: document.querySelector("nav.outline").getAttribute("aria-label"), edit: document.querySelector(".toggle-edit").textContent, font: getComputedStyle(document.querySelector(".toggle-edit")).fontFamily })') | ConvertFrom-Json
+    $outline = [string][char]0x30A2 + [char]0x30A6 + [char]0x30C8 + [char]0x30E9 + [char]0x30A4 + [char]0x30F3   # アウトライン
+    Assert ($ja.lang -eq 'ja' -and $ja.outline -eq $outline -and $ja.edit -eq ([string][char]0x7DE8 + [char]0x96C6) -and $ja.font -like '*Yu Gothic UI*') "ja page: $($ja | ConvertTo-Json -Compress)"
+    $sub = Open-AppMenu $app ([string][char]0x8A00 + [char]0x8A9E + ' (Language)')   # 言語 (Language)
+    $sub.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $item = $null; $deadline = (Get-Date).AddSeconds(4)
+    $tick = [string][char]0x2713 + ' ' + [char]0x65E5 + [char]0x672C + [char]0x8A9E   # ✓ 日本語
+    do { Start-Sleep -Milliseconds 300; $item = Find-InApp $app (ByName $tick) } until ($item -or (Get-Date) -gt $deadline)
+    Assert ($null -ne $item) "no ticked 日本語 in the Language submenu"
+    $null = Invoke-Cdp $app 'key' 'escape'
+    "ja at start: page (lang, outline, Edit button, Yu Gothic UI) and the native menu (言語 (Language), ✓ 日本語)"
+  } finally { Stop-App $app }
+}
 Check 'panel-motion' {
   # The user, 2026-12-07: when the related panel's content changes it animates (rows slide, new rows fade in) instead
   # of jumping. Another file written in the folder adds "Changed files" above the rest: the rows below must move by
@@ -2966,6 +2988,39 @@ Check 'editing-92' {
     Assert ($app.Process.WaitForExit(8000)) "Don't save didn't close the window"
     Assert ((Read-Text $doc) -eq "# Edit 92`n`ntext`n") "the file changed"
     "Editing off by default, saved, kept by Reset all; title dot; close asks: Cancel stays, Don't save closes; file untouched"
+  } finally {
+    Stop-App $app
+    Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
+  }
+}
+
+Check 'theme' {
+  # Light / dark by hand: Ctrl+Shift+L switches to the other one (remembered); ⋯ > Appearance > Follow Windows goes back.
+  $doc = "$Run\theme.md"
+  [IO.File]::WriteAllText($doc, "# Theme`n`ntext`n", (New-Object Text.UTF8Encoding $false))
+  New-Item -ItemType Directory -Force "$Run\data" | Out-Null
+  Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
+  $app = Start-App $Exe $Run $doc
+  $dark = 'matchMedia("(prefers-color-scheme: dark)").matches'
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    $was = Js $app $dark
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+l'
+    Assert (Wait-Until { (Js $app $dark) -ne $was } 4000) "Ctrl+Shift+L didn't switch (dark was $was)"
+    $want = if ($was) { 'light' } else { 'dark' }
+    Assert (Wait-Until { (Test-Path "$Run\data\settings.json") -and ((Get-Content "$Run\data\settings.json" -Raw) -match ('"appearance":\s*"' + $want + '"')) } 5000) "not remembered as $want"
+    $null = Invoke-Cdp $app 'key' 'ctrl+shift+l'
+    Assert (Wait-Until { (Js $app $dark) -eq $was } 4000) "the second Ctrl+Shift+L didn't switch back"
+
+    $sub = Open-AppMenu $app 'Appearance'
+    $sub.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $item = $null; $deadline = (Get-Date).AddSeconds(4)
+    do { Start-Sleep -Milliseconds 300; $item = Find-InApp $app (ByName 'Follow Windows') } until ($item -or (Get-Date) -gt $deadline)
+    Assert ($null -ne $item) "no Follow Windows in Appearance"
+    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert (Wait-Until { (Get-Content "$Run\data\settings.json" -Raw) -match '"appearance":\s*"follow"' } 5000) "Follow Windows not remembered"
+    Assert ((Js $app $dark) -eq $was) "Follow Windows isn't Windows' scheme"
+    "Ctrl+Shift+L: $(if ($was) { 'dark -> light -> dark' } else { 'light -> dark -> light' }), remembered; menu Appearance > Follow Windows"
   } finally {
     Stop-App $app
     Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue

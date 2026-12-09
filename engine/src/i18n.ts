@@ -1,18 +1,19 @@
 /**
- * Task 77: the page's words in English, 繁體中文 or 简体中文. The host picks the language (Windows' display language, or
+ * Task 77: the page's words in English, 繁體中文, 简体中文 or 日本語. The host picks the language (Windows' display language, or
  * ⋯ > Language) and sends {"type":"lang"}. Dictionaries are keyed by the English text (English needs none; a missing key
  * falls back to it). The host embeds the same JSON files for the native menu and dialogs.
  *
  * - t('Close') / t('{n} of {total} seen', { n, total }) for text made when it's shown;
- * - tn(n, '{n} change', '{n} changes') for English plurals (Chinese has one form);
+ * - tn(n, '{n} change', '{n} changes') for English plurals (Chinese and Japanese have one form);
  * - tx(el, 'Outline', 'aria-label') for chrome built once: set now and again on every language change;
  * - N_('…') marks a key that is translated later (a constant list) — tests/i18n.test.ts finds every key by these names.
  */
 import zhTW from './i18n/zh-TW.json';
 import zhCN from './i18n/zh-CN.json';
+import ja from './i18n/ja.json';
 
-export type Lang = 'en' | 'zh-TW' | 'zh-CN';
-const DICTS: Record<Lang, Record<string, string>> = { en: {}, 'zh-TW': zhTW, 'zh-CN': zhCN };
+export type Lang = 'en' | 'zh-TW' | 'zh-CN' | 'ja';
+const DICTS: Record<Lang, Record<string, string>> = { en: {}, 'zh-TW': zhTW, 'zh-CN': zhCN, ja };
 let lang: Lang = 'en';
 const listeners: (() => void)[] = [];
 

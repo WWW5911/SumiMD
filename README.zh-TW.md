@@ -45,6 +45,8 @@ SumiMD 是 Windows 上的 Markdown 閱讀器。檔案在開啟期間或自你上
 檔案的編碼與換行方式維持原樣。在審閱中，變更旁的 ↶ 按鈕會把先前的文字寫回去，**全部復原**則還原整個版本。如果你還有沒儲存的編輯時
 代理寫入了檔案，兩邊會逐個區塊合併。
 
+<p align="center"><img src="docs/media/edit.gif" alt="按「編輯」開啟編輯；雙擊段落就地打開；打字補上一句；按 Esc 完成；按「儲存」寫回檔案，並顯示「已儲存」。" width="80%"></p>
+
 ## 顯示
 
 <table>
@@ -76,8 +78,8 @@ SumiMD 是 Windows 上的 Markdown 閱讀器。檔案在開啟期間或自你上
 
 - 四種內建樣式（預設、Sumi、GitHub、書頁），也可以用 JSON 檔新增自己的樣式。
 - 可設定字型、中日文字型、字級、行距、段距，以及全寬或單欄。
-- 淺色與深色主題，預設跟隨 Windows。
-- 介面語言：English、繁體中文、简体中文。
+- 淺色與深色主題，預設跟隨 Windows；按 Ctrl+Shift+L（或 ⋯ > 外觀）可手動切換。
+- 介面語言：English、繁體中文、简体中文、日本語。
 
 <p align="center"><img src="docs/media/review-dark.png" alt="深色主題下的審閱畫面" width="80%"></p>
 

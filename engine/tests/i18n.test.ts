@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { onLang, setLang, t, tn, tx } from '../src/i18n';
 import zhTW from '../src/i18n/zh-TW.json';
 import zhCN from '../src/i18n/zh-CN.json';
+import ja from '../src/i18n/ja.json';
 
 // Sources as text through Vite (no Node typings in this project): the page's .ts, the host's .cs.
 const engineSrc = import.meta.glob(['../src/**/*.ts', '!../src/i18n.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -37,10 +38,10 @@ function hostKeys(): Set<string> {
 describe('languages (Task 77)', () => {
   afterEach(() => setLang('en'));
 
-  it('every key used by the page or the host is in both Chinese dictionaries, and none is left over', () => {
+  it('every key used by the page or the host is in every dictionary, and none is left over', () => {
     const used = new Set([...engineKeys(), ...hostKeys()]);
     expect(used.size).toBeGreaterThan(150);
-    for (const [name, dict] of [['zh-TW', zhTW], ['zh-CN', zhCN]] as const) {
+    for (const [name, dict] of [['zh-TW', zhTW], ['zh-CN', zhCN], ['ja', ja]] as const) {
       const d = dict as Record<string, string>;
       expect([...used].filter((k) => !(k in d)), `${name} lacks`).toEqual([]);
       expect(Object.keys(d).filter((k) => !used.has(k)), `${name} has unused`).toEqual([]);

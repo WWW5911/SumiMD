@@ -252,6 +252,17 @@ public partial class MainPage : ContentPage
 		whose review marks would be hard to tell apart, is skipped with a notice. Windows High Contrast always wins.
 		""";
 
+	/// <summary>⋯ > Appearance: remembered like Settings > Appearance, applied now, the menu's tick moved.</summary>
+	void SetAppearance(string appearance)
+	{
+		_reading = _reading with { Appearance = appearance };
+		_reading.Save(Services.ReadingSettings.DefaultFile());
+		ApplyAppearance();
+		BuildMenu();
+		RebuildRecentMenu();
+		if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new SettingsMessage(_reading, Styles: Services.ReadingSettings.ReadStyles(Services.ReadingSettings.StylesFolder()))));
+	}
+
 	/// <summary>Settings > Appearance: the page (WebView2's colour scheme) and the app's own chrome.</summary>
 	void ApplyAppearance()
 	{
@@ -979,10 +990,10 @@ public partial class MainPage : ContentPage
 			case "settings-save": // Task 88: a change in ⋯ > Settings… (already applied in the page)
 				MainThread.BeginInvokeOnMainThread(() =>
 				{
-					var (style, width) = (_reading.Style, _reading.Width);
+					var (style, width, look) = (_reading.Style, _reading.Width, _reading.Appearance);
 					_reading = Services.ReadingSettings.Parse(ev.Data);
 					_reading.Save(Services.ReadingSettings.DefaultFile());
-					if (style != _reading.Style || width != _reading.Width) { BuildMenu(); RebuildRecentMenu(); } // the ticks in ⋯ > Style / Text width
+					if (style != _reading.Style || width != _reading.Width || look != _reading.Appearance) { BuildMenu(); RebuildRecentMenu(); } // the ticks in ⋯ > Style / Text width / Appearance
 					ApplyAppearance();
 				});
 				break;

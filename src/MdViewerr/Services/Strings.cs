@@ -5,17 +5,17 @@ using System.Text.Json;
 namespace MdViewerr.Services;
 
 /// <summary>
-/// Task 77: the host's words in English, 繁體中文 or 简体中文 — the ⋯ menu, title bar, dialogs and messages it makes.
+/// Task 77: the host's words in English, 繁體中文, 简体中文 or 日本語 — the ⋯ menu, title bar, dialogs and messages it makes.
 /// The same dictionaries as the page (engine/src/i18n/*.json, embedded), keyed by the English text; a missing key falls
 /// back to it. The language: MDV_LANG (tests) › ⋯ > Language (saved) › Windows' display language › English.
 /// </summary>
 public static class L
 {
-	public static readonly string[] Languages = ["en", "zh-TW", "zh-CN"];
+	public static readonly string[] Languages = ["en", "zh-TW", "zh-CN", "ja"];
 	/// <summary>Each language named in itself, for ⋯ > Language.</summary>
 	public static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>
 	{
-		["en"] = "English", ["zh-TW"] = "繁體中文", ["zh-CN"] = "简体中文",
+		["en"] = "English", ["zh-TW"] = "繁體中文", ["zh-CN"] = "简体中文", ["ja"] = "日本語",
 	};
 
 	static Dictionary<string, string> _dict = [];
@@ -31,13 +31,14 @@ public static class L
 		return s;
 	}
 
-	/// <summary>Windows' display language → ours: Traditional (zh-Hant, TW, HK, MO), Simplified (other zh), else English.</summary>
+	/// <summary>Windows' display language → ours: Traditional (zh-Hant, TW, HK, MO), Simplified (other zh), Japanese, else English.</summary>
 	public static string FromCulture(CultureInfo c)
 	{
 		for (var x = c; !string.IsNullOrEmpty(x.Name); x = x.Parent)
 		{
 			if (x.Name is "zh-Hant" or "zh-TW" or "zh-HK" or "zh-MO" or "zh-CHT") return "zh-TW";
 			if (x.Name is "zh-Hans" or "zh-CN" or "zh-SG" or "zh-CHS" or "zh") return "zh-CN";
+			if (x.Name is "ja") return "ja";
 		}
 		return "en";
 	}

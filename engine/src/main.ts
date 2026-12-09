@@ -628,6 +628,15 @@ document.addEventListener('keydown', (e) => {
   postEvent('settings-save', JSON.stringify(r));
   showNotice(r.width === 'full' ? t('Full width') : t('Column'));
 });
+// Ctrl+Shift+L: light / dark by hand — the other one of what the page shows now (the host applies and remembers it).
+document.addEventListener('keydown', (e) => {
+  if (!e.ctrlKey || !e.shiftKey || e.altKey || e.metaKey || e.key.toLowerCase() !== 'l' || !reading) return;
+  e.preventDefault();
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  reading = { ...reading, appearance: dark ? 'light' : 'dark' };
+  postEvent('settings-save', JSON.stringify(reading));
+  showNotice(dark ? t('Light') : t('Dark'));
+});
 const named = new Set<string>(); // broken templates already shown in a notice
 const hosted = connect((m: HostMessage) => {
   if (m.type === 'math-toggle') return toggleMath();

@@ -107,7 +107,7 @@ public sealed record GitText(string Path, string Id, string? Text)
 	public string Type => "git-text";
 }
 
-/// <summary>C# → JS: {"type":"lang","lang":"en"|"zh-TW"|"zh-CN"} — the UI language (Task 77), at start and on ⋯ > Language.</summary>
+/// <summary>C# → JS: {"type":"lang","lang":"en"|"zh-TW"|"zh-CN"|"ja"} — the UI language (Task 77), at start and on ⋯ > Language.</summary>
 public sealed record LangMessage(string Lang)
 {
 	public string Type => "lang";

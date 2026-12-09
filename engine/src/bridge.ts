@@ -57,9 +57,9 @@ export interface HelpRequest {
 /** Task 77: the page's language — Windows' display language or ⋯ > Language (the host decides). */
 export interface LangMessage {
   type: 'lang';
-  lang: 'en' | 'zh-TW' | 'zh-CN';
+  lang: 'en' | 'zh-TW' | 'zh-CN' | 'ja';
 }
-const LANGS: ReadonlyArray<LangMessage['lang']> = ['en', 'zh-TW', 'zh-CN'];
+const LANGS: ReadonlyArray<LangMessage['lang']> = ['en', 'zh-TW', 'zh-CN', 'ja'];
 
 export interface ZoomRequest {
   type: 'zoom';

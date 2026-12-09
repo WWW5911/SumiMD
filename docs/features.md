@@ -48,9 +48,9 @@ until you turn it on, and *Open in VS Code* is one key away), a notes app, or a 
 - **Large files:** no size cap; a 5 MB file paints its first screen fast, then completes.
 - **Navigation:** outline (Ctrl+Shift+O), related files — links, backlinks, this folder (Ctrl+Shift+F), find with
   match count and ticks (Ctrl+F), tabs (Ctrl+Tab, Ctrl+W), recent files on the welcome screen.
-- **Comfort:** light / dark (follows Windows), text size 50–300 % (Ctrl+= / Ctrl+-), keyboard-shortcuts sheet (F1),
+- **Comfort:** light / dark (follows Windows; Ctrl+Shift+L or ⋯ > Appearance by hand), text size 50–300 % (Ctrl+= / Ctrl+-), keyboard-shortcuts sheet (F1),
   side panels you can widen (drag the divider; remembered), and a closed panel offers itself at the window's edge.
-- **Languages:** English, 繁體中文, 简体中文 — follows Windows' display language; ⋯ > Language switches it live
+- **Languages:** English, 繁體中文, 简体中文, 日本語 — follows Windows' display language; ⋯ > Language switches it live
   (remembered). Text copied for agents (Copy changes, Copy as prompt) follows it too.
 
 ## 3. Sharing out
