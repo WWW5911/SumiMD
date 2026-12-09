@@ -87,7 +87,7 @@ StatusUninstalling=正在卸载 %1...
 [CustomMessages]
 LaunchProgram=启动 %1
 OpenWith=用 SumiMD 打开这些文件（会出现在“打开方式”中；默认程序由你决定）：
-AddToPath=将 SumiMD 添加到 PATH（可在任何终端运行 MdViewerr）
+AddToPath=将 SumiMD 添加到 PATH（可在任何终端运行 SumiMD）
 MarkdownDocument=Markdown 文档
 AppDescription=Markdown 文件阅读器。
 MakeDefault=将 SumiMD 设为 Markdown 文件的默认程序...

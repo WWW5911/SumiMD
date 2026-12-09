@@ -2,6 +2,7 @@ using MdViewerr.Services;
 
 namespace MdViewerr.Tests;
 
+[Collection("language")] // StringsTests switches the static language; never alongside a test that reads it
 public sealed class ChangedFilesTests : IDisposable
 {
 	readonly string _root = Directory.CreateTempSubdirectory("mdv-changed-").FullName;

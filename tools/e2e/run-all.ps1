@@ -1,4 +1,4 @@
-﻿# End-to-end checks against a built MdViewerr.exe. ASCII-only (Windows PowerShell 5.1).
+﻿# End-to-end checks against a built SumiMD.exe. ASCII-only (Windows PowerShell 5.1).
 #
 #   powershell -ExecutionPolicy Bypass -File tools\e2e\run-all.ps1 [-Exe <path>] [-IncludeMouse] [-IncludePerf] [-Only a,b]
 #
@@ -14,7 +14,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $OnlyList = @($Only -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })   # new name: $Only stays [string]-typed
 . "$PSScriptRoot\lib.ps1"
-if (-not $Exe) { $Exe = Join-Path $Repo "src\MdViewerr\bin\Debug\net10.0-windows10.0.19041.0\win-x64\MdViewerr.exe" }
+if (-not $Exe) { $Exe = Join-Path $Repo "src\MdViewerr\bin\Debug\net10.0-windows10.0.19041.0\win-x64\SumiMD.exe" }
 $Exe = (Resolve-Path $Exe).Path
 $Run = New-TestRun
 $results = New-Object System.Collections.ArrayList
@@ -2063,7 +2063,7 @@ Check 'copy-changes-72' {
   } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
 }
 Check 'single-73' {
-  # Task 73: one window. With a window open, a second launch "MdViewerr.exe b.md" (same user, same data folder) hands
+  # Task 73: one window. With a window open, a second launch "SumiMD.exe b.md" (same user, same data folder) hands
   # b.md over and exits - b.md opens as a tab in the first window; a launch with no file just exits. A launch with
   # another data folder (as every test run has) stays a window of its own.
   $utf8 = New-Object Text.UTF8Encoding $false
@@ -2774,7 +2774,7 @@ Check 'assoc-89' {
     $cmd = (Get-ItemProperty "$hk\Classes\SumiMD.Markdown\shell\open\command").'(default)'
     $icon = (Get-ItemProperty "$hk\Classes\SumiMD.Markdown\DefaultIcon").'(default)'
     $exts = @('.md', '.markdown', '.mdown', '.mkd' | Where-Object { (Get-ItemProperty "$hk\Classes\$_\OpenWithProgids" -ErrorAction SilentlyContinue).PSObject.Properties.Name -contains 'SumiMD.Markdown' })
-    Assert ($cmd -like '*MdViewerr.exe" "%1"' -and $icon -like '*markdown.ico' -and $exts.Count -eq 4) "keys: $cmd / $icon / $($exts -join ',')"
+    Assert ($cmd -like '*SumiMD.exe" "%1"' -and $icon -like '*markdown.ico' -and $exts.Count -eq 4) "keys: $cmd / $icon / $($exts -join ',')"
     Assert ((Get-ItemProperty "$hk\RegisteredApplications").SumiMD -eq 'Software\SumiMD\Capabilities') "not listed for Default apps"
     $null = Invoke-Cdp $app 'key' 'escape'; Start-Sleep -Milliseconds 400
     & $open   # reopened: the state comes from the registry
@@ -3024,6 +3024,32 @@ Check 'theme' {
   } finally {
     Stop-App $app
     Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
+  }
+}
+
+Check 'diagnostics-98' {
+  # An uncaught page error lands in errors.log (data folder, local only); Copy diagnostic info puts the version,
+  # Windows and that error on the clipboard (restored afterwards).
+  $doc = "$Run\diag.md"
+  [IO.File]::WriteAllText($doc, "# Diag`n`ntext`n", (New-Object Text.UTF8Encoding $false))
+  New-Item -ItemType Directory -Force "$Run\data" | Out-Null
+  Remove-Item "$Run\data\errors.log" -ErrorAction SilentlyContinue
+  $saved = Get-Clipboard -Raw -ErrorAction SilentlyContinue
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    $null = Js $app 'setTimeout(() => { throw new Error("e2e-boom") }); true'
+    Assert (Wait-Until { (Test-Path "$Run\data\errors.log") -and ((Get-Content "$Run\data\errors.log" -Raw) -match 'page: .*e2e-boom') } 5000) "the page error isn't in errors.log"
+    Set-Clipboard -Value 'mdv-before'
+    $item = Open-AppMenu $app 'Copy diagnostic info'
+    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert (Wait-Until { (Get-Clipboard -Raw) -ne 'mdv-before' } 4000) "nothing copied"
+    $clip = Get-Clipboard -Raw
+    Assert ($clip -match '^SumiMD \S+ \(portable, X64\)' -and $clip -match 'Windows 10\.' -and $clip -match 'WebView2 \d' -and $clip -match 'e2e-boom') "diagnostic info: $($clip.Substring(0, [Math]::Min(300, $clip.Length)))"
+    "errors.log has the page error; Copy diagnostic info: $(($clip -split "`n")[0].Trim())"
+  } finally {
+    Stop-App $app
+    if ($null -ne $saved) { Set-Clipboard -Value $saved } else { Set-Clipboard -Value $null }
   }
 }
 

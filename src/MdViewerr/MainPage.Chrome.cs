@@ -98,6 +98,7 @@ public partial class MainPage
 		_menu.Add(Command("Keyboard shortcuts", (_, _) => { if (_engineReady) Web.SendRawMessage(Bridge.BridgeJson.Serialize(new Bridge.HelpRequest())); },
 			KeyboardAcceleratorModifiers.None, "F1"));
 		_menu.Add(Command("About SumiMD", (_, _) => _ = AboutAsync()));
+		_menu.Add(Command("Copy diagnostic info", (_, _) => _ = CopyDiagnosticsAsync()));
 		// Task 77: the language, each named in itself; "Language" stays readable to someone stuck in the wrong one.
 		var language = new MenuFlyoutSubItem { Text = L.Lang == "en" ? "Language" : L.T("Language") + " (Language)" };
 		foreach (var lang in L.Languages)
@@ -128,11 +129,36 @@ public partial class MainPage
 		if (_menuButton is not null) SemanticProperties.SetDescription(_menuButton, L.T("Menu"));
 	}
 
+	/// <summary>The release label and the commit it was built from ("1.0.0-beta.1+03a2575…").</summary>
+	static string FullVersion => (System.Reflection.Assembly.GetExecutingAssembly().GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+		.FirstOrDefault() as System.Reflection.AssemblyInformationalVersionAttribute)?.InformationalVersion ?? AppInfo.Current.VersionString;
+	/// <summary>The release label alone ("1.0.0-beta.1").</summary>
+	static string Version => FullVersion.Split('+')[0];
+
 	/// <summary>⋯ > About (Task 60): what this is, its version, and the privacy promise in one sentence.</summary>
 	Task AboutAsync() => DisplayAlertAsync(L.T("About SumiMD"),
-		$"SumiMD {AppInfo.Current.VersionString}\n\n" + L.T("A reader for Markdown files.") + "\n\n" +
+		$"SumiMD {Version}\n\n" + L.T("A reader for Markdown files.") + "\n\n" +
 		L.T("It works offline: nothing you open leaves this computer, and it never connects to the internet. What it remembers (recent files, what you last read, your comments) stays in this Windows account.") +
 		"\n\n" + L.T("Keyboard shortcuts: F1."), L.T("OK"));
+
+	/// <summary>⋯ > Copy diagnostic info: version, Windows, WebView2, settings and the end of errors.log — for a bug
+	/// report the user pastes themselves. Nothing is sent from here.</summary>
+	async Task CopyDiagnosticsAsync()
+	{
+		var install = DataFolder.Current.Path.Contains(@"\Packages", StringComparison.OrdinalIgnoreCase) ? "Store"
+			: DataFolder.Current.FellBack ? "installed" : "portable";
+		string? webView = null;
+#if WINDOWS
+		webView = Platforms.Windows.WebViewGuard.BrowserVersion;
+#endif
+		var log = ErrorLog.Tail();
+		var text = $"SumiMD {FullVersion} ({install}, {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture})\n" +
+			$"Windows {Environment.OSVersion.Version}\nWebView2 {webView ?? "?"}\n.NET {Environment.Version}\n" +
+			$"Language {L.Lang} (Windows: {System.Globalization.CultureInfo.CurrentUICulture.Name}), appearance {_reading.Appearance}, style {_reading.Style}\n\n" +
+			(log.Length == 0 ? "No errors recorded.\n" : "Recent errors:\n" + log);
+		await Clipboard.Default.SetTextAsync(text);
+		Notify(L.T("Diagnostic info copied. It has the version, Windows and recent errors (which can name files you opened): read it before you send it."));
+	}
 
 	/// <summary>Installed once the page has a window.</summary>
 	void InstallTitleBar()

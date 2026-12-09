@@ -44,6 +44,7 @@
     <Compile Include="..\..\src\MdViewerr\Services\WikiLinks.cs" Link="Services\WikiLinks.cs" />
     <Compile Include="..\..\src\MdViewerr\Services\Strings.cs" Link="Services\Strings.cs" />
     <Compile Include="..\..\src\MdViewerr\Services\GitHistory.cs" Link="Services\GitHistory.cs" />
+    <Compile Include="..\..\src\MdViewerr\Services\ErrorLog.cs" Link="Services\ErrorLog.cs" />
     <EmbeddedResource Include="..\..\engine\src\i18n\*.json" LogicalName="MdViewerr.i18n.%(Filename).json" />
   </ItemGroup>
 

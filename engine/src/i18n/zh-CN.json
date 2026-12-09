@@ -386,5 +386,7 @@
   "Done editing": "完成编辑",
   "Double-click a block to edit it. Click here when you are done.": "双击区块即可编辑该段落。编辑完点这里。",
   "Finish editing the block (a click elsewhere does too)": "完成这个区块的编辑（点别处也可以）",
-  "Light / dark": "浅色／深色"
+  "Light / dark": "浅色／深色",
+  "Copy diagnostic info": "复制诊断信息",
+  "Diagnostic info copied. It has the version, Windows and recent errors (which can name files you opened): read it before you send it.": "已复制诊断信息，内容包括版本、Windows 版本和最近的错误（可能含有你打开过的文件名），发送前请先看一遍。"
 }

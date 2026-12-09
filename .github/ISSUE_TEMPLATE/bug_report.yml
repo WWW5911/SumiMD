@@ -1,0 +1,32 @@
+name: Bug report
+description: Something in SumiMD doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a file with …
+        2. …
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostic info
+      description: ⋯ > Copy diagnostic info, then paste here. Read it first; recent errors can name files you opened.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: A sample file (optional)
+      description: The smallest Markdown that shows the problem, or attach it. Nothing private.
+      render: markdown

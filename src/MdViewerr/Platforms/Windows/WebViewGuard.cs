@@ -72,6 +72,9 @@ static class WebViewGuard
 	// ponytail: one window, one web view → static. Per-window state if multi-window ever lands.
 	static CoreWebView2? _core;
 
+	/// <summary>The WebView2 runtime's version, for diagnostic info; null until the web view is up.</summary>
+	public static string? BrowserVersion => _core?.Environment.BrowserVersionString;
+
 	/// <summary>The web view is up (its CoreWebView2 exists).</summary>
 	public static bool Started => _core is not null;
 	static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Roots = new(StringComparer.OrdinalIgnoreCase); // host → root
@@ -377,6 +380,7 @@ static class WebViewGuard
 	static void Hook(CoreWebView2 core)
 	{
 		_core = core;
+		core.ProcessFailed += (_, e) => ErrorLog.Write("webview", $"{e.ProcessFailedKind} ({e.Reason}), exit code {e.ExitCode}");
 		// Tests only: a dark (or light) app without touching the user's Windows theme. Same role as MDV_DATA_DIR.
 		if (Environment.GetEnvironmentVariable("MDV_COLOR_SCHEME") is "dark" or "light")
 			_ = core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia",

@@ -5,6 +5,7 @@ using MdViewerr.Services;
 namespace MdViewerr.Tests;
 
 /// <summary>Task 77: the host's languages.</summary>
+[Collection("language")] // StringsTests switches the static language; never alongside a test that reads it
 public class StringsTests
 {
 	[Theory]

@@ -22,6 +22,9 @@ public partial class App : MauiWinUIApplication
 
 	public App()
 	{
+		// Kept on this computer only (errors.log in the data folder); ⋯ > Copy diagnostic info hands it to a bug report.
+		AppDomain.CurrentDomain.UnhandledException += (_, e) => global::MdViewerr.Services.ErrorLog.Write("crash", e.ExceptionObject?.ToString() ?? "");
+		TaskScheduler.UnobservedTaskException += (_, e) => global::MdViewerr.Services.ErrorLog.Write("task", e.Exception.ToString());
 		// A second launch hands its file to the running window and exits before any window exists.
 		var data = Path.GetDirectoryName(global::MdViewerr.Services.RecentFiles.DefaultFile())!;
 		var single = new global::MdViewerr.Services.SingleInstance(global::MdViewerr.Services.SingleInstance.NameFor(Environment.UserDomainName + "\\" + Environment.UserName, data));
@@ -39,6 +42,7 @@ public partial class App : MauiWinUIApplication
 		if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MDV_DATA_DIR")))
 			Migrated = global::MdViewerr.Services.DataFolder.Migrate(global::MdViewerr.Services.DataFolder.Legacy(), data);
 		this.InitializeComponent();
+		UnhandledException += (_, e) => global::MdViewerr.Services.ErrorLog.Write("app", e.Exception?.ToString() ?? e.Message);
 	}
 
 	[System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int processId);

@@ -1,4 +1,4 @@
-; Task 89: the installer (Inno Setup 6). Built by tools\installer\build.ps1 from the publish output (dist\MdViewerr).
+; Task 89: the installer (Inno Setup 6). Built by tools\installer\build.ps1 from the publish output (dist\SumiMD).
 ; "Just me" (per user, %LOCALAPPDATA%\Programs, no admin; data in the program's folder, Task 88) or "Everyone on
 ; this PC" (Program Files, one admin prompt; data falls back to %LOCALAPPDATA%\MdViewerr per user) — Inno's own
 ; install-mode dialog; HKA writes the keys to HKCU or HKLM to match. Windows doesn't let an app make itself the
@@ -9,9 +9,12 @@
 #ifndef Version
   #define Version "1.0.0"
 #endif
-#define Exe "MdViewerr.exe"
+#ifndef FileVersion
+  #define FileVersion Version
+#endif
+#define Exe "SumiMD.exe"
 #define ProgId "SumiMD.Markdown"
-#define Dist "..\..\dist\MdViewerr"
+#define Dist "..\..\dist\SumiMD"
 
 [Setup]
 AppId={{9C1E3F2A-5B7D-4E8A-9F21-6D3C8B4A7E15}
@@ -19,7 +22,7 @@ AppName={#AppName}
 AppVersion={#Version}
 AppVerName={#AppName} {#Version}
 AppPublisher={#AppName}
-VersionInfoVersion={#Version}
+VersionInfoVersion={#FileVersion}
 DefaultDirName={autopf}\{#AppName}
 DisableProgramGroupPage=yes
 DisableDirPage=auto
@@ -45,10 +48,11 @@ LanguageDetectionMethod=uilanguage
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "zhtw"; MessagesFile: "zh-TW.isl"
 Name: "zhcn"; MessagesFile: "zh-CN.isl"
+Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl,ja.isl"
 
 [CustomMessages]
 en.OpenWith=Open these files with {#AppName} (it is offered in "Open with"; you choose the default):
-en.AddToPath=Add {#AppName} to PATH (run MdViewerr from any terminal)
+en.AddToPath=Add {#AppName} to PATH (run SumiMD from any terminal)
 en.MarkdownDocument=Markdown document
 en.AppDescription=A reader for Markdown files.
 en.MakeDefault=Make {#AppName} the default for Markdown files...

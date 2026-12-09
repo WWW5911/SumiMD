@@ -7,7 +7,7 @@ drives) are never opened from a document.
 
 ## What it keeps, and where
 
-Everything lives in one folder: **`data` beside `MdViewerr.exe`**, in the folder you unzipped SumiMD into. Where that
+Everything lives in one folder: **`data` beside `SumiMD.exe`**, in the folder you unzipped SumiMD into. Where that
 folder can't be written (for example under `C:\Program Files`, or on a read-only share), SumiMD uses
 `%LOCALAPPDATA%\MdViewerr` instead (the folder keeps the app's first name). Tests use `MDV_DATA_DIR`.
 
@@ -32,6 +32,7 @@ delete it.
 | `encodings.txt` | files you reopened with a specific encoding (code page + path) | ⋯ > Fix garbled text… > Auto-detect |
 | `export.json` | your last PDF export settings | delete the file |
 | `settings.json` | ⋯ > Settings… (fonts, sizes, spacing, appearance) and the style you picked | Settings > Reset all, or delete the file |
+| `errors.log` | errors SumiMD ran into (what failed and where in its code; a file name can appear in a message), at most 256 KB. Never sent: ⋯ > Copy diagnostic info copies its end for you to paste into a bug report yourself | delete the file |
 | `styles\*.json` | style templates you add yourself (⋯ > Style > Open styles folder); colours, fonts and sizes only | delete the file |
 | `review\*.notes.json` | **comments you add** ("Copy as prompt"), per document, beside its last-read text; never written into the document | delete a comment in the panel, or ⋯ > Forget what I've read… |
 | `review\*.md` | **for "Changes since last read":** the text of each document as you last read it, so the next time you open it the changes can be shown. One file per document, named by a hash of its path (no paths stored). At most 200 documents / 64 MB; the least recently read are dropped first; documents over 8 MB aren't kept. | ⋯ > Forget what I've read… |

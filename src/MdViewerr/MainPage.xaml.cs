@@ -69,7 +69,7 @@ public partial class MainPage : ContentPage
 		RebuildRecentMenu();
 		Loaded += (_, _) => InstallTitleBar();
 
-		// Task 73: files from later launches (a double-click, an agent's "MdViewerr.exe plan.md") come here as tabs.
+		// Task 73: files from later launches (a double-click, an agent's "SumiMD.exe plan.md") come here as tabs.
 #if WINDOWS
 		WinUI.App.Single?.Listen(path => MainThread.BeginInvokeOnMainThread(() =>
 		{
@@ -144,6 +144,7 @@ public partial class MainPage : ContentPage
 	readonly HashSet<string> _blockedImages = new(StringComparer.OrdinalIgnoreCase);
 	readonly HashSet<string> _offeredFolders = new(StringComparer.OrdinalIgnoreCase); // Task 57: what "Show in folder" may show
 	bool _migrationTold; // Task 88
+	int _pageErrors;
 	Services.ReadingSettings _reading = Services.ReadingSettings.Load(Services.ReadingSettings.DefaultFile()); // Task 88
 
 	bool _webViewTold;
@@ -157,7 +158,7 @@ public partial class MainPage : ContentPage
 		if (Packaged) return;
 		try
 		{
-			var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "MdViewerr.exe");
+			var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "SumiMD.exe");
 			var icon = Path.Combine(AppContext.BaseDirectory, "markdown.ico");
 			if (on) Services.FileAssociations.Register(Services.FileAssociations.Base, exe, File.Exists(icon) ? icon : exe + ",0", L.T("Markdown document"));
 			else Services.FileAssociations.Unregister(Services.FileAssociations.Base);
@@ -1070,6 +1071,10 @@ public partial class MainPage : ContentPage
 					}
 				});
 #endif
+				break;
+			case "error": // the page's uncaught error (message + stack); a runaway loop can't flood the log
+				if (!string.IsNullOrEmpty(ev.Data) && Interlocked.Increment(ref _pageErrors) <= 20)
+					Services.ErrorLog.Write("page", ev.Data.Length > 4000 ? ev.Data[..4000] : ev.Data);
 				break;
 			case "copy-text": // Copy as Markdown / HTML / TeX: the host owns the clipboard (no web permission prompt)
 				if (!string.IsNullOrEmpty(ev.Data))

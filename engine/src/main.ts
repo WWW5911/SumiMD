@@ -638,6 +638,10 @@ document.addEventListener('keydown', (e) => {
   showNotice(dark ? t('Light') : t('Dark'));
 });
 const named = new Set<string>(); // broken templates already shown in a notice
+// Uncaught errors go to the host's errors.log (local only; ⋯ > Copy diagnostic info).
+addEventListener('error', (e) => postEvent('error', `${e.message} (${e.filename}:${e.lineno}:${e.colno})\n${(e.error as Error | undefined)?.stack ?? ''}`));
+addEventListener('unhandledrejection', (e) => postEvent('error', `unhandled rejection: ${(e.reason as Error | undefined)?.stack ?? String(e.reason)}`));
+
 const hosted = connect((m: HostMessage) => {
   if (m.type === 'math-toggle') return toggleMath();
   if (m.type === 'close') return tabs.closeActive();

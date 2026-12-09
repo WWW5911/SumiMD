@@ -22,9 +22,9 @@ public sealed class FileAssociationsTests : IDisposable
 		using (var reg = Registry.CurrentUser.CreateSubKey($@"{_base}\RegisteredApplications")) reg.SetValue("Other", @"Software\Other\Capabilities");
 		Assert.False(FileAssociations.IsRegistered(_base));
 
-		FileAssociations.Register(_base, @"C:\Apps\SumiMD\MdViewerr.exe", @"C:\Apps\SumiMD\markdown.ico", "Markdown document");
+		FileAssociations.Register(_base, @"C:\Apps\SumiMD\SumiMD.exe", @"C:\Apps\SumiMD\markdown.ico", "Markdown document");
 		Assert.True(FileAssociations.IsRegistered(_base));
-		Assert.Equal(@"""C:\Apps\SumiMD\MdViewerr.exe"" ""%1""", Value(@"Classes\SumiMD.Markdown\shell\open\command"));
+		Assert.Equal(@"""C:\Apps\SumiMD\SumiMD.exe"" ""%1""", Value(@"Classes\SumiMD.Markdown\shell\open\command"));
 		Assert.Equal(@"C:\Apps\SumiMD\markdown.ico", Value(@"Classes\SumiMD.Markdown\DefaultIcon"));
 		Assert.Equal("Markdown document", Value(@"Classes\SumiMD.Markdown"));
 		foreach (var ext in FileAssociations.Extensions)

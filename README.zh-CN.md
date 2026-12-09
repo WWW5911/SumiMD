@@ -101,10 +101,21 @@ SumiMD 是 Windows 上的 Markdown 阅读器。文件在打开期间或自你上
 - **Microsoft Store：** [SumiMD](https://apps.microsoft.com/detail/9NVDT7DMN3VJ)。
 - **安装程序：** 从 [Releases](https://github.com/WWW5911/SumiMD/releases/latest) 下载 `SumiMD-Setup-<版本>-x64.exe`。
   可为当前用户或所有用户安装，并为 Markdown 文件添加“打开方式”选项。
-- **便携版：** 从 [Releases](https://github.com/WWW5911/SumiMD/releases/latest) 下载 `MdViewerr-<版本>-win-x64.zip`。
-  解压后运行 `MdViewerr.exe`，数据保存在旁边的 `data` 文件夹。
+- **便携版：** 从 [Releases](https://github.com/WWW5911/SumiMD/releases/latest) 下载 `SumiMD-<版本>-win-x64.zip`。
+  解压后运行 `SumiMD.exe`，数据保存在旁边的 `data` 文件夹。
 
 要双击用 SumiMD 打开 Markdown 文件：打开 设置 > 文件 >“用 SumiMD 打开 Markdown 文件”（安装程序会自动设置），
 再到 Windows“默认应用”中选择 SumiMD。Windows 不允许应用把自己设为默认。
 
 系统要求：Windows 10 1809 或更高版本、x64、Microsoft Edge WebView2 Runtime（Windows 11 已内置）。
+
+## 报告问题
+
+请开一个 [issue](https://github.com/WWW5911/SumiMD/issues/new/choose)，并粘贴 ⋯ >“复制诊断信息”的内容（版本、
+Windows 和最近的错误；SumiMD 本身不会发送任何数据）。安全问题请见 [SECURITY.md](SECURITY.md)。
+各版本的变更：[CHANGELOG.md](CHANGELOG.md)。
+
+## 许可
+
+SumiMD 是专有软件：可免费使用，但不是开源软件。源代码仅供参考，不得复制、修改或分发。详见 [LICENSE](LICENSE)。
+第三方组件遵循各自的许可条款（[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)）。

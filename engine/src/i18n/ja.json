@@ -386,5 +386,7 @@
   "Done editing": "編集を終了",
   "Double-click a block to edit it. Click here when you are done.": "ブロックをダブルクリックして編集します。終わったらここをクリックします。",
   "Finish editing the block (a click elsewhere does too)": "ブロックの編集を終了（他の場所をクリックしても終了します）",
-  "Light / dark": "ライト / ダーク"
+  "Light / dark": "ライト / ダーク",
+  "Copy diagnostic info": "診断情報をコピー",
+  "Diagnostic info copied. It has the version, Windows and recent errors (which can name files you opened): read it before you send it.": "診断情報をコピーしました。バージョン、Windows、最近のエラー（開いたファイル名を含む場合があります）が含まれます。送信前に内容を確認してください。"
 }

@@ -107,11 +107,23 @@ keeps formulas, code colors and tables. **Open in VS Code** (Ctrl+E) opens the f
 - **Microsoft Store:** [SumiMD](https://apps.microsoft.com/detail/9NVDT7DMN3VJ).
 - **Installer:** `SumiMD-Setup-<version>-x64.exe` from [Releases](https://github.com/WWW5911/SumiMD/releases/latest).
   It installs for the current user or for all users, and adds "Open with" entries for Markdown files.
-- **Portable:** `MdViewerr-<version>-win-x64.zip` from [Releases](https://github.com/WWW5911/SumiMD/releases/latest).
-  Unzip and run `MdViewerr.exe`. Its data is kept in the `data` folder next to it.
+- **Portable:** `SumiMD-<version>-win-x64.zip` from [Releases](https://github.com/WWW5911/SumiMD/releases/latest).
+  Unzip and run `SumiMD.exe`. Its data is kept in the `data` folder next to it.
 
 To open Markdown files with SumiMD by double-click, turn on Settings > Files > *Open Markdown files with SumiMD* (the
 installer does this), then select SumiMD in Windows *Default apps*. Windows does not allow an app to set itself as the
 default.
 
 Requirements: Windows 10 1809 or later, x64, Microsoft Edge WebView2 Runtime (included in Windows 11).
+
+## Reporting a problem
+
+Open an [issue](https://github.com/WWW5911/SumiMD/issues/new/choose) and paste ⋯ > *Copy diagnostic info* (version,
+Windows and recent errors; nothing is sent by SumiMD itself). Security problems: see [SECURITY.md](SECURITY.md).
+Changes in each version: [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+SumiMD is proprietary software: free to use, not open source. The source is published for reference only; copying,
+modifying or redistributing it is not permitted. See [LICENSE](LICENSE). Third-party components keep their own
+licenses ([THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)).

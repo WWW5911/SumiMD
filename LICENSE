@@ -1,0 +1,78 @@
+SumiMD — Proprietary Software License
+
+Copyright (c) 2026 Astria1108. All rights reserved.
+
+This license governs the SumiMD software: its source code, compiled programs, installers, packages, documentation,
+images and other files in this repository or distributed under the name SumiMD (together, the "Software"). The
+Software is licensed, not sold. By downloading, installing, copying or using the Software you agree to these terms.
+If you do not agree, do not download, install, copy or use it.
+
+1. GRANT OF LICENSE (PROGRAM USE ONLY)
+   Subject to these terms, the copyright holder grants you a personal, non-exclusive, non-transferable,
+   non-sublicensable, revocable license to install and run the official, unmodified compiled releases of the
+   Software — as published by the copyright holder on its GitHub Releases page or in the Microsoft Store — on devices
+   you own or control, for your own personal or internal business purposes. No fee is charged for this license
+   unless a fee is stated where you obtain the Software.
+
+2. SOURCE CODE
+   The source code is made visible for reference and review only. No license is granted to use, copy, compile,
+   modify, merge, translate, adapt or create derivative works of the source code, or to incorporate any part of it
+   in other software, whether commercial or not, except as required for you to view it on the hosting service.
+
+3. RESTRICTIONS
+   You may not, and may not permit anyone else to:
+   a. copy, distribute, publish, sell, rent, lease, lend, sublicense, host or otherwise make the Software or any
+      part of it available to any third party, including through mirrors, download sites, package managers or
+      bundles, except by pointing them to the official sources named in section 1;
+   b. modify the Software, or distribute or run modified versions of it;
+   c. reverse engineer, decompile or disassemble the compiled Software, except to the extent that applicable law
+      expressly permits this despite this restriction;
+   d. remove, alter or obscure any copyright, trademark or other notice in the Software;
+   e. circumvent any technical measure in the Software, or use it to build a competing product or service;
+   f. use the Software in violation of any applicable law.
+
+4. THIRD-PARTY COMPONENTS
+   The Software includes third-party components listed in THIRD-PARTY-NOTICES.txt. Each is licensed to you under
+   its own license, and nothing in this license limits the rights those licenses give you in those components.
+
+5. NAMES AND MARKS
+   "SumiMD", its logo and its icon are not licensed to you. You may not use them for any other product or service,
+   or in a way that suggests endorsement by the copyright holder.
+
+6. CONTRIBUTIONS
+   The copyright holder does not accept unsolicited code contributions. If you nevertheless submit any suggestion,
+   bug report, patch or other material ("Feedback"), you grant the copyright holder a perpetual, irrevocable,
+   worldwide, royalty-free license to use, modify, publish and incorporate it in any form, without obligation to you.
+
+7. PRIVACY
+   The Software works offline and does not send your documents or usage data anywhere. See docs/PRIVACY.md.
+
+8. MICROSOFT STORE
+   If you obtain the Software from the Microsoft Store, the Microsoft Store's terms of use also apply. Where they
+   conflict with this license on the use of the Software, the more restrictive term applies to the extent the
+   Microsoft Store's terms permit.
+
+9. TERMINATION
+   This license ends automatically if you breach any of its terms. The copyright holder may also end it by notice,
+   for example by withdrawing a release. When it ends you must stop using the Software and delete all copies.
+   Sections 2 to 6 and 10 to 12 survive termination.
+
+10. NO WARRANTY
+   THE SOFTWARE IS PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+   BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND
+   NON-INFRINGEMENT. YOU USE THE SOFTWARE AT YOUR OWN RISK. THE SOFTWARE CAN READ AND, WHEN YOU CHOOSE TO EDIT,
+   WRITE YOUR FILES: KEEP BACKUPS OF ANYTHING THAT MATTERS.
+
+11. LIMITATION OF LIABILITY
+   TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY INDIRECT,
+   INCIDENTAL, SPECIAL, CONSEQUENTIAL OR PUNITIVE DAMAGES, OR FOR ANY LOSS OF DATA, PROFITS, REVENUE OR BUSINESS,
+   ARISING OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THIS LICENSE, HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+   EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES. THE COPYRIGHT HOLDER'S TOTAL LIABILITY SHALL NOT EXCEED THE
+   AMOUNT YOU PAID FOR THE SOFTWARE, OR USD 10 IF YOU PAID NOTHING.
+
+12. GENERAL
+   This license is governed by the laws of Taiwan (Republic of China), without regard to its conflict-of-law rules.
+   The Taiwan Taipei District Court has exclusive jurisdiction of first instance over any dispute arising from it,
+   unless mandatory law where you live provides otherwise. If any term is held unenforceable, it is enforced to
+   the maximum extent permitted and the rest remain in effect. Failure to enforce a term is not a waiver. All
+   rights not expressly granted are reserved by the copyright holder.
