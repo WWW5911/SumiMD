@@ -355,5 +355,6 @@
   "Edit (when Settings > Editing is on)": "编辑（“设置 > 编辑”开启时）",
   "Edit the paragraph in view (or double-click it)": "编辑屏幕上的段落（或双击它）",
   "Apply / cancel the edit": "应用／取消编辑",
-  "Undo / redo an edit": "撤销／重做编辑"
+  "Undo / redo an edit": "撤销／重做编辑",
+  "Something sits between these two blocks (a link reference or footnote definition), so they are not joined.": "这两个区块之间还有其他内容（链接引用或脚注定义），所以不会合并。"
 }

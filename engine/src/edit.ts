@@ -70,8 +70,10 @@ export interface EditHost {
 
 interface Open {
   tab: Tab;
-  el: HTMLElement;
+  /** The block being edited; null for a new block (an insertion point, Task 95). */
+  el: HTMLElement | null;
   index: number;
+  type: string;
   box: HTMLElement;
   editor?: BlockEditor;
   start: number;
@@ -165,10 +167,9 @@ export class Editing {
     }
   }
 
-  private async start(tab: Tab, el: HTMLElement, word: string): Promise<void> {
+  private async start(tab: Tab, el: HTMLElement, word: string, caret?: number): Promise<void> {
     // The page must show the whole text it would edit (not a large file's first-paint prefix, not a held write).
-    const whole = this.drafts.get(tab.path) ?? this.disk.get(tab.path);
-    if (whole !== undefined && tab.markdown !== whole) return;
+    if (!this.whole(tab)) return;
     const i = blocksOf(tab.root).indexOf(el);
     const b = tab.blocks[i];
     if (i < 0 || !b || blocksOf(tab.root).length !== tab.blocks.length) return;
@@ -188,19 +189,41 @@ export class Editing {
     host.removeAttribute('id');
     host.classList.add('block-edit-host');
     box.append(host);
-    const open: Open = { tab, el, index: i, box, start: b.sourceStart, end: b.sourceEnd, original, markdown: tab.markdown, sep: sepOf(original, tab.markdown) };
-    this.open = open;
+    const open: Open = { tab, el, index: i, type: b.type, box, start: b.sourceStart, end: b.sourceEnd, original, markdown: tab.markdown, sep: sepOf(original, tab.markdown) };
     box.style.minHeight = `${el.getBoundingClientRect().height}px`; // nothing below jumps while the editor loads
     el.before(box);
     el.hidden = true;
+    await this.mount(open, host, caret ?? (word ? Math.max(0, original.indexOf(word)) : 0));
+  }
+
+  /** Task 95: an empty editor for a new block at `pos` (just after the block `after`). */
+  private async startNew(tab: Tab, pos: number, after: HTMLElement | null, index: number): Promise<void> {
+    const box = this.doc.createElement('div');
+    box.className = 'block-edit block-edit-new';
+    const host = this.doc.createElement('p');
+    host.classList.add('block-edit-host');
+    box.append(host);
+    if (after) after.after(box); else tab.root.append(box);
+    await this.mount({ tab, el: null, index, type: 'paragraph', box, start: pos, end: pos, original: '', markdown: tab.markdown, sep: sepOf('', tab.markdown) }, host, 0);
+  }
+
+  private whole(tab: Tab): boolean {
+    const whole = this.drafts.get(tab.path) ?? this.disk.get(tab.path);
+    return whole === undefined || tab.markdown === whole;
+  }
+
+  private async mount(open: Open, host: HTMLElement, cursor: number): Promise<void> {
+    this.open = open;
     const { mountEditor } = await import('./blockedit');
     if (this.open !== open) return; // cancelled meanwhile
-    const at = word ? Math.max(0, original.indexOf(word)) : 0;
-    open.editor = mountEditor(host, original, {
-      sep: open.sep, cursor: at, label: t('Editing this block. Esc cancels, Ctrl+Enter applies.'),
-      commit: () => this.commit(), cancel: () => this.cancel(), save: () => { this.commit(); this.save(tab.path); },
+    const path = open.tab.path;
+    const mine = (f: () => void) => () => { if (this.open === open) f(); }; // only while this editor is the open one
+    open.editor = mountEditor(host, open.original, {
+      sep: open.sep, cursor, label: t('Editing this block. Esc cancels, Ctrl+Enter applies.'),
+      commit: mine(() => this.commit()), cancel: mine(() => this.cancel()), save: mine(() => { this.commit(); this.save(path); }),
+      newBlock: (text) => mine(() => this.newBlock(text))(), mergeUp: mine(() => this.mergeUp()),
     });
-    box.style.minHeight = '';
+    open.box.style.minHeight = '';
     open.editor.focus();
   }
 
@@ -210,28 +233,71 @@ export class Editing {
     this.open = null;
     o.editor?.destroy();
     o.box.remove();
-    o.el.hidden = false;
+    if (o.el) o.el.hidden = false;
     return o;
   }
 
   cancel(): void {
     const o = this.close();
     if (!o) return;
-    o.el.focus?.();
+    o.el?.focus?.();
     const p = this.pending.get(o.tab.path);
     if (p && !this.isDirty(o.tab.path)) { this.pending.delete(o.tab.path); this.disk.set(p.path, p.markdown); this.host.apply(p.path, p.markdown); }
   }
 
-  commit(): void {
+  commit(given?: string): string | null {
     const o = this.open;
-    if (!o) return;
-    let text = o.editor?.text() ?? o.original;
-    if (o.sep === undefined && /\r\n/.test(o.markdown)) text = text.replace(/\n/g, '\r\n'); // a mixed block: the document's break
+    if (!o) return null;
+    const text = this.fix(o, given ?? o.editor?.text() ?? o.original);
     this.close();
-    if (text === o.original || o.tab.markdown !== o.markdown) return;
-    const next = splice(o.markdown, { sourceStart: o.start, sourceEnd: o.end }, text);
+    if (text === o.original || o.tab.markdown !== o.markdown) return o.tab.markdown === o.markdown ? o.markdown : null;
+    let next: string;
+    if (o.el) next = splice(o.markdown, { sourceStart: o.start, sourceEnd: o.end }, text);
+    else if (!text.trim()) return o.markdown; // a new block left empty: nothing to add
+    else { const sep = o.sep ?? '\n'; next = o.markdown.slice(0, o.start) + sep + sep + text + o.markdown.slice(o.start); }
     this.change(o.tab.path, o.markdown, next);
     blocksOf(o.tab.root)[o.index]?.focus?.();
+    return next;
+  }
+
+  /** A block that mixed line-break kinds was edited with "\n": give it the document's. */
+  private fix(o: Open, text: string): string {
+    return o.sep === undefined && /\r\n/.test(o.markdown) ? text.replace(/\r?\n/g, '\r\n') : text;
+  }
+
+  /** Task 95: Enter on an empty last line — apply the block as typed (without that line), then a new block below. */
+  private newBlock(text: string): void {
+    const o = this.open;
+    if (!o) return;
+    const typed = this.fix(o, text);
+    const next = this.commit(typed);
+    if (next === null) return;
+    const pos = o.el ? o.start + typed.length : o.start + (typed.trim() ? 2 * (o.sep ?? '\n').length + typed.length : 0);
+    const k = o.tab.blocks.findIndex((b) => !b.derived && b.sourceEnd === pos);
+    void this.startNew(o.tab, pos, k >= 0 ? blocksOf(o.tab.root)[k] : null, k + 1);
+  }
+
+  /**
+   * Task 95: Backspace at the very start of a paragraph joins it to the paragraph or heading above (directly, as a
+   * split made it: split then join gives back every byte). Not across anything but blank lines: a link reference or
+   * footnote definition in between stays where it is, and nothing is joined.
+   */
+  private mergeUp(): void {
+    const o = this.open;
+    if (!o || !o.el || o.type !== 'paragraph') return;
+    const prev = o.tab.blocks[o.index - 1];
+    if (!prev || prev.derived || (prev.type !== 'paragraph' && prev.type !== 'heading')) return;
+    if (o.markdown.slice(prev.sourceEnd, o.start).trim()) {
+      showNotice(t('Something sits between these two blocks (a link reference or footnote definition), so they are not joined.'));
+      return;
+    }
+    const text = this.fix(o, o.editor?.text() ?? o.original);
+    const caret = prev.sourceEnd - prev.sourceStart;
+    this.close();
+    const next = o.markdown.slice(0, prev.sourceEnd) + text + o.markdown.slice(o.end);
+    this.change(o.tab.path, o.markdown, next);
+    const el = blocksOf(o.tab.root)[o.index - 1];
+    if (el) void this.start(o.tab, el, '', caret);
   }
 
   /** The draft goes from `old` to `next` (an edit, an undo, a redo). */

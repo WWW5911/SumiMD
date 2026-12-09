@@ -948,6 +948,9 @@ dialog.settings .set-files-hint { grid-column: 2 / -1; margin: 0; font-family: v
 .block-edit .tok-url { color: var(--muted); text-decoration: none; }
 .block-edit .tok-monospace { font-family: var(--font-mono); font-size: var(--code-size, 0.84em); padding: 0.12em 0.35em; border-radius: 4px; background: var(--code-bg); }
 .block-edit .tok-heading { font-weight: inherit; }
+/* Task 95: a new block below (no block to take the place of): a paragraph's spacing and column. */
+.md-doc > .block-edit-new { max-width: var(--measure); margin-inline: auto; margin-block: var(--para, 0.9em); }
+.block-edit-new .block-edit-host { min-height: calc(var(--leading, 1.72) * 1em); }
 dialog.confirm-close { padding: 20px 22px 16px; }
 dialog.confirm-close p { margin: 0 0 14px; }
 dialog.confirm-close .actions { display: flex; justify-content: flex-end; gap: 8px; }

@@ -355,5 +355,6 @@
   "Edit (when Settings > Editing is on)": "編輯（「設定 > 編輯」開啟時）",
   "Edit the paragraph in view (or double-click it)": "編輯畫面中的段落（或雙擊它）",
   "Apply / cancel the edit": "套用／取消編輯",
-  "Undo / redo an edit": "復原／重做編輯"
+  "Undo / redo an edit": "復原／重做編輯",
+  "Something sits between these two blocks (a link reference or footnote definition), so they are not joined.": "這兩個區塊之間還有其他內容（連結參照或註腳定義），所以不會合併。"
 }

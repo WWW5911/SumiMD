@@ -121,7 +121,7 @@ if (cmd === 'eval') {
   const named = { enter: ['Enter', 'Enter', 13], escape: ['Escape', 'Escape', 27], tab: ['Tab', 'Tab', 9],
     pageup: ['PageUp', 'PageUp', 33], pagedown: ['PageDown', 'PageDown', 34], home: ['Home', 'Home', 36], end: ['End', 'End', 35],
     arrowleft: ['ArrowLeft', 'ArrowLeft', 37], arrowup: ['ArrowUp', 'ArrowUp', 38], arrowright: ['ArrowRight', 'ArrowRight', 39],
-    arrowdown: ['ArrowDown', 'ArrowDown', 40], delete: ['Delete', 'Delete', 46], space: [' ', 'Space', 32] };
+    arrowdown: ['ArrowDown', 'ArrowDown', 40], delete: ['Delete', 'Delete', 46], backspace: ['Backspace', 'Backspace', 8], space: [' ', 'Space', 32] };
   const [key, code, vk] = named[name] ?? (/^f\d+$/.test(name) ? [name.toUpperCase(), name.toUpperCase(), 111 + Number(name.slice(1))]
     : [modifiers & 8 ? name.toUpperCase() : name, `Key${name.toUpperCase()}`, name.toUpperCase().charCodeAt(0)]);
   const ev = { modifiers, key, code, windowsVirtualKeyCode: vk };

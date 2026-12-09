@@ -3140,6 +3140,95 @@ Check 'preview-94' {
   }
 }
 
+Check 'blocks-95' {
+  # Task 95: Enter on an empty last line -> a new block below; split + join gives back every byte; no join across a
+  # link reference; HTML paste -> Markdown, literal in a fence (synthetic paste events: the clipboard is never used).
+  $doc = "$Run\blocks95.md"
+  $f = '```'
+  $orig = "# B`n`nFirst para.`n`nSecond para.`n`n[r]: https://x.test/`n`nThird para.`n`n$f`ncode`n$f`n"
+  [IO.File]::WriteAllText($doc, $orig, (New-Object Text.UTF8Encoding $false))
+  New-Item -ItemType Directory -Force "$Run\data" | Out-Null
+  [IO.File]::WriteAllText("$Run\data\settings.json", '{"editing":true}', (New-Object Text.UTF8Encoding $false))
+  $app = Start-App $Exe $Run $doc
+  $cm = 'document.querySelector(".block-edit .cm-content")'
+  $paras = { (Js $app 'JSON.stringify([...document.querySelectorAll("#doc .md-block.md-paragraph")].map((p) => p.textContent.trim()))') | ConvertFrom-Json | ForEach-Object { $_ } }   # unrolled: PS 5.1 passes a JSON array as one object
+  $paste = { param($html, $text) Js $app ("(() => { const d = new DataTransfer(); d.setData('text/html', " + ($html | ConvertTo-Json) + "); d.setData('text/plain', " + ($text | ConvertTo-Json) + "); document.querySelector('.block-edit .cm-content').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); return true; })()") }
+  $open = { param($sel) $null = Invoke-Cdp $app 'dblclick' $sel; Assert (Wait-Until { Js $app "!!$cm" } 8000) "no editor for $sel" }
+  $closed = { $null = Wait-Until { Js $app '!document.querySelector(".block-edit")' } 4000 }
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    # A new block: End, Enter, Enter.
+    & $open '#doc .md-block.md-paragraph'
+    $null = Invoke-Cdp $app 'key' 'end'
+    $null = Invoke-Cdp $app 'key' 'enter'
+    $null = Invoke-Cdp $app 'key' 'enter'
+    Assert (Wait-Until { Js $app '!!document.querySelector(".block-edit-new .cm-content")' } 5000) "Enter on an empty last line didn't open a new block"
+    $null = Invoke-Cdp $app 'type' 'Inserted para.'
+    $null = Invoke-Cdp $app 'key' 'ctrl+enter'
+    & $closed
+    Assert (Wait-Until { (@(& $paras)[0..2] -join '|') -eq 'First para.|Inserted para.|Second para.' } 4000) "new block: $((& $paras) -join '|')"
+
+    # Split "Second para." inside a word ("Sec|ond": CodeMirror's Enter eats a space after the caret), then join it back.
+    $null = Invoke-Cdp $app 'dblclick' '#doc .md-block.md-paragraph:nth-of-type(4)'
+    $null = Wait-Until { (Js $app "$($cm)?.textContent ?? ''") -eq 'Second para.' } 5000
+    Assert ((Js $app "$cm.textContent") -eq 'Second para.') "opened the wrong block: $(Js $app "$cm.textContent")"
+    $null = Invoke-Cdp $app 'key' 'home'
+    foreach ($k in 1..3) { $null = Invoke-Cdp $app 'key' 'arrowright' }
+    $null = Invoke-Cdp $app 'key' 'enter'
+    $null = Invoke-Cdp $app 'key' 'enter'
+    $null = Invoke-Cdp $app 'key' 'ctrl+enter'
+    & $closed
+    Assert (Wait-Until { $p = @(& $paras); ($p -contains 'Sec') -and ($p -contains 'ond para.') } 4000) "split: $((& $paras) -join '|')"
+    $i = [array]::IndexOf([string[]](& $paras), 'ond para.')
+    $null = Invoke-Cdp $app 'dblclick' "#doc .md-block.md-paragraph:nth-of-type($($i + 2))"
+    $null = Wait-Until { (Js $app "$($cm)?.textContent ?? ''") -match 'para\.$' } 5000
+    $null = Invoke-Cdp $app 'key' 'home'
+    $null = Invoke-Cdp $app 'key' 'backspace'
+    Assert (Wait-Until { (Js $app "$($cm)?.textContent ?? ''") -eq 'Second para.' } 5000) "Backspace didn't join: $(Js $app "$($cm)?.textContent ?? ''")"
+    $null = Invoke-Cdp $app 'key' 'escape'
+    & $closed
+
+    # No join across the link reference.
+    $i = [array]::IndexOf([string[]](& $paras), 'Third para.')   # blocks are div siblings: paragraph i is div i + 2 (after the h1)
+    $null = Invoke-Cdp $app 'dblclick' "#doc .md-block.md-paragraph:nth-of-type($($i + 2))"
+    $null = Wait-Until { (Js $app "$($cm)?.textContent ?? ''") -eq 'Third para.' } 5000
+    $null = Invoke-Cdp $app 'key' 'home'
+    $null = Invoke-Cdp $app 'key' 'backspace'
+    Assert (Wait-Until { (Js $app 'document.querySelector(".notice")?.textContent ?? ""') -like 'Something sits between*' } 4000) "no notice for a join across a reference"
+    Assert ((Js $app "$($cm)?.textContent ?? ''") -eq 'Third para.') "the paragraph changed"
+    $null = Invoke-Cdp $app 'key' 'escape'
+    & $closed
+
+    # Paste HTML as Markdown, and literally inside a fence.
+    & $open '#doc .md-block.md-paragraph'
+    $null = Invoke-Cdp $app 'key' 'end'
+    $null = Invoke-Cdp $app 'type' ' '
+    $null = & $paste '<b>pasted</b>' 'pasted'
+    $null = Invoke-Cdp $app 'key' 'ctrl+enter'
+    & $closed
+    & $open '#doc .md-block.md-fence pre'
+    $null = Invoke-Cdp $app 'key' 'ctrl+home'
+    $null = Invoke-Cdp $app 'key' 'arrowdown'
+    $null = Invoke-Cdp $app 'key' 'end'
+    $null = & $paste '<b>plain</b>' ' plain'
+    $null = Invoke-Cdp $app 'key' 'ctrl+enter'
+    & $closed
+
+    $null = Invoke-Cdp $app 'key' 'ctrl+s'
+    $expect = "# B`n`nFirst para. **pasted**`n`nInserted para.`n`nSecond para.`n`n[r]: https://x.test/`n`nThird para.`n`n$f`ncode plain`n$f`n"
+    if (-not (Wait-Until { [IO.File]::ReadAllText($doc) -eq $expect } 5000)) {
+      $got = [IO.File]::ReadAllText($doc)
+      $note = Js $app 'document.querySelector(".notice")?.textContent ?? "-"'
+      $page = Js $app 'document.querySelector("#doc .md-doc")?.innerText ?? "-"'
+      throw "saved ($($got.Length) chars, notice '$note', title '$(Get-Title $app)'):`n$got`n--- page:`n$page"
+    }
+    "new block below; split + join = same bytes; no join across a reference; HTML -> **pasted**; fence paste literal; saved"
+  } finally {
+    Stop-App $app
+    Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
+  }
+}
+
 $perfSkip = if (-not $IncludePerf) { 'needs -IncludePerf' } elseif (-not $edge) { 'Microsoft Edge not found' } else { '' }
 Check 'perf-1mb' -SkipReason $perfSkip -Body {
   $engine = Join-Path $Repo "engine"
