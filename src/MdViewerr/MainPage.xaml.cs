@@ -572,12 +572,12 @@ public partial class MainPage : ContentPage
 	/// Saved: with no review pending the saved text is what was last read; with one pending, the edit is applied to its
 	/// baseline too when that's unambiguous, so the user's own words don't show as a change.
 	/// </summary>
-	void SaveDocument(OpenDoc od, string text)
+	void SaveDocument(OpenDoc od, string text, string? basis = null)
 	{
 		var r = !_reading.Editing ? new SaveResult(SaveOutcome.Off)
 			: od.Watcher is not { } w ? new SaveResult(SaveOutcome.Failed, "no watcher")
 			: w.QuietMs < 1500 ? new SaveResult(SaveOutcome.Busy)
-			: w.WriteThrough(text, () => DocumentWriter.Save(od.Doc.Path, od.Doc.Markdown, text, od.CodePage));
+			: w.WriteThrough(text, () => DocumentWriter.Save(od.Doc.Path, basis ?? od.Doc.Markdown, text, od.CodePage));
 		if (r.Outcome != SaveOutcome.Saved)
 		{
 			var why = DocumentWriter.Explain(r);
@@ -586,7 +586,7 @@ public partial class MainPage : ContentPage
 			_closeAfterSave = false; // Save on close: one failed, so the window stays
 			return;
 		}
-		var old = od.Doc.Markdown;
+		var old = basis ?? od.Doc.Markdown;
 		od.Doc = od.Doc with { Markdown = text };
 		if (od.Baseline is null) MarkRead(od);
 		else if (DocumentWriter.Rebase(od.Baseline, old, text) is { } rebased)
@@ -1006,7 +1006,9 @@ public partial class MainPage : ContentPage
 						using var d = System.Text.Json.JsonDocument.Parse(ev.Data ?? "");
 						var p = d.RootElement.GetProperty("path").GetString();
 						var text = d.RootElement.GetProperty("text").GetString();
-						if (p is not null && text is not null && _docs.TryGetValue(p, out var od)) SaveDocument(od, text);
+						// Task 93: the text the page's draft started from; the file must still be that (else Conflict).
+						var basis = d.RootElement.TryGetProperty("base", out var b) && b.ValueKind == System.Text.Json.JsonValueKind.String ? b.GetString() : null;
+						if (p is not null && text is not null && _docs.TryGetValue(p, out var od)) SaveDocument(od, text, basis);
 					}
 					catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { }
 				});

@@ -33,6 +33,8 @@ const blocksOf = (root: Element) => [...root.children].filter((c) => c.classList
 export class Tabs {
   readonly list: Tab[] = [];
   active: Tab | undefined;
+  /** Task 93: asked before a tab closes (unsaved edits); false = not now, it calls `close` again when it may. */
+  beforeClose?: (path: string, close: (path: string) => void) => boolean;
   private readonly bar: HTMLElement;
 
   constructor(private readonly host: HTMLElement, private readonly onSwitch: (fresh: boolean) => void, doc: Document = document) {
@@ -133,6 +135,7 @@ export class Tabs {
     if (i < 0) return;
     // Task 53: the welcome screen is what's left when nothing is open; closing it would leave an empty window.
     if (path === '' && this.list.length === 1 && !this.list[0].root.classList.contains('error-screen')) return;
+    if (this.beforeClose && !this.beforeClose(path, (p) => this.close(p))) return;
     const [gone] = this.list.splice(i, 1);
     postEvent('tab-closed', path);
     if (gone === this.active) {

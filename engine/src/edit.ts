@@ -1,0 +1,319 @@
+/**
+ * Task 93: edit one block in place (Phase 11). Double-click a block, or F2, opens it in a CodeMirror editor holding
+ * exactly its source; Esc cancels, Ctrl+Enter or leaving it applies the edit to the page's draft; Ctrl+S saves the
+ * draft through the host (Task 91). Only the edited block's bytes change: the draft is the old text with that range
+ * replaced, the gaps between blocks (link references, footnote definitions) untouched. Ctrl+Z / Ctrl+Y outside the
+ * editor undo / redo whole edits. Nothing here runs unless Settings > Editing is on.
+ */
+import type { LoadDocument, SavedMessage } from './bridge';
+import { postEvent } from './bridge';
+import type { BlockEditor } from './blockedit';
+import type { Block } from './core/blocks';
+import { t } from './i18n';
+import { showNotice } from './screens';
+import type { Tab } from './tabs';
+
+/** The document with block `b`'s source replaced by `text`; every byte outside its range is the old one. */
+export function splice(markdown: string, b: Pick<Block, 'sourceStart' | 'sourceEnd'>, text: string): string {
+  return markdown.slice(0, b.sourceStart) + text + markdown.slice(b.sourceEnd);
+}
+
+/**
+ * The line break to edit `slice` with: its own when it uses one kind, the document's when it has none, undefined when
+ * it mixes kinds (the editor then splits on any break and joins with "\n": that block's breaks become "\n").
+ */
+export function sepOf(slice: string, markdown: string): string | undefined {
+  const crlf = (slice.match(/\r\n/g) ?? []).length;
+  const lf = (slice.match(/(?<!\r)\n/g) ?? []).length;
+  const cr = (slice.match(/\r(?!\n)/g) ?? []).length;
+  if ([crlf, lf, cr].filter((n) => n > 0).length > 1) return undefined;
+  if (crlf) return '\r\n';
+  if (cr) return '\r';
+  if (lf) return '\n';
+  return /\r\n/.test(markdown) ? '\r\n' : /\r/.test(markdown) ? '\r' : '\n';
+}
+
+/**
+ * The user turned `old` into `next` while a review compares against `baseline`: apply the same edit to the baseline,
+ * so the user's own words don't show as a change. Same rule as the host's DocumentWriter.Rebase: the edited span with
+ * 40, 20 or 10 characters of context must occur in the baseline exactly once; otherwise null (the edit shows).
+ */
+export function rebase(baseline: string, old: string, next: string): string | null {
+  const max = Math.min(old.length, next.length);
+  let p = 0;
+  while (p < max && old[p] === next[p]) p++;
+  let s = 0;
+  while (s < max - p && old[old.length - 1 - s] === next[next.length - 1 - s]) s++;
+  if (p === old.length && p === next.length) return baseline;
+  for (const k of [40, 20, 10]) {
+    const l = Math.max(0, p - k), r = Math.min(old.length, old.length - s + k);
+    const needle = old.slice(l, r);
+    const at = baseline.indexOf(needle);
+    if (at < 0) continue;
+    if (baseline.indexOf(needle, at + 1) >= 0) return null;
+    const start = at + (p - l);
+    return baseline.slice(0, start) + next.slice(p, next.length - s) + baseline.slice(start + (old.length - s - p));
+  }
+  return null;
+}
+
+export interface EditHost {
+  enabled(): boolean;
+  active(): Tab | undefined;
+  tab(path: string): Tab | undefined;
+  /** Show this text in the tab as the page's own change (no "changed on disk" marks). */
+  apply(path: string, markdown: string): void;
+  /** Bring an open tab to the front. */
+  activate(path: string): void;
+  baselines: Map<string, string>;
+}
+
+interface Open {
+  tab: Tab;
+  el: HTMLElement;
+  index: number;
+  box: HTMLElement;
+  editor?: BlockEditor;
+  start: number;
+  end: number;
+  original: string;
+  markdown: string;
+  sep?: string;
+}
+
+const blocksOf = (root: Element) => [...root.children].filter((c) => c.classList.contains('md-block')) as HTMLElement[];
+
+export class Editing {
+  /** The text on disk as last known: what a save is based on (the host refuses if the file is no longer this). */
+  private readonly disk = new Map<string, string>();
+  /**
+   * The user's draft, only once they have edited (what the page shows can lag the disk on purpose — a large file's
+   * prefix, a write held as possibly half-done — so "shown ≠ disk" is not "unsaved").
+   */
+  private readonly drafts = new Map<string, string>();
+  private readonly undos = new Map<string, string[]>();
+  private readonly redos = new Map<string, string[]>();
+  private readonly reported = new Map<string, boolean>();
+  private readonly saving = new Map<string, string>();
+  /** A write that arrived while the draft had unsaved edits or an editor was open (Task 96 merges these). */
+  private readonly pending = new Map<string, LoadDocument>();
+  /** Closing a tab with Save: the tab closes when its save is confirmed. */
+  private readonly afterSave = new Map<string, () => void>();
+  private open: Open | null = null;
+
+  constructor(private readonly host: EditHost, private readonly doc: Document = document) {
+    doc.addEventListener('dblclick', (e) => this.onDoubleClick(e));
+    doc.addEventListener('keydown', (e) => this.onKey(e));
+  }
+
+  isDirty(path: string): boolean {
+    return this.drafts.has(path) && this.drafts.get(path) !== this.disk.get(path);
+  }
+
+  /** Is a block editor open (in any tab)? */
+  get editing(): boolean { return this.open !== null; }
+
+  /**
+   * Every load from the host passes here first. True = held back: the draft has unsaved edits (or an editor is open)
+   * and the file now says something else. A load equal to the draft (our own save coming back) is taken.
+   */
+  intercept(m: LoadDocument): boolean {
+    const tab = m.path ? this.host.tab(m.path) : undefined;
+    if (!tab) { if (m.path) this.disk.set(m.path, m.markdown); return false; }
+    const busy = this.isDirty(m.path) || this.open?.tab === tab;
+    if (busy && m.markdown !== (this.drafts.get(m.path) ?? tab.markdown)) {
+      if (m.focus) this.host.activate(m.path); // opened again: the tab comes forward, the draft stays
+      this.pending.set(m.path, m);
+      showNotice(t("{name} changed on disk. Your edits are kept, but they can't be saved over the new version.", { name: m.path.split(/[\\/]/).pop()! }));
+      return true;
+    }
+    this.disk.set(m.path, m.markdown);
+    if (this.drafts.get(m.path) === m.markdown) this.drafts.delete(m.path); // our save, back from the host
+    this.pending.delete(m.path);
+    this.report(m.path);
+    return false;
+  }
+
+  private onDoubleClick(e: MouseEvent): void {
+    if (!this.host.enabled() || this.open) return;
+    const target = e.target as Element | null;
+    if (!target || target.closest('a, button, input, select, summary, .cm-editor, .review-bar')) return;
+    const el = target.closest<HTMLElement>('.md-block');
+    const tab = this.host.active();
+    if (!el || !tab || el.parentElement !== tab.root) return;
+    const word = this.doc.getSelection()?.toString().trim() ?? '';
+    void this.start(tab, el, word);
+  }
+
+  private onKey(e: KeyboardEvent): void {
+    if (!this.host.enabled()) return;
+    const inField = (e.target as Element | null)?.closest?.('input, textarea, select, [contenteditable="true"], .cm-editor');
+    const mod = e.ctrlKey && !e.altKey && !e.metaKey;
+    const tab = this.host.active();
+    if (e.key === 'F2' && !e.ctrlKey && !e.altKey && !e.shiftKey && !inField && !this.open && tab?.path) {
+      const at = this.doc.getSelection()?.anchorNode;
+      const from = (at instanceof Element ? at : at?.parentElement) ?? this.doc.activeElement;
+      let el = from?.closest<HTMLElement>('.md-block') ?? null;
+      if (el?.parentElement !== tab.root) el = blocksOf(tab.root).find((b) => b.getBoundingClientRect().bottom > 0) ?? null;
+      if (el) { e.preventDefault(); void this.start(tab, el, ''); }
+    } else if (mod && !e.shiftKey && e.key.toLowerCase() === 's' && tab?.path) {
+      e.preventDefault();
+      this.save(tab.path);
+    } else if (mod && !inField && !this.open && tab?.path && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) {
+      const redo = e.key.toLowerCase() === 'y' || e.shiftKey;
+      if (this.step(tab.path, redo)) e.preventDefault();
+    }
+  }
+
+  private async start(tab: Tab, el: HTMLElement, word: string): Promise<void> {
+    // The page must show the whole text it would edit (not a large file's first-paint prefix, not a held write).
+    const whole = this.drafts.get(tab.path) ?? this.disk.get(tab.path);
+    if (whole !== undefined && tab.markdown !== whole) return;
+    const i = blocksOf(tab.root).indexOf(el);
+    const b = tab.blocks[i];
+    if (i < 0 || !b || blocksOf(tab.root).length !== tab.blocks.length) return;
+    if (b.derived) {
+      showNotice(t('The footnotes are gathered from their definitions: edit a definition where it is written ([^1]: …).'));
+      return;
+    }
+    const original = tab.markdown.slice(b.sourceStart, b.sourceEnd);
+    const box = this.doc.createElement('div');
+    box.className = 'block-edit';
+    const open: Open = { tab, el, index: i, box, start: b.sourceStart, end: b.sourceEnd, original, markdown: tab.markdown, sep: sepOf(original, tab.markdown) };
+    this.open = open;
+    box.style.minHeight = `${el.getBoundingClientRect().height}px`; // nothing below jumps while the editor loads
+    el.before(box);
+    el.hidden = true;
+    const { mountEditor } = await import('./blockedit');
+    if (this.open !== open) return; // cancelled meanwhile
+    const at = word ? Math.max(0, original.indexOf(word)) : 0;
+    open.editor = mountEditor(box, original, {
+      sep: open.sep, cursor: at, label: t('Editing this block. Esc cancels, Ctrl+Enter applies.'),
+      commit: () => this.commit(), cancel: () => this.cancel(), save: () => { this.commit(); this.save(tab.path); },
+    });
+    box.style.minHeight = '';
+    open.editor.focus();
+  }
+
+  private close(): Open | null {
+    const o = this.open;
+    if (!o) return null;
+    this.open = null;
+    o.editor?.destroy();
+    o.box.remove();
+    o.el.hidden = false;
+    return o;
+  }
+
+  cancel(): void {
+    const o = this.close();
+    if (!o) return;
+    o.el.focus?.();
+    const p = this.pending.get(o.tab.path);
+    if (p && !this.isDirty(o.tab.path)) { this.pending.delete(o.tab.path); this.disk.set(p.path, p.markdown); this.host.apply(p.path, p.markdown); }
+  }
+
+  commit(): void {
+    const o = this.open;
+    if (!o) return;
+    let text = o.editor?.text() ?? o.original;
+    if (o.sep === undefined && /\r\n/.test(o.markdown)) text = text.replace(/\n/g, '\r\n'); // a mixed block: the document's break
+    this.close();
+    if (text === o.original || o.tab.markdown !== o.markdown) return;
+    const next = splice(o.markdown, { sourceStart: o.start, sourceEnd: o.end }, text);
+    this.change(o.tab.path, o.markdown, next);
+    blocksOf(o.tab.root)[o.index]?.focus?.();
+  }
+
+  /** The draft goes from `old` to `next` (an edit, an undo, a redo). */
+  private change(path: string, old: string, next: string, kind: 'edit' | 'undo' | 'redo' = 'edit'): void {
+    const base = this.host.baselines.get(path);
+    if (base !== undefined) this.host.baselines.set(path, rebase(base, old, next) ?? base);
+    if (kind !== 'undo') (this.undos.get(path) ?? this.undos.set(path, []).get(path)!).push(old);
+    if (kind === 'edit') this.redos.delete(path);
+    if (kind === 'undo') (this.redos.get(path) ?? this.redos.set(path, []).get(path)!).push(old);
+    if (next === this.disk.get(path)) this.drafts.delete(path); // undone back to what's on disk
+    else this.drafts.set(path, next);
+    this.host.apply(path, next);
+    this.report(path);
+  }
+
+  private step(path: string, redo: boolean): boolean {
+    const tab = this.host.tab(path);
+    const prev = (redo ? this.redos : this.undos).get(path)?.pop();
+    if (!tab || prev === undefined) return false;
+    this.change(path, tab.markdown, prev, redo ? 'redo' : 'undo');
+    return true;
+  }
+
+  save(path: string): void {
+    if (this.open?.tab.path === path) this.commit();
+    const text = this.drafts.get(path);
+    if (text === undefined || !this.isDirty(path)) return;
+    this.saving.set(path, text);
+    postEvent('doc-save', JSON.stringify({ path, text, base: this.disk.get(path) }));
+  }
+
+  saveAll(): void {
+    for (const path of [...this.disk.keys()]) if (this.isDirty(path) || this.open?.tab.path === path) this.save(path);
+  }
+
+  saved(m: SavedMessage): void {
+    const text = this.saving.get(m.path);
+    this.saving.delete(m.path);
+    if (m.ok && text !== undefined) {
+      this.disk.set(m.path, text);
+      if (this.drafts.get(m.path) === text) this.drafts.delete(m.path);
+    }
+    this.report(m.path);
+    const then = this.afterSave.get(m.path);
+    this.afterSave.delete(m.path);
+    if (m.ok && then) then();
+  }
+
+  /** Tell the host when a tab gains or loses unsaved edits (the title's dot; closing asks). */
+  private report(path: string): void {
+    const dirty = this.isDirty(path);
+    if ((this.reported.get(path) ?? false) === dirty) return;
+    this.reported.set(path, dirty);
+    postEvent('doc-dirty', JSON.stringify({ path, dirty }));
+  }
+
+  /**
+   * Closing a tab: with unsaved edits, ask Save / Don't save / Cancel first. Returns true to close now; otherwise
+   * `close(path)` is called again once the answer allows it.
+   */
+  canClose(path: string, close: (path: string) => void): boolean {
+    if (this.open?.tab.path === path) this.commit();
+    if (!this.isDirty(path)) { this.forget(path); return true; }
+    const d = this.doc.createElement('dialog');
+    d.className = 'export confirm-close';
+    const name = path.split(/[\\/]/).pop()!;
+    const button = (label: string, run: () => void, primary = false) => {
+      const b = this.doc.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      if (primary) b.className = 'primary';
+      b.addEventListener('click', () => { d.close(); d.remove(); run(); });
+      return b;
+    };
+    const p = this.doc.createElement('p');
+    p.textContent = t('Save your edits to {names}?', { names: name });
+    const actions = this.doc.createElement('div');
+    actions.className = 'actions';
+    actions.append(
+      button(t('Cancel'), () => {}),
+      button(t("Don't save"), () => { this.drafts.delete(path); this.report(path); this.forget(path); close(path); }),
+      button(t('Save'), () => { this.afterSave.set(path, () => { this.forget(path); close(path); }); this.save(path); }, true),
+    );
+    d.append(p, actions);
+    d.addEventListener('cancel', () => d.remove());
+    this.doc.body.append(d);
+    d.showModal();
+    return false;
+  }
+
+  private forget(path: string): void {
+    for (const m of [this.disk, this.drafts, this.undos, this.redos, this.reported, this.saving, this.pending, this.afterSave] as Map<string, unknown>[]) m.delete(path);
+  }
+}

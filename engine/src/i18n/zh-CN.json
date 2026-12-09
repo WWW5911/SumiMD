@@ -348,5 +348,12 @@
   "Editing": "编辑",
   "Off: SumiMD never changes your files. On: double-click a paragraph, or press F2, to edit it; Ctrl+S saves.": "关闭：SumiMD 绝不修改你的文件。开启：双击段落或按 F2 即可编辑，Ctrl+S 保存。",
   "Don't save": "不保存",
-  "Save your edits to {names}?": "要保存你对 {names} 的编辑吗？"
+  "Save your edits to {names}?": "要保存你对 {names} 的编辑吗？",
+  "{name} changed on disk. Your edits are kept, but they can't be saved over the new version.": "{name} 已在磁盘上更改。你的编辑都还在，但无法保存覆盖新版本。",
+  "The footnotes are gathered from their definitions: edit a definition where it is written ([^1]: …).": "脚注是从各自的定义汇总而来：请到定义所在处（[^1]: …）编辑。",
+  "Editing this block. Esc cancels, Ctrl+Enter applies.": "正在编辑这个区块。Esc 取消，Ctrl+Enter 应用。",
+  "Edit (when Settings > Editing is on)": "编辑（“设置 > 编辑”开启时）",
+  "Edit the paragraph in view (or double-click it)": "编辑屏幕上的段落（或双击它）",
+  "Apply / cancel the edit": "应用／取消编辑",
+  "Undo / redo an edit": "撤销／重做编辑"
 }

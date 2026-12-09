@@ -38,6 +38,7 @@ import { askComment, decorate, newNote, parseNotes, place, promptText, saveNotes
 import { blockSpan } from './copy';
 import { goTo } from './changes';
 import { bindShortcuts } from './shortcuts';
+import { Editing } from './edit';
 import { bindSpine } from './spine';
 import { bindPanes } from './panes';
 import { wake } from './wake';
@@ -549,6 +550,16 @@ bindLinks();
 let styles: StyleTemplate[] = BUILT_IN; // Task 86
 let template: StyleTemplate = BUILT_IN[0];
 let reading: Reading | null = null; // Task 87: what Ctrl+Shift+W toggles (null until the host sent the settings)
+// Task 93: editing a block in place (only with Settings > Editing on).
+const edit = new Editing({
+  enabled: () => reading?.editing === true,
+  active: () => tabs.active,
+  tab: (p) => tabs.get(p),
+  apply: (path, markdown) => { const base = tabs.get(path)?.base; show({ type: 'load', path, markdown, ...(base ? { base } : {}) }, true); },
+  activate: (p) => tabs.activate(p),
+  baselines,
+});
+tabs.beforeClose = (p, close) => edit.canClose(p, close);
 // Task 87: Ctrl+Shift+W — full width / column, the top block kept in place, remembered like any setting.
 document.addEventListener('keydown', (e) => {
   if (!e.ctrlKey || !e.shiftKey || e.altKey || e.metaKey || e.key.toLowerCase() !== 'w' || !reading) return;
@@ -624,8 +635,9 @@ const hosted = connect((m: HostMessage) => {
     const title = tab.root.querySelector('h1')?.textContent?.trim() || tab.path.split(/[\\/]/).pop() || 'Document';
     return void standaloneHtml(tab.root, title).then((html) => postEvent('export-html-data', html));
   }
-  if (m.type === 'saved') return; // Task 91: the editor (Task 93) takes it; the host already showed any reason
-  if (m.type === 'load') show(m);
+  if (m.type === 'saved') return edit.saved(m); // the host already showed any reason
+  if (m.type === 'save-all') return edit.saveAll();
+  if (m.type === 'load') { if (!edit.intercept(m)) show(m); }
   else if (m.type === 'copy') copyAs(m.format);
   else if (m.type === 'editor') openInEditor();
   else {

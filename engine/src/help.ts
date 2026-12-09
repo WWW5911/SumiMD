@@ -32,6 +32,12 @@ export const SHORTCUTS: ReadonlyArray<{ group: string; items: ReadonlyArray<[key
     ['Ctrl+Shift+A', N_('Comment on the selected text (or the paragraph in view)')],
     ['Ctrl+E', N_('Open in VS Code at this place (when VS Code is installed)')],
   ] },
+  { group: N_('Edit (when Settings > Editing is on)'), items: [
+    ['F2', N_('Edit the paragraph in view (or double-click it)')],
+    ['Ctrl+Enter / Esc', N_('Apply / cancel the edit')],
+    ['Ctrl+S', N_('Save')],
+    ['Ctrl+Z / Ctrl+Y', N_('Undo / redo an edit')],
+  ] },
   { group: N_('Help'), items: [
     ['F1 / Ctrl+/', N_('This list')],
   ] },

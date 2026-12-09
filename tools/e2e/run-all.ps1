@@ -2972,6 +2972,119 @@ Check 'editing-92' {
   }
 }
 
+Check 'edit-93' {
+  # Task 93: one block in CodeMirror; Esc cancels, Ctrl+Enter applies, IME composes once, Ctrl+S saves only that
+  # block's bytes (CRLF and the link reference kept), Ctrl+Z / Ctrl+Y undo / redo, F2, closing asks.
+  $doc = "$Run\edit93.md"
+  $orig = "# Edit 93`r`n`r`nFirst paragraph with a [link][r].`r`n`r`nSecond paragraph stays.`r`n`r`n[r]: https://example.com/`r`n`r`n``````js`r`nlet x = 1;`r`n```````r`n"
+  [IO.File]::WriteAllText($doc, $orig, (New-Object Text.UTF8Encoding $false))
+  New-Item -ItemType Directory -Force "$Run\data" | Out-Null
+  Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
+  $app = Start-App $Exe $Run $doc
+  $para = '#doc .md-block.md-paragraph'
+  $cm = 'document.querySelector(".block-edit .cm-content")'
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    $null = Invoke-Cdp $app 'dblclick' $para
+    Start-Sleep -Milliseconds 800
+    Assert ((Js $app '!document.querySelector(".block-edit")') -eq $true) "editing opened with Settings > Editing off"
+
+    $item = Open-AppMenu $app ('Settings' + [char]0x2026)
+    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null = Wait-Until { Js $app '!!document.querySelector("dialog.settings[open] #set-editing")' } 8000
+    $null = Js $app '(() => { const e = document.querySelector("#set-editing"); e.checked = true; e.dispatchEvent(new Event("input", { bubbles: true })); document.querySelector("dialog.settings").close(); return true; })()'
+    Start-Sleep -Milliseconds 400
+
+    $null = Invoke-Cdp $app 'dblclick' $para
+    Assert (Wait-Until { Js $app "!!$cm" } 8000) "double-click didn't open the editor"
+    Assert ((Js $app "$cm.textContent") -eq 'First paragraph with a [link][r].') "editor text: $(Js $app "$cm.textContent")"
+    Assert ((Js $app 'document.activeElement?.classList.contains("cm-content")') -eq $true) "the editor has no focus"
+    $null = Invoke-Cdp $app 'type' 'NOPE '
+    $null = Invoke-Cdp $app 'key' 'escape'
+    Start-Sleep -Milliseconds 400
+    Assert ((Js $app '!document.querySelector(".block-edit") && !document.querySelector("#doc").textContent.includes("NOPE")') -eq $true) "Esc didn't cancel"
+
+    $null = Invoke-Cdp $app 'dblclick' $para
+    $null = Wait-Until { Js $app "!!$cm" } 8000
+    $null = Invoke-Cdp $app 'key' 'end'
+    $null = Invoke-Cdp $app 'type' ' Edited'
+    $null = Invoke-Cdp $app 'key' 'ctrl+enter'
+    Assert (Wait-Until { (Js $app '!document.querySelector(".block-edit") && document.querySelector("#doc").textContent.includes("[link][r]") === false && document.querySelector("#doc .md-block.md-paragraph").textContent.includes("Edited")') -eq $true } 5000) "Ctrl+Enter didn't apply (or the reference stopped resolving)"
+    Assert ((Js $app '!!document.querySelector("#doc .md-block.md-paragraph a[href=\"https://example.com/\"]")') -eq $true) "the link reference no longer resolves"
+    Assert (Wait-Until { $t = Get-Title $app; [int]$t[0] -eq 0x2022 -or [int]$t[0] -eq 0x2027 } 4000) "no unsaved dot: $(Get-Title $app)"
+
+    $null = Invoke-Cdp $app 'dblclick' $para
+    $null = Wait-Until { Js $app "!!$cm" } 8000
+    $null = Invoke-Cdp $app 'key' 'end'
+    $null = Invoke-Cdp $app 'ime' ([string][char]0x3113 + '|' + [char]0x3113 + [char]0x3128 + '|' + [char]0x4E2D + [char]0x6587)
+    Start-Sleep -Milliseconds 300
+    $null = Invoke-Cdp $app 'key' 'ctrl+enter'
+    $want = 'First paragraph with a [link][r]. Edited' + [char]0x4E2D + [char]0x6587
+    Assert (Wait-Until { (Js $app '(document.querySelector("#doc .md-block.md-paragraph").textContent.match(new RegExp(String.fromCharCode(0x4e2d, 0x6587), "g")) ?? []).length') -eq 1 } 5000) "IME text missing or doubled: $(Js $app 'document.querySelector("#doc .md-block.md-paragraph").textContent')"
+
+    $null = Invoke-Cdp $app 'key' 'ctrl+s'
+    $expect = $orig.Replace('First paragraph with a [link][r].', $want)
+    Assert (Wait-Until { [IO.File]::ReadAllText($doc) -eq $expect } 5000) "saved file differs:`n$([IO.File]::ReadAllText($doc))"
+    Assert (Wait-Until { $t = Get-Title $app; -not ([int]$t[0] -eq 0x2022 -or [int]$t[0] -eq 0x2027) } 4000) "dot stayed after saving: $(Get-Title $app)"
+    Start-Sleep -Milliseconds 900
+    Assert ((Js $app '!document.querySelector("#doc .review-bar")') -eq $true) "the user's own edits show as a review"
+
+    $null = Js $app 'document.activeElement?.blur(); true'
+    $null = Invoke-Cdp $app 'key' 'ctrl+z'
+    Assert (Wait-Until { (Js $app 'document.querySelector("#doc .md-block.md-paragraph").textContent.includes(String.fromCharCode(0x4e2d))') -eq $false } 4000) "Ctrl+Z didn't undo the last edit"
+    $null = Invoke-Cdp $app 'key' 'ctrl+y'
+    Assert (Wait-Until { (Js $app 'document.querySelector("#doc .md-block.md-paragraph").textContent.includes(String.fromCharCode(0x4e2d, 0x6587))') -eq $true } 4000) "Ctrl+Y didn't redo"
+
+    $null = Js $app '(() => { const p = document.querySelectorAll("#doc .md-block.md-paragraph")[1]; const r = document.createRange(); r.selectNodeContents(p); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return true; })()'
+    $null = Invoke-Cdp $app 'key' 'f2'
+    Assert (Wait-Until { (Js $app "$($cm)?.textContent ?? ''") -eq 'Second paragraph stays.' } 5000) "F2 didn't open the selected block"
+    $null = Invoke-Cdp $app 'type' 'X'
+    $null = Invoke-Cdp $app 'key' 'ctrl+enter'
+    $null = Wait-Until { Js $app '!document.querySelector(".block-edit")' } 3000
+    $null = Invoke-Cdp $app 'key' 'ctrl+w'
+    Assert (Wait-Until { Js $app '!!document.querySelector("dialog.confirm-close[open]")' } 4000) "closing a tab with unsaved edits didn't ask"
+    $null = Js $app '[...document.querySelectorAll("dialog.confirm-close button")].find((b) => b.textContent === "Don''t save").click(); true'
+    Assert (Wait-Until { Js $app '![...document.querySelectorAll(".tab")].some((t) => (t.dataset.path ?? "").endsWith("edit93.md"))' } 4000) "Don't save didn't close the tab: $(Js $app 'JSON.stringify([...document.querySelectorAll(".tab")].map((t) => t.dataset.path))')"
+    Assert ([IO.File]::ReadAllText($doc) -eq $expect) "Don't save wrote the file"
+    "off: no editor; Esc cancels; Ctrl+Enter applies (reference still resolves); IME once; Ctrl+S = only that block's bytes, CRLF kept, no review; undo/redo; F2; close asks"
+  } finally {
+    Stop-App $app
+    Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
+  }
+}
+
+Check 'close-save-93' {
+  # Task 92 + 93: closing the window with an unsaved edit, Save writes it (save-all) and then the window closes.
+  $doc = "$Run\close93.md"
+  [IO.File]::WriteAllText($doc, "# Close`n`nKeep me.`n", (New-Object Text.UTF8Encoding $false))
+  New-Item -ItemType Directory -Force "$Run\data" | Out-Null
+  [IO.File]::WriteAllText("$Run\data\settings.json", '{"editing":true}', (New-Object Text.UTF8Encoding $false))
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    $null = Invoke-Cdp $app 'dblclick' '#doc .md-block.md-paragraph'
+    $null = Wait-Until { Js $app '!!document.querySelector(".block-edit .cm-content")' } 8000
+    $null = Invoke-Cdp $app 'key' 'end'
+    $null = Invoke-Cdp $app 'type' ' Saved on close.'
+    $null = Invoke-Cdp $app 'key' 'ctrl+enter'
+    Start-Sleep -Milliseconds 600
+    $null = $app.Process.CloseMainWindow()
+    $save = $null; $deadline = (Get-Date).AddSeconds(6)
+    do { Start-Sleep -Milliseconds 300; $save = Find-InApp $app (ByName 'Save') } until ($save -or (Get-Date) -gt $deadline)
+    Assert ($null -ne $save) "closing didn't ask"
+    $save.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    if (-not $app.Process.WaitForExit(8000)) {
+      $why = try { Js $app 'JSON.stringify({ notice: document.querySelector(".notice")?.textContent ?? null, title: document.title })' } catch { "?" }
+      throw "the window didn't close after saving: $why; title '$(Get-Title $app)'; file: $([IO.File]::ReadAllText($doc))"
+    }
+    Assert ([IO.File]::ReadAllText($doc) -eq "# Close`n`nKeep me. Saved on close.`n") "not saved: $([IO.File]::ReadAllText($doc))"
+    "close with an unsaved edit -> Save -> written, window closed"
+  } finally {
+    Stop-App $app
+    Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
+  }
+}
+
 $perfSkip = if (-not $IncludePerf) { 'needs -IncludePerf' } elseif (-not $edge) { 'Microsoft Edge not found' } else { '' }
 Check 'perf-1mb' -SkipReason $perfSkip -Body {
   $engine = Join-Path $Repo "engine"

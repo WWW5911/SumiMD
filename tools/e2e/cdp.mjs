@@ -10,6 +10,9 @@
 //   node cdp.mjs <port> eval-as <b64 "WxH scheme -- js"> -> evaluate under emulated viewport/colour scheme
 //   node cdp.mjs <port> shot <b64 path[|WxH dark|light [reduce]]> -> viewport screenshot (PNG), optionally emulated
 //   node cdp.mjs <port> errors                -> reload; uncaught exceptions + console/log errors
+//   node cdp.mjs <port> dblclick <b64 css>    -> trusted double-click on the element's first word (Task 93)
+//   node cdp.mjs <port> type <b64 text>       -> text typed at the caret (Input.insertText)
+//   node cdp.mjs <port> ime <b64 "a|b|final"> -> an IME composition through each step, then committed as final
 //   node cdp.mjs <port> ax                    -> the accessibility tree as [role, name] pairs
 //   node cdp.mjs <port> fonts <b64 css>       -> fonts that drew the element's text [{familyName, glyphCount}]
 //   (eval-as / shot: a third word "forced" emulates Windows High Contrast; "reduce" reduced motion)
@@ -74,6 +77,26 @@ if (cmd === 'eval') {
     await call('Input.dispatchMouseEvent', { type, x: r.value.x, y: r.value.y, button: cmd === 'rclick' ? 'right' : 'left', clickCount: 1 });
   }
   ws.close(); out({ ok: true, value: r.value });
+} else if (cmd === 'dblclick') {
+  const sel = JSON.stringify(decode(arg));
+  const r = await evaluate(`(() => { const el = document.querySelector(${sel}); if (!el) return null;
+    el.scrollIntoView({ block: 'center' }); const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const n = w.nextNode(); const g = document.createRange(); if (n) { g.setStart(n, 0); g.setEnd(n, Math.min(1, n.length)); }
+    const b = (n ? g : el).getBoundingClientRect(); return { x: b.x + Math.max(1, b.width / 2), y: b.y + b.height / 2 }; })()`);
+  if (!r.ok || !r.value) { ws.close(); out({ ok: false, error: 'element not found: ' + decode(arg) }); }
+  for (const clickCount of [1, 2]) for (const type of ['mousePressed', 'mouseReleased']) {
+    await call('Input.dispatchMouseEvent', { type, x: r.value.x, y: r.value.y, button: 'left', clickCount });
+  }
+  ws.close(); out({ ok: true, value: r.value });
+} else if (cmd === 'type') {
+  await call('Input.insertText', { text: decode(arg) });
+  ws.close(); out({ ok: true, value: decode(arg) });
+} else if (cmd === 'ime') {
+  const steps = decode(arg).split('|');
+  const final = steps.pop();
+  for (const s of steps) await call('Input.imeSetComposition', { text: s, selectionStart: s.length, selectionEnd: s.length });
+  await call('Input.insertText', { text: final });
+  ws.close(); out({ ok: true, value: final });
 } else if (cmd === 'mouse') {
   let down = false;
   for (const step of decode(arg).split(';').map((x) => x.trim()).filter(Boolean)) {

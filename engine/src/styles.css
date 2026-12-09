@@ -929,3 +929,14 @@ dialog.settings .set-styles input:focus-visible ~ .set-swatch { outline: 2px sol
 dialog.settings .set-files .set-control { flex-wrap: wrap; }
 dialog.settings .set-files .set-files-label { flex: 1; font: 13px var(--font-ui); }
 dialog.settings .set-files-hint { grid-column: 2 / -1; margin: 0; font-family: var(--font-ui); color: var(--muted); }
+/* Task 93: one block open for editing — its Markdown in CodeMirror where the block was, framed in the accent. */
+.block-edit { margin: 0 -10px var(--para, 0.9em); padding: 6px 10px; border-radius: 8px; box-shadow: 0 0 0 1.5px var(--accent); background: var(--bg); }
+.block-edit .cm-editor { font: var(--text, 18px)/var(--leading, 1.72) var(--font-read); color: var(--fg); background: none; }
+.block-edit .cm-editor.cm-focused { outline: none; }
+.block-edit .cm-content { padding: 0; caret-color: var(--accent); }
+.block-edit .cm-line { padding: 0; }
+.block-edit .cm-cursor { border-left-color: var(--accent); }
+dialog.confirm-close { padding: 20px 22px 16px; }
+dialog.confirm-close p { margin: 0 0 14px; }
+dialog.confirm-close .actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media print { .block-edit { box-shadow: none; } }

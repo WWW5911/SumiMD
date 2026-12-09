@@ -89,12 +89,17 @@ export interface SavedMessage {
   error?: string;
 }
 
+/** Task 92: closing the window with unsaved edits, the user chose Save: send "doc-save" for each unsaved tab. */
+export interface SaveAllRequest {
+  type: 'save-all';
+}
+
 /** The host's View > Strict math menu item. */
 export interface MathToggle {
   type: 'math-toggle';
 }
 
-export type HostMessage = SettingsMessage | LoadDocument | CopyRequest | RelatedMessage | EditorRequest | CloseRequest | NoticeMessage | ZoomRequest | HelpRequest | MathToggle | LangMessage | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage | Transclusion | GitMessage | GitText | SavedMessage;
+export type HostMessage = SettingsMessage | LoadDocument | CopyRequest | RelatedMessage | EditorRequest | CloseRequest | NoticeMessage | ZoomRequest | HelpRequest | MathToggle | LangMessage | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage | Transclusion | GitMessage | GitText | SavedMessage | SaveAllRequest;
 
 export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save' | 'copy-office' | 'wiki-link' | 'transclude' | 'show-in-folder' | 'recent-remove' | 'recent-clear' | 'seen-save' | 'git-show' | 'settings-save' | 'styles-folder' | 'assoc-set' | 'default-apps' | 'doc-save' | 'doc-dirty';
 
@@ -137,6 +142,7 @@ export function parseHostMessage(raw: string): HostMessage | null {
     if (m?.type === 'saved' && typeof m.path === 'string' && typeof m.ok === 'boolean') {
       return { type: 'saved', path: m.path, ok: m.ok, ...(typeof m.error === 'string' ? { error: m.error } : {}) };
     }
+    if (m?.type === 'save-all') return { type: 'save-all' };
     if (m?.type === 'screen') return parseScreen(m);
     if (m?.type === 'drag') return parseDrag(m);
     if (m?.type === 'image-blocked' || m?.type === 'image-retry') return parseImageMessage(m);
