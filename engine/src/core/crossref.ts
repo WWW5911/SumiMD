@@ -1,5 +1,5 @@
 import type { MarkdownIt as Parser, Token } from 'markdown-it';
-import { t } from '../i18n';
+import { N_, t } from '../i18n';
 
 /**
  * Cross-references, pandoc-crossref style (Task 47): labels `{#fig:x}` after an image, `{#eq:x}` after display
@@ -146,7 +146,8 @@ function stripText(kids: Token[], head: RegExp, tail: RegExp): void {
   if (last) last.content = last.content.replace(tail, '');
 }
 
-const NAMES: Record<string, string> = { fig: 'Figure', tbl: 'Table' };
+// In the UI language: a Japanese reader gets 「表 1」, not "Table 1".
+const NAMES: Record<string, string> = { fig: N_('Figure {n}'), tbl: N_('Table {n}') };
 
 /**
  * Number the document's figures, tables and equations in order, and fill in every reference — or flag it.
@@ -160,7 +161,7 @@ export function numberXrefs(root: Element): { labels: Map<string, string>; missi
     const kind = label.split(':')[0];
     if (labels.has(label)) { no.textContent = '??'; continue; } // a duplicate label numbers once
     const n = (counts[kind] = (counts[kind] ?? 0) + 1);
-    const ref = kind === 'eq' ? `(${n})` : `${NAMES[kind]} ${n}`;
+    const ref = kind === 'eq' ? `(${n})` : t(NAMES[kind], { n });
     labels.set(label, ref);
     no.textContent = kind === 'eq' ? ref : `${ref}: `;
   }

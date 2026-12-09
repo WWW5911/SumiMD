@@ -3,6 +3,11 @@
 Every release of SumiMD, newest first. Versions follow [Semantic Versioning](https://semver.org); a `-beta.N` version
 is a preview for testing and may change before the release it leads to.
 
+## [1.0.1] - 2026-12-09
+
+### Fixed
+- Figure and table captions and references follow the UI language (表 1, 図 1), not always "Table 1".
+
 ## [1.0.0] - 2026-12-09
 
 The first release.
@@ -36,4 +41,5 @@ The first release.
 - Installer (English, 繁體中文, 简体中文, 日本語), portable zip and Microsoft Store package. Release builds are trimmed
   (about 140 MB unpacked, was 253 MB).
 
+[1.0.1]: https://github.com/WWW5911/SumiMD/releases/tag/v1.0.1
 [1.0.0]: https://github.com/WWW5911/SumiMD/releases/tag/v1.0.0
