@@ -624,6 +624,7 @@ const hosted = connect((m: HostMessage) => {
     const title = tab.root.querySelector('h1')?.textContent?.trim() || tab.path.split(/[\\/]/).pop() || 'Document';
     return void standaloneHtml(tab.root, title).then((html) => postEvent('export-html-data', html));
   }
+  if (m.type === 'saved') return; // Task 91: the editor (Task 93) takes it; the host already showed any reason
   if (m.type === 'load') show(m);
   else if (m.type === 'copy') copyAs(m.format);
   else if (m.type === 'editor') openInEditor();

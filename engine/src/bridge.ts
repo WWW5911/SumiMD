@@ -81,14 +81,22 @@ export interface GitText {
   text: string | null;
 }
 
+/** Task 91: the host's answer to "doc-save": saved, or why not (the host has already shown the reason). */
+export interface SavedMessage {
+  type: 'saved';
+  path: string;
+  ok: boolean;
+  error?: string;
+}
+
 /** The host's View > Strict math menu item. */
 export interface MathToggle {
   type: 'math-toggle';
 }
 
-export type HostMessage = SettingsMessage | LoadDocument | CopyRequest | RelatedMessage | EditorRequest | CloseRequest | NoticeMessage | ZoomRequest | HelpRequest | MathToggle | LangMessage | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage | Transclusion | GitMessage | GitText;
+export type HostMessage = SettingsMessage | LoadDocument | CopyRequest | RelatedMessage | EditorRequest | CloseRequest | NoticeMessage | ZoomRequest | HelpRequest | MathToggle | LangMessage | ScreenMessage | DragMessage | ImageBlocked | ImageRetry | ExportMessage | Transclusion | GitMessage | GitText | SavedMessage;
 
-export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save' | 'copy-office' | 'wiki-link' | 'transclude' | 'show-in-folder' | 'recent-remove' | 'recent-clear' | 'seen-save' | 'git-show' | 'settings-save' | 'styles-folder' | 'assoc-set' | 'default-apps';
+export type WebEventKind = 'ready' | 'open-requested' | 'export-pdf-requested' | 'link-clicked' | 'doc-link' | 'copy-text' | 'tab-activated' | 'tab-closed' | 'open-related' | 'open-in-editor' | 'math-mode' | 'open-recent' | 'image-load' | 'image-trust' | 'export-pdf' | 'export-ready' | 'export-html-data' | 'export-docx-data' | 'review-read' | 'notes-save' | 'copy-office' | 'wiki-link' | 'transclude' | 'show-in-folder' | 'recent-remove' | 'recent-clear' | 'seen-save' | 'git-show' | 'settings-save' | 'styles-folder' | 'assoc-set' | 'default-apps' | 'doc-save';
 
 declare global {
   interface Window {
@@ -125,6 +133,9 @@ export function parseHostMessage(raw: string): HostMessage | null {
     }
     if (m?.type === 'git-text' && typeof m.path === 'string' && typeof m.id === 'string' && (typeof m.text === 'string' || m.text === null)) {
       return { type: 'git-text', path: m.path, id: m.id, text: m.text };
+    }
+    if (m?.type === 'saved' && typeof m.path === 'string' && typeof m.ok === 'boolean') {
+      return { type: 'saved', path: m.path, ok: m.ok, ...(typeof m.error === 'string' ? { error: m.error } : {}) };
     }
     if (m?.type === 'screen') return parseScreen(m);
     if (m?.type === 'drag') return parseDrag(m);

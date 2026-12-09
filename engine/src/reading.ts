@@ -31,15 +31,16 @@ export interface Reading {
   motion: boolean; // panel animations and gliding jumps (reduced motion still wins)
   style: string; // the style template's id (Task 86); '' = Default
   width: 'full' | 'column'; // Task 87: text across the content area, or the centred column (--measure)
+  editing: boolean; // Task 91: Settings > Editing (off: SumiMD never writes the file)
 }
 export interface SettingsMessage { type: 'settings'; settings: Reading; fonts?: string[]; open?: boolean; styles?: { file: string; text: string }[]; assoc?: boolean }
 
 export const READING_DEFAULTS: Reading = {
   body: '', cjk: '', code: '', size: 18, leading: 1.72, para: 0.9, measure: 40, appearance: 'follow',
-  tracking: 0, indent: false, justify: false, heading: '', codeSize: 0.84, tab: 8, ligatures: false, imgMax: 100, underline: 'always', autospace: true, motion: true, style: '', width: 'full',
+  tracking: 0, indent: false, justify: false, heading: '', codeSize: 0.84, tab: 8, ligatures: false, imgMax: 100, underline: 'always', autospace: true, motion: true, style: '', width: 'full', editing: false,
 };
 const RANGES = { size: [12, 28, 1], leading: [1.4, 2, 0.02], para: [0.3, 2, 0.1], measure: [30, 60, 1], tracking: [-0.05, 0.15, 0.01], codeSize: [0.7, 1.1, 0.02], imgMax: [30, 100, 5] } as const;
-const BOOLS = ['indent', 'justify', 'ligatures', 'autospace', 'motion'] as const;
+const BOOLS = ['indent', 'justify', 'ligatures', 'autospace', 'motion', 'editing'] as const;
 const TABS = [2, 4, 8] as const;
 const APPEARANCES = ['follow', 'light', 'dark'] as const;
 // The theme's stacks without their Chinese fallback (tokens.css): a chosen body / code font goes in front, the CJK

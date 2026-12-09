@@ -338,5 +338,11 @@
   "{why} — {name}": "{why} — {name}",
   "‹ Related files": "‹ 相关文件",
   "⋯ {n} unchanged block": "⋯ {n} 个未更改的区块",
-  "⋯ {n} unchanged blocks": "⋯ {n} 个未更改的区块"
+  "⋯ {n} unchanged blocks": "⋯ {n} 个未更改的区块",
+  "The file changed on disk since you opened it, so your edit wasn't saved.": "文件在你打开后已在磁盘上被修改，所以你的编辑没有保存。",
+  "Windows didn't let SumiMD save this file. It may be read-only.": "Windows 不允许 SumiMD 保存此文件，它可能是只读的。",
+  "“{char}” can't be saved in this file's encoding, so nothing was saved.": "“{char}”无法用此文件的编码保存，所以没有保存任何内容。",
+  "The file is still being written. Save again when it has stopped.": "文件仍在写入中，等写入停止后再保存一次。",
+  "Editing is off. Turn it on in Settings > Editing.": "编辑功能已关闭，请在“设置 > 编辑”中开启。",
+  "The file couldn't be saved. ({reason})": "无法保存文件。（{reason}）"
 }

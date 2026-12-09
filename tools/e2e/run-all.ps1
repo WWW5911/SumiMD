@@ -2862,6 +2862,67 @@ Check 'signoff-2-drag-drop' -SkipReason $mouseSkip -Body {
   "real drag opens the file (overlay after $script:dragLatency ms); survives the source vanishing; a PNG drop -> notice; two files -> two tabs"
 }
 
+Check 'save-91' {
+  # Task 91: the only write path. Off by default; on, it keeps the BOM and the line endings, writes only the open
+  # document, and refuses while the file is being written or when it's read-only.
+  $doc = "$Run\save91.md"; $other = "$Run\save91-other.md"
+  $bomUtf8 = New-Object Text.UTF8Encoding $true
+  [IO.File]::WriteAllText($doc, "# Save`r`n`r`nfirst line`r`nsecond line`r`n", $bomUtf8)
+  [IO.File]::WriteAllText($other, "untouched`n", (New-Object Text.UTF8Encoding $false))
+  $before = [IO.File]::ReadAllBytes($doc)
+  $esc = { param($p) $p -replace '\\', '\\' }
+  $save = { param($a, $path, $text) Js $a ('window.HybridWebView.SendRawMessage(JSON.stringify({ kind: "doc-save", data: JSON.stringify({ path: "' + (& $esc $path) + '", text: ' + ($text | ConvertTo-Json) + ' }) })); true') }
+  New-Item -ItemType Directory -Force "$Run\data" | Out-Null
+  Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    $null = & $save $app $doc "# Save`r`n`r`nEDITED`r`nsecond line`r`n"
+    Assert (Wait-Until { (Js $app 'document.querySelector(".notice")?.textContent ?? ""') -like 'Editing is off*' } 5000) "no 'Editing is off' notice"
+    Assert ([Convert]::ToBase64String([IO.File]::ReadAllBytes($doc)) -eq [Convert]::ToBase64String($before)) "wrote the file with editing off"
+  } finally { Stop-App $app }
+
+  [IO.File]::WriteAllText("$Run\data\settings.json", '{"editing":true}', (New-Object Text.UTF8Encoding $false))
+  $app = Start-App $Exe $Run $doc
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    $edited = "# Save`r`n`r`nfirst line, edited`r`nsecond line`r`n"
+    $null = & $save $app $doc $edited
+    $expect = [byte[]](0xEF, 0xBB, 0xBF) + (New-Object Text.UTF8Encoding $false).GetBytes($edited)
+    Assert (Wait-Until { [Convert]::ToBase64String([IO.File]::ReadAllBytes($doc)) -eq [Convert]::ToBase64String($expect) } 5000) "saved bytes differ (BOM / CRLF / text)"
+    Assert (Wait-Until { (Js $app 'document.querySelector("#doc").textContent.includes("first line, edited")') -eq $true } 5000) "the page doesn't show the saved text"
+    # The stored baseline is the saved text: reopened, the user's own save is not "changed since you last read it".
+    # (Live, the page already holds the text it saves from Task 93 on; this host-only check can't stage that.)
+    Stop-App $app
+    $app = Start-App $Exe $Run $doc
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    Start-Sleep -Milliseconds 900
+    Assert ((Js $app '!document.querySelector("#doc .review-bar")') -eq $true) "reopened: the user's own save shows as a change"
+    Start-Sleep -Milliseconds 1200   # past the watcher's quiet window after the reopen
+
+    $null = & $save $app $other "forged`n"   # not an open document: ignored
+    Start-Sleep -Milliseconds 500
+    Assert ([IO.File]::ReadAllText($other) -eq "untouched`n") "wrote a file that isn't open"
+
+    [IO.File]::WriteAllText($doc, "# Save`r`n`r`nagent text`r`n", $bomUtf8)   # an agent writes: a save right after is refused
+    Start-Sleep -Milliseconds 400
+    $null = & $save $app $doc "# Save`r`n`r`nmine`r`n"
+    Assert (Wait-Until { (Js $app 'document.querySelector(".notice")?.textContent ?? ""') -like '*still being written*' } 5000) "no 'still being written' notice"
+    Assert ([IO.File]::ReadAllText($doc).Contains('agent text')) "overwrote the agent's write"
+
+    Start-Sleep -Milliseconds 1800
+    (Get-Item $doc).IsReadOnly = $true
+    $null = & $save $app $doc "# Save`r`n`r`nmine`r`n"
+    Assert (Wait-Until { (Js $app 'document.querySelector(".notice")?.textContent ?? ""') -like '*read-only*' } 5000) "no read-only notice"
+    Assert ([IO.File]::ReadAllText($doc).Contains('agent text')) "wrote a read-only file"
+    "off: refused with a notice, bytes intact; on: BOM + CRLF kept, no review of own save; other file, mid-write and read-only refused"
+  } finally {
+    Stop-App $app
+    if (Test-Path $doc) { (Get-Item $doc).IsReadOnly = $false }
+    Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
+  }
+}
+
 $perfSkip = if (-not $IncludePerf) { 'needs -IncludePerf' } elseif (-not $edge) { 'Microsoft Edge not found' } else { '' }
 Check 'perf-1mb' -SkipReason $perfSkip -Body {
   $engine = Join-Path $Repo "engine"

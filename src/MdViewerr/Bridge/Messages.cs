@@ -71,6 +71,13 @@ public sealed record Notice(string Text,
 	public string Type => "notice";
 }
 
+/// <summary>C# → JS (Task 91): the answer to "doc-save" — saved, or why not (plain words, already shown as a notice).</summary>
+public sealed record SavedMessage(string Path, bool Ok,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Error = null)
+{
+	public string Type => "saved";
+}
+
 /// <summary>C# → JS: {"type":"help"} — ⋯ > Keyboard shortcuts (Task 60): the engine shows its sheet.</summary>
 public sealed record HelpRequest
 {
@@ -218,6 +225,8 @@ public static class BridgeJson
 	public static string Serialize(GitText message) => JsonSerializer.Serialize(message, Options);
 
 	public static string Serialize(Notice notice) => JsonSerializer.Serialize(notice, Options);
+
+	public static string Serialize(SavedMessage message) => JsonSerializer.Serialize(message, Options);
 
 	public static string Serialize(CloseRequest request) => JsonSerializer.Serialize(request, Options);
 

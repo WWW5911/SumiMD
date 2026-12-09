@@ -564,6 +564,39 @@ public partial class MainPage : ContentPage
 	// quits) or says so ("Mark as read"); the review shows what changed since.
 	readonly ReviewStore _review = new(ReviewStore.DefaultDir());
 
+	/// <summary>
+	/// Task 91: write the user's edit. Refused when editing is off, while the file is being written (Task 75's 1.5 s),
+	/// or by <see cref="DocumentWriter.Save"/> (changed on disk, read-only, a character the encoding can't hold).
+	/// Saved: with no review pending the saved text is what was last read; with one pending, the edit is applied to its
+	/// baseline too when that's unambiguous, so the user's own words don't show as a change.
+	/// </summary>
+	void SaveDocument(OpenDoc od, string text)
+	{
+		var r = !_reading.Editing ? new SaveResult(SaveOutcome.Off)
+			: od.Watcher is not { } w ? new SaveResult(SaveOutcome.Failed, "no watcher")
+			: w.QuietMs < 1500 ? new SaveResult(SaveOutcome.Busy)
+			: w.WriteThrough(text, () => DocumentWriter.Save(od.Doc.Path, od.Doc.Markdown, text, od.CodePage));
+		if (r.Outcome != SaveOutcome.Saved)
+		{
+			var why = DocumentWriter.Explain(r);
+			Notify(why);
+			Web.SendRawMessage(BridgeJson.Serialize(new SavedMessage(od.Doc.Path, false, why)));
+			return;
+		}
+		var old = od.Doc.Markdown;
+		od.Doc = od.Doc with { Markdown = text };
+		if (od.Baseline is null) MarkRead(od);
+		else if (DocumentWriter.Rebase(od.Baseline, old, text) is { } rebased)
+		{
+			od.Baseline = rebased == text ? null : rebased;
+			_review.Save(od.Doc.Path, rebased);
+			if (od.Baseline is null) od.Seen = null;
+		}
+		Send(od, focus: false);
+		Web.SendRawMessage(BridgeJson.Serialize(new SavedMessage(od.Doc.Path, true)));
+		if (od == Active) UpdateRelated();
+	}
+
 	void MarkRead(OpenDoc? od) { if (od is not null) { _review.Save(od.Doc.Path, od.Doc.Markdown); Interlocked.Increment(ref _relatedGen); } }
 
 	/// <summary>Leaving the app: everything open has been read.</summary>
@@ -943,6 +976,19 @@ public partial class MainPage : ContentPage
 						var p = d.RootElement.GetProperty("path").GetString();
 						var json = d.RootElement.GetProperty("seen").GetRawText();
 						if (p is not null && _docs.TryGetValue(p, out var od) && _review.SaveSeen(od.Doc.Path, json)) od.Seen = json;
+					}
+					catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { }
+				});
+				break;
+			case "doc-save": // Task 91: {path, text} — Ctrl+S while editing. Writes only the open document's own path
+				MainThread.BeginInvokeOnMainThread(() =>
+				{
+					try
+					{
+						using var d = System.Text.Json.JsonDocument.Parse(ev.Data ?? "");
+						var p = d.RootElement.GetProperty("path").GetString();
+						var text = d.RootElement.GetProperty("text").GetString();
+						if (p is not null && text is not null && _docs.TryGetValue(p, out var od)) SaveDocument(od, text);
 					}
 					catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { }
 				});

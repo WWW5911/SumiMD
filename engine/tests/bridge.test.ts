@@ -20,6 +20,12 @@ describe('parseHostMessage', () => {
     expect(parseHostMessage(raw)).toEqual({ type: 'load', path: 'a.md', markdown: 'x' });
   });
 
+  it('Task 91: the answer to a save, with the reason when it failed', () => {
+    expect(parseHostMessage(JSON.stringify({ type: 'saved', path: 'a.md', ok: true }))).toEqual({ type: 'saved', path: 'a.md', ok: true });
+    expect(parseHostMessage(JSON.stringify({ type: 'saved', path: 'a.md', ok: false, error: 'why' }))).toEqual({ type: 'saved', path: 'a.md', ok: false, error: 'why' });
+    expect(parseHostMessage(JSON.stringify({ type: 'saved', path: 'a.md', ok: 'yes' }))).toBeNull();
+  });
+
   it.each([
     ['not json', '{oops'],
     ['wrong type', JSON.stringify({ type: 'save', path: 'a.md', markdown: '' })],

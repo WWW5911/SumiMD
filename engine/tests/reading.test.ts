@@ -17,6 +17,13 @@ describe('reading settings', () => {
     expect(parseReading(null)).toEqual(READING_DEFAULTS);
   });
 
+  it('Task 91: editing is off unless the settings say true', () => {
+    expect(READING_DEFAULTS.editing).toBe(false);
+    expect(parseReading({}).editing).toBe(false);
+    expect(parseReading({ editing: 'yes' }).editing).toBe(false);
+    expect(parseReading({ editing: true }).editing).toBe(true);
+  });
+
   it('the host message, with the font list and open flag', () => {
     expect(parseHostMessage(JSON.stringify({ type: 'settings', settings: { size: 20 }, fonts: ['Georgia', 'Bad"'], open: true })))
       .toEqual({ type: 'settings', settings: { ...READING_DEFAULTS, size: 20 }, fonts: ['Georgia', 'Bad'], open: true });

@@ -40,7 +40,25 @@ public sealed class DocumentWatcher : IDisposable
 		_fsw.EnableRaisingEvents = true;
 	}
 
-	void Poke() => _debounce.Change(_debounceMs, Timeout.Infinite); // restart the quiet period
+	void Poke() { _lastEvent = Environment.TickCount64; _debounce.Change(_debounceMs, Timeout.Infinite); } // restart the quiet period
+	long _lastEvent;
+
+	/// <summary>Task 91: milliseconds since the file last changed on disk (long.MaxValue / 2 if never, while open).</summary>
+	public long QuietMs => Volatile.Read(ref _lastEvent) is var t and > 0 ? Environment.TickCount64 - t : long.MaxValue / 2;
+
+	/// <summary>
+	/// Task 91: SumiMD's own save. Runs <paramref name="write"/> under the reload lock and, when it saved, takes
+	/// <paramref name="text"/> as the known text, so the change events of our own write reload nothing.
+	/// </summary>
+	public SaveResult WriteThrough(string text, Func<SaveResult> write)
+	{
+		lock (_gate)
+		{
+			var r = write();
+			if (r.Outcome == SaveOutcome.Saved) _lastText = text;
+			return r;
+		}
+	}
 
 	void Reload()
 	{
