@@ -177,8 +177,17 @@ export class Editing {
       return;
     }
     const original = tab.markdown.slice(b.sourceStart, b.sourceEnd);
+    // Task 94: the editor takes the block's place exactly — its spacing and width (from the wrapper), and, for a
+    // paragraph or heading, a shallow copy of that element to type in, so the font, size and line height are its own.
     const box = this.doc.createElement('div');
-    box.className = 'block-edit';
+    box.className = `block-edit block-edit-${b.type}`;
+    const cs = getComputedStyle(el);
+    for (const p of ['marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'maxWidth', 'width'] as const) box.style[p] = cs[p];
+    const first = el.firstElementChild;
+    const host = first && /^(P|H[1-6])$/.test(first.tagName) ? first.cloneNode(false) as HTMLElement : this.doc.createElement('div');
+    host.removeAttribute('id');
+    host.classList.add('block-edit-host');
+    box.append(host);
     const open: Open = { tab, el, index: i, box, start: b.sourceStart, end: b.sourceEnd, original, markdown: tab.markdown, sep: sepOf(original, tab.markdown) };
     this.open = open;
     box.style.minHeight = `${el.getBoundingClientRect().height}px`; // nothing below jumps while the editor loads
@@ -187,7 +196,7 @@ export class Editing {
     const { mountEditor } = await import('./blockedit');
     if (this.open !== open) return; // cancelled meanwhile
     const at = word ? Math.max(0, original.indexOf(word)) : 0;
-    open.editor = mountEditor(box, original, {
+    open.editor = mountEditor(host, original, {
       sep: open.sep, cursor: at, label: t('Editing this block. Esc cancels, Ctrl+Enter applies.'),
       commit: () => this.commit(), cancel: () => this.cancel(), save: () => { this.commit(); this.save(tab.path); },
     });

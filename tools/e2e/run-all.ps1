@@ -2997,7 +2997,7 @@ Check 'edit-93' {
 
     $null = Invoke-Cdp $app 'dblclick' $para
     Assert (Wait-Until { Js $app "!!$cm" } 8000) "double-click didn't open the editor"
-    Assert ((Js $app "$cm.textContent") -eq 'First paragraph with a [link][r].') "editor text: $(Js $app "$cm.textContent")"
+    Assert ((Js $app "$cm.textContent") -eq 'First paragraph with a link.') "editor text: $(Js $app "$cm.textContent")"   # Task 94: the reference is hidden until the cursor is in the link
     Assert ((Js $app 'document.activeElement?.classList.contains("cm-content")') -eq $true) "the editor has no focus"
     $null = Invoke-Cdp $app 'type' 'NOPE '
     $null = Invoke-Cdp $app 'key' 'escape'
@@ -3079,6 +3079,61 @@ Check 'close-save-93' {
     }
     Assert ([IO.File]::ReadAllText($doc) -eq "# Close`n`nKeep me. Saved on close.`n") "not saved: $([IO.File]::ReadAllText($doc))"
     "close with an unsaved edit -> Save -> written, window closed"
+  } finally {
+    Stop-App $app
+    Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
+  }
+}
+
+Check 'preview-94' {
+  # Task 94: opening a paragraph or heading moves nothing below it by more than 2 px (Default / Sumi / GitHub / Book);
+  # the markers are hidden until the cursor is in their span; clicking into one shows it with the caret still there.
+  $doc = "$Run\preview94.md"
+  $md = "# Preview 94`n`nA plain start, then **bold words**, *slanted*, ``code`` and a [link](https://example.com/) to end a paragraph long enough to wrap onto a second line in the column.`n`nNext block.`n`n## A heading`n`nAfter the heading.`n"
+  [IO.File]::WriteAllText($doc, $md, (New-Object Text.UTF8Encoding $false))
+  New-Item -ItemType Directory -Force "$Run\data" | Out-Null
+  [IO.File]::WriteAllText("$Run\data\settings.json", '{"editing":true}', (New-Object Text.UTF8Encoding $false))
+  $app = Start-App $Exe $Run $doc
+  $top = { param($i) [double](Js $app "Math.round(document.querySelectorAll('#doc .md-block')[$i].getBoundingClientRect().top * 10) / 10") }
+  $out = @()
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    foreach ($style in 'sumi', 'github', 'book', '') {
+      $item = Open-AppMenu $app ('Settings' + [char]0x2026)
+      $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+      $null = Wait-Until { Js $app '!!document.querySelector("dialog.settings[open]")' } 8000
+      $null = Js $app ("(() => { const r = document.querySelector('dialog.settings input[name=style][value=""$style""]'); r.checked = true; r.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('dialog.settings').close(); return true; })()")
+      Start-Sleep -Milliseconds 700
+      $name = if ($style) { $style } else { 'default' }
+
+      $before = & $top 2   # "Next block."
+      $rendered = (Js $app 'document.querySelectorAll("#doc .md-block")[1].textContent.replace(/\s+/g, " ").trim()')
+      $null = Invoke-Cdp $app 'dblclick' '#doc .md-block.md-paragraph'
+      Assert (Wait-Until { Js $app '!!document.querySelector(".block-edit .cm-content")' } 8000) "[$name] no editor"
+      Start-Sleep -Milliseconds 300
+      $after = & $top 2
+      Assert ([math]::Abs($after - $before) -le 2) "[$name] opening the paragraph moved the next block $before -> $after"
+      $shown = (Js $app 'document.querySelector(".block-edit .cm-content").textContent.replace(/\s+/g, " ").trim()')
+      Assert ($shown -eq $rendered) "[$name] the editor doesn't read as rendered:`n  $shown`n  $rendered"
+      $null = Invoke-Cdp $app 'click' '.block-edit .tok-strong'
+      Assert (Wait-Until { (Js $app 'document.querySelector(".block-edit .cm-content").textContent.includes("**bold words**")') -eq $true } 3000) "[$name] clicking into the bold text didn't show its markers"
+      Assert ((Js $app '(() => { const n = getSelection().anchorNode; const e = n?.nodeType === 3 ? n.parentElement : n; return !!e?.closest(".tok-strong"); })()') -eq $true) "[$name] the caret left the bold text when its markers appeared"
+      Assert ((Js $app 'document.querySelector(".block-edit .cm-content").textContent.includes("https://example.com/")') -eq $false) "[$name] the link target shows while the cursor is elsewhere"
+      $null = Invoke-Cdp $app 'key' 'escape'
+      $null = Wait-Until { Js $app '!document.querySelector(".block-edit")' } 3000
+
+      $hBefore = & $top 4   # "After the heading."
+      $null = Invoke-Cdp $app 'dblclick' '#doc .md-block.md-heading h2'
+      Assert (Wait-Until { Js $app '!!document.querySelector(".block-edit h2.block-edit-host .cm-content")' } 8000) "[$name] the heading isn't edited in an h2"
+      Start-Sleep -Milliseconds 300
+      $hAfter = & $top 4
+      Assert ([math]::Abs($hAfter - $hBefore) -le 2) "[$name] opening the heading moved the next block $hBefore -> $hAfter"
+      Assert ((Js $app 'document.querySelector(".block-edit .cm-content").textContent') -eq '## A heading') "[$name] heading text: $(Js $app 'document.querySelector(".block-edit .cm-content").textContent')"
+      $null = Invoke-Cdp $app 'key' 'escape'
+      $null = Wait-Until { Js $app '!document.querySelector(".block-edit")' } 3000
+      $out += "$name p $([math]::Abs($after - $before)) / h $([math]::Abs($hAfter - $hBefore)) px"
+    }
+    "next block moved: $($out -join ', '); markers hidden until the cursor is in their span; caret stays"
   } finally {
     Stop-App $app
     Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
