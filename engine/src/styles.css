@@ -674,7 +674,7 @@ html.export-shot .rv-fold { display: none !important; }
 .rel-changes li { display: flex; align-items: center; }
 .rel-changes li > .change { flex: 1; min-width: 0; }
 .rel-changes li.seen > .change { opacity: 0.55; }
-.change-seen { flex: none; width: 24px; height: 24px; margin-left: 2px; padding: 0; border: 1px solid var(--rule); border-radius: 6px; font-size: 12px; line-height: 1;
+.change-seen, .change-undo { flex: none; width: 24px; height: 24px; margin-left: 2px; padding: 0; border: 1px solid var(--rule); border-radius: 6px; font-size: 12px; line-height: 1;
   color: var(--muted); background: none; cursor: pointer; }
 .change-seen[aria-pressed="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
 .review-seen-count:not(:empty) { margin-left: 6px; color: var(--muted); }
@@ -796,7 +796,7 @@ details.markdown-alert[open] > summary.markdown-alert-title { margin-bottom: 0.4
 }
 /* Every clickable thing answers the pointer (the user, 2026-12-07): the ones that had no hover. */
 .outline .fold:hover { color: var(--fg); }
-.change-seen:hover, .related .follow-toggle:hover { color: var(--fg); background: var(--code-bg); border-color: var(--muted); }
+.change-seen:hover, .change-undo:hover, .related .follow-toggle:hover { color: var(--fg); background: var(--code-bg); border-color: var(--muted); }
 .change-seen[aria-pressed="true"]:hover, .related .follow-toggle[aria-pressed="true"]:hover,
 .shortcuts-close:hover, .sbs-close:hover { color: var(--bg); background: color-mix(in srgb, var(--accent) 80%, var(--fg)); }
 .review-deleted > summary:hover { background: color-mix(in srgb, var(--alert-caution) 80%, var(--fg)); }

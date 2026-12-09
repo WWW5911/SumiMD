@@ -22,6 +22,16 @@ export interface ReviewSummary { changed: number; added: number; removed: number
 /** Task 74: the marks, by shape (colour is never the only signal). Also on the shortcuts sheet. */
 export const LEGEND = N_('Bar with + : new · bar with a dashed frame: changed · − in the margin: removed · double bar with ↷ : moved · underlined: added words · struck: removed words');
 
+/**
+ * Task 97: what puts one change back as it was in the compared text — edits on the current text. A change is undone
+ * with its whole stretch between unchanged blocks (gaps included, so the bytes come back exactly), or, where blocks
+ * were replaced one for one, its block alone; a move takes the stretch it left with it.
+ */
+export interface Undo { start: number; end: number; text: string }
+export const undoOf = new WeakMap<Element, Undo[]>();
+export const applyUndo = (markdown: string, edits: Undo[]): string =>
+  [...edits].sort((a, b) => b.start - a.start).reduce((m, e) => m.slice(0, e.start) + e.text + m.slice(e.end), markdown);
+
 export const REVIEW_UI = '.review-bar, .review-deleted, .review-moved-from, .review-added-mark'; // not content: find, copy, exports skip it
 
 export function clearReview(root: Element): void {
@@ -95,7 +105,7 @@ function goToEl(el: Element | undefined): void {
 }
 
 export function applyReview(root: Element, current: Block[], baseline: string, path: string, base?: string,
-  on: { read?: () => void; list?: () => void; since?: string; only?: { on: boolean; toggle: () => void }; sideBySide?: () => void } = {}): ReviewSummary {
+  on: { read?: () => void; list?: () => void; since?: string; only?: { on: boolean; toggle: () => void }; sideBySide?: () => void; undoAll?: () => void } = {}): ReviewSummary {
   const start = performance.now();
   clearReview(root);
   const old = parseBlocks(baseline);
@@ -113,6 +123,17 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
     }
   }
   const moves = findMoves(old, current, gaps); // Task 69: new index -> old index
+  // Task 97: each gap's stretch (between the unchanged blocks around it); gaps a move links are undone together.
+  const stretch = gaps.map((_, g) => ({
+    start: g > 0 ? current[pairs[g - 1][1]].sourceEnd : 0, end: g < pairs.length ? current[pairs[g][1]].sourceStart : Infinity,
+    text: baseline.slice(g > 0 ? old[pairs[g - 1][0]].sourceEnd : 0, g < pairs.length ? old[pairs[g][0]].sourceStart : baseline.length),
+  }));
+  const group = gaps.map((_, g) => g);
+  const top = (g: number): number => (group[g] === g ? g : (group[g] = top(group[g])));
+  const gapOf = (side: 'o' | 'n', x: number) => gaps.findIndex((g) => g[side].includes(x));
+  for (const [n, o] of moves) group[top(gapOf('n', n))] = top(gapOf('o', o));
+  const undoGap = (g: number) => stretch.filter((_, h) => top(h) === top(g));
+  const undoable = (el: Element | undefined, edits: Undo[]) => { if (el) undoOf.set(el, edits); };
   // Task 72: the old source and its lines, kept on the marks for "Copy changes".
   const srcOf = (bs: Block[]) => bs.map((b) => baseline.slice(b.sourceStart, b.sourceEnd)).join('\n\n');
   const linesOf = (bs: Block[]) => {
@@ -127,13 +148,17 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
   const movedOld = new Set(moves.values());
   let pi = 0;
   let pj = 0;
+  let gi = -1;
   for (const [i, j] of [...pairs, [old.length, current.length] as [number, number]]) {
+    gi++;
+    const solo = undoGap(gi).length === 1 && !range(pj, j).some((k) => moves.has(k)) && !range(pi, i).some((k) => movedOld.has(k));
     const gone = old.slice(pi, i).filter((_, k) => !movedOld.has(pi + k));
     const fresh = range(pj, j).filter((k) => !moves.has(k));
     const replaced = gone.length > 0 && fresh.length > 0;
     for (let k = pj; k < j; k++) {
       const from = moves.get(k);
       if (from !== undefined) { // Task 69: moved here (perhaps edited on the way)
+        undoable(els[k], undoGap(gi));
         els[k]?.classList.add('review-moved');
         els[k]?.setAttribute('data-review-key', current[k].key);
         const where = sectionOf(old, from);
@@ -150,12 +175,16 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
         plus.setAttribute('aria-hidden', 'true');
         root.insertBefore(plus, els[k]);
       }
+      undoable(els[k], undoGap(gi));
       els[k]?.setAttribute('data-review-key', current[k].key); // Task 66: what "seen" remembers (content-based: a re-edit is new)
     }
     if (replaced) sum.changed += fresh.length;
     else sum.added += fresh.length;
     if (replaced) { // block for block: each its own old text; otherwise the first new block carries the group's
       if (gone.length === fresh.length) fresh.forEach((k, x) => keepOld(els[k], [gone[x]]));
+      if (solo && gone.length === fresh.length) fresh.forEach((k, x) => { // one for one: each block on its own
+        if (!current[k].derived && !gone[x].derived) undoable(els[k], [{ start: current[k].sourceStart, end: current[k].sourceEnd, text: baseline.slice(gone[x].sourceStart, gone[x].sourceEnd) }]);
+      });
       else keepOld(els[fresh[0]], gone);
     }
     // Where a moved block used to be: a margin marker that goes to where it is now.
@@ -201,6 +230,7 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
       ghost.setAttribute('aria-label', t('Removed since you last read'));
       ghost.setAttribute('data-review-key', `-${gone.map((b) => b.key).join(' ')}`);
       keepOld(ghost, gone);
+      undoable(ghost, undoGap(gi));
       ghost.append(label, body);
       root.insertBefore(ghost, els[fresh[0] ?? j] ?? els[pj] ?? null); // before what replaced it (or where it was)
     }
@@ -208,13 +238,13 @@ export function applyReview(root: Element, current: Block[], baseline: string, p
     pj = j + 1;
   }
   // The pill is fixed (no layout) and last, so the first block stays :first-of-type and indexes stay put.
-  if (sum.changed + sum.added + sum.removed + sum.moved) root.append(bar(doc, sum, path, () => { clearReview(root); on.read?.(); }, on.list, root, on.since, on.only, on.sideBySide));
+  if (sum.changed + sum.added + sum.removed + sum.moved) root.append(bar(doc, sum, path, () => { clearReview(root); on.read?.(); }, on.list, root, on.since, on.only, on.sideBySide, on.undoAll));
   performance.measure('mdv:review', { start });
   return sum;
 }
 
 function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, list?: () => void, root?: Element, since = t('Since you last read'),
-  only?: { on: boolean; toggle: () => void }, sideBySide?: () => void): HTMLElement {
+  only?: { on: boolean; toggle: () => void }, sideBySide?: () => void, undoAll?: () => void): HTMLElement {
   const el = doc.createElement('div');
   el.className = 'review-bar';
   el.setAttribute('role', 'status');
@@ -270,6 +300,15 @@ function bar(doc: Document, s: ReviewSummary, path: string, read: () => void, li
     hide.addEventListener('click', () => { root.classList.toggle('rv-hide-del'); paint(); });
     paint();
     el.append(hide);
+  }
+  if (undoAll) { // Task 97: only with Settings > Editing on
+    const b = doc.createElement('button');
+    b.type = 'button';
+    b.className = 'review-undo-all';
+    b.textContent = t('Undo all');
+    b.title = t('Put the whole file back as it was in the compared version');
+    b.addEventListener('click', undoAll);
+    el.append(b);
   }
   el.append(button);
   return el;

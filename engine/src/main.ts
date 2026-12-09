@@ -18,7 +18,7 @@ import { docxModel } from './docx';
 import { bindDropOverlay, errorScreen, showNotice, welcomeScreen, type ScreenMessage } from './screens';
 import { finishExport, prepareExport, showExportDialog, standaloneHtml } from './exporter';
 import { retryBlocked, showBlocked, bindMissingImages } from './images';
-import { applyReview, clearReview } from './review';
+import { applyReview, applyUndo, clearReview, undoOf } from './review';
 import { bindChanges, changesIn } from './changes';
 import { numberXrefs } from './core/crossref';
 import { officeHtml } from './office';
@@ -214,6 +214,17 @@ const changes = bindChanges(() => active()?.root, document, {
     showChanges();
     refreshSideList(); // Task 84: the same tick in side by side's list
   },
+  undo: (c) => { // Task 97: put one change back (written through the host), then on to the next one
+    const tab = active();
+    const edits = undoOf.get(c.el);
+    if (!tab?.path || reading?.editing !== true || !edits) return null;
+    return () => {
+      const i = changesIn(tab.root).findIndex((x) => x.el === c.el);
+      const name = tab.path.split(/[\\/]/).pop()!;
+      edit.revert(tab.path, applyUndo(tab.markdown, edits), t('Undo this change? The earlier text is written back to {name}.', { name }),
+        () => requestAnimationFrame(() => setTimeout(() => { const list = changesIn(tab.root); const next = list[i] ?? list.at(-1); if (next) goTo(next.el); })));
+    };
+  },
 });
 
 /** Seen changes fade on the page; the pill counts them and, all seen, offers Mark as read. */
@@ -380,6 +391,7 @@ function review(path: string): void {
     only: { on: onlyChanges, toggle: toggleOnly },
     sideBySide: () => openSideBySide(baseline, tab.markdown, sinceLabel ?? t('What you last read'), tab.base, document, changes.list),
     since: sinceText,
+    undoAll: reading?.editing === true ? () => edit.revert(path, baseline, t('Undo every change in {name}? The file is put back as it was in the compared version.', { name: path.split(/[\\/]/).pop()! })) : undefined,
   });
   const moved = top?.isConnected && was !== undefined ? top.getBoundingClientRect().top - was : 0;
   if (Math.abs(moved) >= 1) window.scrollBy(0, moved); // only when something grew: a scroll would stop a smooth one in flight

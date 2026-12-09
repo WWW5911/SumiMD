@@ -103,6 +103,8 @@ export class Editing {
   private readonly pending = new Map<string, LoadDocument>();
   /** Task 96: blocks changed both in the draft and in the file, not decided yet (saving waits for them). */
   private readonly conflicts = new Map<string, Conflict[]>();
+  /** Task 97: a change undone from the review, being saved: the text before it, and whether to offer undoing the undo. */
+  private readonly reverts = new Map<string, { old: string; back: boolean; then?: () => void }>();
   /** Closing a tab with Save: the tab closes when its save is confirmed. */
   private readonly afterSave = new Map<string, () => void>();
   private open: Open | null = null;
@@ -437,6 +439,28 @@ export class Editing {
     postEvent('doc-save', JSON.stringify({ path, text, base: this.disk.get(path) }));
   }
 
+  /**
+   * Task 97: write `next` — the file with one change (or all) from the review put back — after asking. Unlike an edit,
+   * the review's baseline stays, so what was undone leaves the review. Not over unsaved edits of the user's own. A
+   * refused save (a burst, a conflict) puts the page back; a done one offers undoing the undo, once.
+   */
+  revert(path: string, next: string, question: string, then?: () => void): void {
+    const tab = this.host.tab(path);
+    if (!tab) return;
+    if (this.open || this.isDirty(path) || !this.whole(tab)) { showNotice(t('Save or undo your own edits first.')); return; }
+    if (next === tab.markdown) return;
+    this.ask(question, [[t('Cancel'), () => {}], [t('Undo'), () => this.write(path, tab.markdown, next, true, then), true]]);
+  }
+
+  private write(path: string, old: string, next: string, back: boolean, then?: () => void): void {
+    this.reverts.set(path, { old, back, then });
+    this.drafts.set(path, next);
+    this.host.apply(path, next);
+    this.report(path);
+    this.saving.set(path, next);
+    postEvent('doc-save', JSON.stringify({ path, text: next, base: this.disk.get(path), keep: true }));
+  }
+
   saveAll(): void {
     for (const path of [...this.disk.keys()]) if (this.isDirty(path) || this.open?.tab.path === path) this.save(path);
   }
@@ -448,7 +472,16 @@ export class Editing {
       this.disk.set(m.path, text);
       if (this.drafts.get(m.path) === text) this.drafts.delete(m.path);
     }
+    const r = this.reverts.get(m.path);
+    this.reverts.delete(m.path);
+    if (r && !m.ok) { this.drafts.delete(m.path); this.host.apply(m.path, this.disk.get(m.path) ?? r.old); } // the host said why
     this.report(m.path);
+    if (r && m.ok && text !== undefined) {
+      r.then?.();
+      if (r.back) showNotice(t('Change undone.'), { label: t('Undo'), run: () => {
+        if (this.host.tab(m.path)?.markdown === text && !this.isDirty(m.path) && !this.open) this.write(m.path, text, r.old, false);
+      } });
+    }
     const then = this.afterSave.get(m.path);
     this.afterSave.delete(m.path);
     if (m.ok && then) then();
@@ -469,34 +502,37 @@ export class Editing {
   canClose(path: string, close: (path: string) => void): boolean {
     if (this.open?.tab.path === path) this.commit();
     if (!this.isDirty(path)) { this.forget(path); return true; }
+    this.ask(t('Save your edits to {names}?', { names: nameOf(path) }), [
+      [t('Cancel'), () => {}],
+      [t("Don't save"), () => { this.drafts.delete(path); this.report(path); this.forget(path); close(path); }],
+      [t('Save'), () => { this.afterSave.set(path, () => { this.forget(path); close(path); }); this.save(path); }, true],
+    ]);
+    return false;
+  }
+
+  /** A small modal question; the last button marked true is the default look. */
+  private ask(question: string, buttons: Array<[string, () => void, boolean?]>): void {
     const d = this.doc.createElement('dialog');
     d.className = 'export confirm-close';
-    const name = path.split(/[\\/]/).pop()!;
-    const button = (label: string, run: () => void, primary = false) => {
+    const p = this.doc.createElement('p');
+    p.textContent = question;
+    const actions = this.doc.createElement('div');
+    actions.className = 'actions';
+    for (const [label, run, primary] of buttons) {
       const b = this.doc.createElement('button');
       b.type = 'button';
       b.textContent = label;
       if (primary) b.className = 'primary';
       b.addEventListener('click', () => { d.close(); d.remove(); run(); });
-      return b;
-    };
-    const p = this.doc.createElement('p');
-    p.textContent = t('Save your edits to {names}?', { names: name });
-    const actions = this.doc.createElement('div');
-    actions.className = 'actions';
-    actions.append(
-      button(t('Cancel'), () => {}),
-      button(t("Don't save"), () => { this.drafts.delete(path); this.report(path); this.forget(path); close(path); }),
-      button(t('Save'), () => { this.afterSave.set(path, () => { this.forget(path); close(path); }); this.save(path); }, true),
-    );
+      actions.append(b);
+    }
     d.append(p, actions);
     d.addEventListener('cancel', () => d.remove());
     this.doc.body.append(d);
     d.showModal();
-    return false;
   }
 
   private forget(path: string): void {
-    for (const m of [this.disk, this.drafts, this.conflicts, this.undos, this.redos, this.reported, this.saving, this.pending, this.afterSave] as Map<string, unknown>[]) m.delete(path);
+    for (const m of [this.disk, this.drafts, this.conflicts, this.undos, this.redos, this.reported, this.saving, this.pending, this.afterSave, this.reverts] as Map<string, unknown>[]) m.delete(path);
   }
 }

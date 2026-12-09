@@ -2908,13 +2908,13 @@ Check 'save-91' {
     Start-Sleep -Milliseconds 400
     $null = & $save $app $doc "# Save`r`n`r`nmine`r`n"
     Assert (Wait-Until { (Js $app 'document.querySelector(".notice")?.textContent ?? ""') -like '*still being written*' } 5000) "no 'still being written' notice"
-    Assert ([IO.File]::ReadAllText($doc).Contains('agent text')) "overwrote the agent's write"
+    Assert ((Read-Text $doc).Contains('agent text')) "overwrote the agent's write"
 
     Start-Sleep -Milliseconds 1800
     (Get-Item $doc).IsReadOnly = $true
     $null = & $save $app $doc "# Save`r`n`r`nmine`r`n"
     Assert (Wait-Until { (Js $app 'document.querySelector(".notice")?.textContent ?? ""') -like '*read-only*' } 5000) "no read-only notice"
-    Assert ([IO.File]::ReadAllText($doc).Contains('agent text')) "wrote a read-only file"
+    Assert ((Read-Text $doc).Contains('agent text')) "wrote a read-only file"
     "off: refused with a notice, bytes intact; on: BOM + CRLF kept, no review of own save; other file, mid-write and read-only refused"
   } finally {
     Stop-App $app
@@ -2964,7 +2964,7 @@ Check 'editing-92' {
     Assert ($null -ne $discard) "second close didn't ask"
     $discard.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Assert ($app.Process.WaitForExit(8000)) "Don't save didn't close the window"
-    Assert ([IO.File]::ReadAllText($doc) -eq "# Edit 92`n`ntext`n") "the file changed"
+    Assert ((Read-Text $doc) -eq "# Edit 92`n`ntext`n") "the file changed"
     "Editing off by default, saved, kept by Reset all; title dot; close asks: Cancel stays, Don't save closes; file untouched"
   } finally {
     Stop-App $app
@@ -3024,7 +3024,7 @@ Check 'edit-93' {
 
     $null = Invoke-Cdp $app 'key' 'ctrl+s'
     $expect = $orig.Replace('First paragraph with a [link][r].', $want)
-    Assert (Wait-Until { [IO.File]::ReadAllText($doc) -eq $expect } 5000) "saved file differs:`n$([IO.File]::ReadAllText($doc))"
+    Assert (Wait-Until { (Read-Text $doc) -eq $expect } 5000) "saved file differs:`n$((Read-Text $doc))"
     Assert (Wait-Until { $t = Get-Title $app; -not ([int]$t[0] -eq 0x2022 -or [int]$t[0] -eq 0x2027) } 4000) "dot stayed after saving: $(Get-Title $app)"
     Start-Sleep -Milliseconds 900
     Assert ((Js $app '!document.querySelector("#doc .review-bar")') -eq $true) "the user's own edits show as a review"
@@ -3045,7 +3045,7 @@ Check 'edit-93' {
     Assert (Wait-Until { Js $app '!!document.querySelector("dialog.confirm-close[open]")' } 4000) "closing a tab with unsaved edits didn't ask"
     $null = Js $app '[...document.querySelectorAll("dialog.confirm-close button")].find((b) => b.textContent === "Don''t save").click(); true'
     Assert (Wait-Until { Js $app '![...document.querySelectorAll(".tab")].some((t) => (t.dataset.path ?? "").endsWith("edit93.md"))' } 4000) "Don't save didn't close the tab: $(Js $app 'JSON.stringify([...document.querySelectorAll(".tab")].map((t) => t.dataset.path))')"
-    Assert ([IO.File]::ReadAllText($doc) -eq $expect) "Don't save wrote the file"
+    Assert ((Read-Text $doc) -eq $expect) "Don't save wrote the file"
     "off: no editor; Esc cancels; Ctrl+Enter applies (reference still resolves); IME once; Ctrl+S = only that block's bytes, CRLF kept, no review; undo/redo; F2; close asks"
   } finally {
     Stop-App $app
@@ -3075,9 +3075,9 @@ Check 'close-save-93' {
     $save.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     if (-not $app.Process.WaitForExit(8000)) {
       $why = try { Js $app 'JSON.stringify({ notice: document.querySelector(".notice")?.textContent ?? null, title: document.title })' } catch { "?" }
-      throw "the window didn't close after saving: $why; title '$(Get-Title $app)'; file: $([IO.File]::ReadAllText($doc))"
+      throw "the window didn't close after saving: $why; title '$(Get-Title $app)'; file: $((Read-Text $doc))"
     }
-    Assert ([IO.File]::ReadAllText($doc) -eq "# Close`n`nKeep me. Saved on close.`n") "not saved: $([IO.File]::ReadAllText($doc))"
+    Assert ((Read-Text $doc) -eq "# Close`n`nKeep me. Saved on close.`n") "not saved: $((Read-Text $doc))"
     "close with an unsaved edit -> Save -> written, window closed"
   } finally {
     Stop-App $app
@@ -3216,8 +3216,8 @@ Check 'blocks-95' {
 
     $null = Invoke-Cdp $app 'key' 'ctrl+s'
     $expect = "# B`n`nFirst para. **pasted**`n`nInserted para.`n`nSecond para.`n`n[r]: https://x.test/`n`nThird para.`n`n$f`ncode plain`n$f`n"
-    if (-not (Wait-Until { [IO.File]::ReadAllText($doc) -eq $expect } 5000)) {
-      $got = [IO.File]::ReadAllText($doc)
+    if (-not (Wait-Until { (Read-Text $doc) -eq $expect } 5000)) {
+      $got = (Read-Text $doc)
       $note = Js $app 'document.querySelector(".notice")?.textContent ?? "-"'
       $page = Js $app 'document.querySelector("#doc .md-doc")?.innerText ?? "-"'
       throw "saved ($($got.Length) chars, notice '$note', title '$(Get-Title $app)'):`n$got`n--- page:`n$page"
@@ -3263,15 +3263,72 @@ Check 'merge-96' {
     Start-Sleep -Milliseconds 1700   # past the host's "still being written" window
     $null = Invoke-Cdp $app 'key' 'ctrl+s'
     Assert (Wait-Until { Js $app '!!document.querySelector("dialog.merge[open]")' } 4000) "Ctrl+S with an undecided block didn't bring the choice back"
-    Assert ([IO.File]::ReadAllText($doc).Contains('five') -and -not [IO.File]::ReadAllText($doc).Contains('Now')) "saved with an undecided block"
+    Assert ((Read-Text $doc).Contains('five') -and -not (Read-Text $doc).Contains('Now')) "saved with an undecided block"
     $null = Js $app '[...document.querySelectorAll("dialog.merge button")].find((b) => b.textContent.startsWith("Use the file")).click(); true'
     Assert (Wait-Until { Js $app '!document.querySelector("dialog.merge")' } 3000) "the dialog stayed after the last choice"
     Assert (Wait-Until { (& $text).Contains('Steps: one, three, five.') } 3000) "the file's version wasn't taken: $(& $text)"
 
     $null = Invoke-Cdp $app 'key' 'ctrl+s'
     $expect = "# M`n`nNow Goal: ship.`n`nSteps: one, three, five.`n`nRisks: the queue.`n"
-    Assert (Wait-Until { [IO.File]::ReadAllText($doc) -eq $expect } 5000) "saved:`n$([IO.File]::ReadAllText($doc))"
+    Assert (Wait-Until { (Read-Text $doc) -eq $expect } 5000) "saved:`n$((Read-Text $doc))"
     "clean merge (mine kept, theirs in); conflict shown side by side; save refused until decided; file's version taken; saved"
+  } finally {
+    Stop-App $app
+    Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue
+  }
+}
+
+Check 'undo-97' {
+  # Task 97: undo one change from the review. The file gets that change's earlier text back (bytes exact, CRLF kept),
+  # the others stay; the review keeps its baseline, so the change leaves it; the undo can be undone once; refused while
+  # the file is being written; "Undo all" puts back the compared version exactly.
+  $doc = "$Run\undo97.md"
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $j = { param([string[]]$xs) ($xs -join "`r`n`r`n") + "`r`n" }
+  $base = & $j '# U', 'Alpha.', 'Bravo.', 'Charlie.', 'Delta.', 'Echo.'
+  $agent = & $j '# U', 'Alpha, changed.', 'Bravo.', 'Charlie, changed.', 'Delta.', 'Echo.', 'Foxtrot is new.'
+  [IO.File]::WriteAllText($doc, $base, $utf8)
+  New-Item -ItemType Directory -Force "$Run\data" | Out-Null
+  [IO.File]::WriteAllText("$Run\data\settings.json", '{"editing":true}', $utf8)
+  $app = Start-App $Exe $Run $doc
+  $count = { Js $app 'document.querySelectorAll(".rel-changes .change-undo").length' }
+  $undo = { param($n)
+    $null = Js $app "document.querySelectorAll('.rel-changes .change-undo')[$n].click(); true"
+    Assert (Wait-Until { Js $app '!!document.querySelector("dialog.confirm-close[open]")' } 3000) "undo didn't ask"
+    $null = Js $app '[...document.querySelectorAll("dialog.confirm-close button")].find((b) => b.textContent === "Undo").click(); true' }
+  try {
+    $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
+    [IO.File]::WriteAllText($doc, $agent, $utf8)   # the agent's write, while open: reviewed against the version opened
+    Assert (Wait-Until { (& $count) -eq 3 } 8000) "undo buttons: $(& $count) (expected 3)"
+    Start-Sleep -Milliseconds 1700   # past the host's "still being written" window
+
+    & $undo 1   # "Charlie, changed." -> "Charlie."
+    $one = & $j '# U', 'Alpha, changed.', 'Bravo.', 'Charlie.', 'Delta.', 'Echo.', 'Foxtrot is new.'
+    Assert (Wait-Until { (Read-Text $doc) -eq $one } 5000) "after undoing one:`n$((Read-Text $doc))"
+    Assert (Wait-Until { (& $count) -eq 2 } 4000) "the undone change still listed ($(& $count))"
+    Assert (Wait-Until { Js $app '!!document.activeElement?.matches(".review-added") && document.activeElement.textContent.includes("Foxtrot")' } 3000) "focus didn't move on to the next change"
+
+    Assert (Wait-Until { Js $app '!!document.querySelector(".notice:not([hidden]) .notice-action")' } 3000) "no 'Undo' on the notice"
+    $null = Js $app 'document.querySelector(".notice .notice-action").click(); true'   # undo the undo
+    Assert (Wait-Until { (Read-Text $doc) -eq $agent } 5000) "undo of the undo:`n$((Read-Text $doc))"
+    Assert (Wait-Until { (& $count) -eq 3 } 4000) "the change didn't come back to the review ($(& $count))"
+
+    Start-Sleep -Milliseconds 1700
+    $busy = & $j '# U', 'Alpha, changed again.', 'Bravo.', 'Charlie, changed.', 'Delta.', 'Echo.', 'Foxtrot is new.'
+    [IO.File]::WriteAllText($doc, $busy, $utf8)   # the agent writes again: an undo right now is refused
+    $null = Wait-Until { Js $app 'document.querySelector("#doc").textContent.includes("changed again")' } 4000
+    & $undo 1
+    Start-Sleep -Milliseconds 800
+    Assert ((Read-Text $doc) -eq $busy) "an undo was written during a burst"
+    Assert (Wait-Until { Js $app 'document.querySelector("#doc").textContent.includes("Charlie, changed.")' } 3000) "the page kept the refused undo"
+
+    Start-Sleep -Milliseconds 1700
+    $null = Js $app 'document.querySelector(".review-undo-all").click(); true'
+    Assert (Wait-Until { Js $app '!!document.querySelector("dialog.confirm-close[open]")' } 3000) "Undo all didn't ask"
+    $null = Js $app '[...document.querySelectorAll("dialog.confirm-close button")].find((b) => b.textContent === "Undo").click(); true'
+    Assert (Wait-Until { (Read-Text $doc) -eq $base } 5000) "after Undo all:`n$((Read-Text $doc))"
+    Assert (Wait-Until { Js $app '!document.querySelector("#doc .review-bar")' } 4000) "a review left after Undo all"
+    "one of three undone (CRLF bytes exact, others kept, focus on the next); undo of the undo; refused mid-write; Undo all = the opened version"
   } finally {
     Stop-App $app
     Remove-Item "$Run\data\settings.json" -ErrorAction SilentlyContinue

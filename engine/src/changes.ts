@@ -63,7 +63,11 @@ export function goTo(el: Element): void {
 }
 
 /** Task 66: per-change "seen", owned by main.ts (per document, stored beside the baseline). */
-export interface SeenHooks { isSeen(key: string): boolean; toggle(key: string): void; copy?(): void }
+export interface SeenHooks {
+  isSeen(key: string): boolean; toggle(key: string): void; copy?(): void;
+  /** Task 97: "Undo this change", when it can be undone here (Settings > Editing on); null hides the button. */
+  undo?(c: Change): (() => void) | null;
+}
 
 export function bindChanges(root: () => Element | null | undefined, doc: Document = document, seen?: SeenHooks) {
   let follow = localStorage.getItem(KEY) === '1';
@@ -167,6 +171,17 @@ export function bindChanges(root: () => Element | null | undefined, doc: Documen
         });
         if (on) li.classList.add('seen');
         li.append(tick);
+      }
+      const undo = seen?.undo?.(c);
+      if (undo) {
+        const u = doc.createElement('button');
+        u.type = 'button';
+        u.className = 'change-undo';
+        u.textContent = '\u21B6';
+        u.title = t('Undo this change (writes the earlier text back to the file)');
+        u.setAttribute('aria-label', t('Undo: {text}', { text: c.text }));
+        u.addEventListener('click', undo);
+        li.append(u);
       }
       ul.append(li);
     }

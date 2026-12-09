@@ -367,5 +367,14 @@
   "Decide later": "稍后再决定",
   "Changed on disk while you were editing": "你编辑时，文件在磁盘上被更改了",
   "These blocks were changed both by you and in the file. Pick one for each; you can edit it afterwards.": "这些区块你和文件都改过。每一处选一个版本，之后还可以再编辑。",
-  "Decide the blocks changed on both sides first.": "请先决定两边都改过的区块。"
+  "Decide the blocks changed on both sides first.": "请先决定两边都改过的区块。",
+  "Undo all": "全部撤销",
+  "Put the whole file back as it was in the compared version": "把整个文件还原成比较版本的样子",
+  "Undo this change (writes the earlier text back to the file)": "撤销这处更改（把先前的文字写回文件）",
+  "Undo: {text}": "撤销：{text}",
+  "Save or undo your own edits first.": "请先保存或撤销你自己的编辑。",
+  "Undo": "撤销",
+  "Change undone.": "已撤销这处更改。",
+  "Undo this change? The earlier text is written back to {name}.": "要撤销这处更改吗？先前的文字会写回 {name}。",
+  "Undo every change in {name}? The file is put back as it was in the compared version.": "要撤销 {name} 的所有更改吗？文件会还原成比较版本的样子。"
 }

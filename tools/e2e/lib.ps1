@@ -184,3 +184,9 @@ function Find-Edge {
   @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") |
     Where-Object { Test-Path $_ } | Select-Object -First 1
 }
+
+# The app saves by File.Replace: a read at that instant gets a sharing violation. Retry for up to a second.
+function Read-Text([string]$Path) {
+  for ($i = 0; $i -lt 20; $i++) { try { return [IO.File]::ReadAllText($Path) } catch [IO.IOException] { Start-Sleep -Milliseconds 50 } }
+  [IO.File]::ReadAllText($Path)
+}

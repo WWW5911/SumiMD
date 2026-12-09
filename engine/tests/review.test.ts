@@ -127,3 +127,42 @@ describe('moved beside another edit (Task 69, found in the Phase 9 session)', ()
     expect(view.root.querySelector('.review-changed ins.rv-ins')!.textContent).toBe('two weeks');
   });
 });
+
+// Task 97: undo one change from the review — the edits that put it back, byte for byte, leaving the others.
+import { applyUndo, undoOf } from '../src/review';
+import { changesIn } from '../src/changes';
+
+describe('undo one change', () => {
+  const undoAt = (baseline: string, current: string, n: number) => {
+    const view = renderDocument(current, 'fast');
+    document.body.replaceChildren(view.root);
+    applyReview(view.root, view.blocks, baseline, 'p');
+    const list = changesIn(view.root);
+    return { count: list.length, text: applyUndo(current, undoOf.get(list[n].el)!) };
+  };
+  const undoAll = (baseline: string, current: string) => {
+    let text = current;
+    for (let guard = 0; guard < 20 && text !== baseline; guard++) text = undoAt(baseline, text, 0).text;
+    return text;
+  };
+
+  it('each of three changes alone: only that one comes back; all of them in turn give the baseline exactly', () => {
+    for (const nl of ['\n', '\r\n']) {
+      const j = (...xs: string[]) => xs.join(nl + nl) + nl;
+      const base = j('# T', 'Alpha.', 'Bravo.', 'Charlie.', 'Delta.', 'Foxtrot.');
+      const now = j('# T', 'Alpha.', 'Bravo, edited.', 'Charlie.', 'Foxtrot.', 'Echo is new.');
+      expect(undoAt(base, now, 0)).toEqual({ count: 3, text: j('# T', 'Alpha.', 'Bravo.', 'Charlie.', 'Foxtrot.', 'Echo is new.') });
+      expect(undoAt(base, now, 1).text).toBe(j('# T', 'Alpha.', 'Bravo, edited.', 'Charlie.', 'Delta.', 'Foxtrot.', 'Echo is new.'));
+      expect(undoAt(base, now, 2).text).toBe(j('# T', 'Alpha.', 'Bravo, edited.', 'Charlie.', 'Foxtrot.'));
+      expect(undoAll(base, now)).toBe(base);
+    }
+  });
+
+  it('blocks replaced one for one are undone one at a time; a move is undone with the place it left', () => {
+    const base = '# T\n\nOne.\n\nTwo.\n\nEnd.\n';
+    expect(undoAt(base, '# T\n\nOne!\n\nTwo!\n\nEnd.\n', 1).text).toBe('# T\n\nOne!\n\nTwo.\n\nEnd.\n');
+    const moved = '# T\n\nKept here.\n\nThe paragraph that moves somewhere else later.\n\nMiddle.\n\nLast.\n';
+    const now = '# T\n\nKept here.\n\nMiddle.\n\nLast.\n\nThe paragraph that moves somewhere else later.\n';
+    expect(undoAt(moved, now, 0)).toEqual({ count: 1, text: moved });
+  });
+});

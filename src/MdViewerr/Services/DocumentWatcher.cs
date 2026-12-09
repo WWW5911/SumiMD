@@ -42,6 +42,7 @@ public sealed class DocumentWatcher : IDisposable
 
 	void Poke() { _lastEvent = Environment.TickCount64; _debounce.Change(_debounceMs, Timeout.Infinite); } // restart the quiet period
 	long _lastEvent;
+	long _lastChange; // Task 97: the last event that changed the text (our own save and a touch don't count)
 
 	/// <summary>Task 91: milliseconds since the file last changed on disk (long.MaxValue / 2 if never, while open).</summary>
 	public long QuietMs => Volatile.Read(ref _lastEvent) is var t and > 0 ? Environment.TickCount64 - t : long.MaxValue / 2;
@@ -69,7 +70,10 @@ public sealed class DocumentWatcher : IDisposable
 				try
 				{
 					var doc = DocumentLoader.ReadAsync(_path, _codePage?.Invoke()).GetAwaiter().GetResult();
-					if (doc.Markdown == _lastText) return; // touched, not changed
+					// Touched, not changed — or our own save coming back: not "being written" (else undoing the undo right after an
+					// undo would be refused as a burst).
+					if (doc.Markdown == _lastText) { Volatile.Write(ref _lastEvent, _lastChange); return; }
+					_lastChange = Volatile.Read(ref _lastEvent);
 					_lastText = doc.Markdown;
 					_onChanged(doc);
 					return;

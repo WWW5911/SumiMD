@@ -367,5 +367,14 @@
   "Decide later": "稍後再決定",
   "Changed on disk while you were editing": "你編輯時，檔案在磁碟上被變更了",
   "These blocks were changed both by you and in the file. Pick one for each; you can edit it afterwards.": "這些區塊你和檔案都改過。每一處選一個版本，之後還可以再編輯。",
-  "Decide the blocks changed on both sides first.": "請先決定兩邊都改過的區塊。"
+  "Decide the blocks changed on both sides first.": "請先決定兩邊都改過的區塊。",
+  "Undo all": "全部復原",
+  "Put the whole file back as it was in the compared version": "把整個檔案還原成比較版本的樣子",
+  "Undo this change (writes the earlier text back to the file)": "復原這處變更（把先前的文字寫回檔案）",
+  "Undo: {text}": "復原：{text}",
+  "Save or undo your own edits first.": "請先儲存或復原你自己的編輯。",
+  "Undo": "復原",
+  "Change undone.": "已復原這處變更。",
+  "Undo this change? The earlier text is written back to {name}.": "要復原這處變更嗎？先前的文字會寫回 {name}。",
+  "Undo every change in {name}? The file is put back as it was in the compared version.": "要復原 {name} 的所有變更嗎？檔案會還原成比較版本的樣子。"
 }

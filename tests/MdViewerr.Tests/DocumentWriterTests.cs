@@ -100,6 +100,28 @@ public sealed class DocumentWriterTests : IDisposable
 	}
 
 	[Fact]
+	public void A_reader_never_finds_the_file_missing_and_attributes_and_creation_time_are_kept()
+	{
+		var path = P("r.md");
+		File.WriteAllText(path, "0");
+		var created = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+		File.SetCreationTimeUtc(path, created);
+		File.SetAttributes(path, FileAttributes.Hidden);
+		var stop = false;
+		int missing = 0, reads = 0;
+		var reader = new Thread(() => { while (!Volatile.Read(ref stop)) { try { File.ReadAllText(path); reads++; } catch (FileNotFoundException) { missing++; } catch (IOException) { } } });
+		reader.Start();
+		var saved = 0;
+		for (var i = 0; i < 300; i++) if (DocumentWriter.Save(path, File.ReadAllText(path), $"{i + 1}").Outcome == SaveOutcome.Saved) saved++;
+		Volatile.Write(ref stop, true);
+		reader.Join();
+		Assert.True(saved > 0 && reads > 0, $"saved {saved}, reads {reads}");
+		Assert.Equal(0, missing); // File.Replace left the name missing for a moment (Task 97)
+		Assert.Equal(created, File.GetCreationTimeUtc(path));
+		Assert.True(File.GetAttributes(path).HasFlag(FileAttributes.Hidden));
+	}
+
+	[Fact]
 	public void The_watcher_does_not_report_our_own_save_but_still_reports_the_next_outside_write()
 	{
 		var path = P("w.md");
@@ -108,10 +130,11 @@ public sealed class DocumentWriterTests : IDisposable
 		using var w = new DocumentWatcher(new LoadDocument(path, "# v1\n"), d => reloads.Add(d.Markdown), debounceMs: 100);
 		Assert.Equal(SaveOutcome.Saved, w.WriteThrough("# mine\n", () => DocumentWriter.Save(path, "# v1\n", "# mine\n")).Outcome);
 		Assert.False(reloads.TryTake(out var unexpected, 700), $"own save reported: {unexpected}");
-		Assert.True(w.QuietMs < 2000); // the replace was seen: a save right now would be refused as "being written"
+		Assert.True(w.QuietMs > 100_000); // Task 97: our own save isn't "being written" (an undo of the undo right after works)
 		File.WriteAllText(path, "# agent\n");
 		Assert.True(reloads.TryTake(out var next, 3000));
 		Assert.Equal("# agent\n", next);
+		Assert.True(w.QuietMs < 2000); // an outside write is: a save right now would be refused
 	}
 
 	[Fact]

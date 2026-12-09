@@ -18,7 +18,9 @@ public static class DocumentWriter
 	/// <summary>
 	/// Refuses when the file on disk is no longer <paramref name="expected"/> (someone else wrote it), when it's
 	/// read-only, or when a character can't be written in its encoding (never a silent "?"). Writes a temp file in the
-	/// same folder, then replaces the original: a reader sees the old file or the new one, never half of each.
+	/// same folder, then renames it over the original in one step: a reader sees the old file or the new one, never half
+	/// of each and never no file (File.Replace left the name missing for a moment; Task 97's e2e caught it). The
+	/// attributes and creation time are carried over; the ACL is the folder's, as for any new file there.
 	/// ponytail: check-then-replace isn't atomic (an agent writing in that millisecond loses to us); the host also
 	/// refuses while the file is being written (Task 75's burst), which covers agents in practice. Replacing also
 	/// turns a symlink or hard link into a plain file; add a direct write if someone keeps notes behind links.
@@ -51,7 +53,9 @@ public static class DocumentWriter
 					o.Write(body);
 					o.Flush(true);
 				}
-				File.Replace(temp, path, null, ignoreMetadataErrors: true);
+				File.SetAttributes(temp, File.GetAttributes(path));
+				File.SetCreationTimeUtc(temp, File.GetCreationTimeUtc(path));
+				File.Move(temp, path, overwrite: true);
 			}
 			finally { try { File.Delete(temp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
 			return new(SaveOutcome.Saved);
