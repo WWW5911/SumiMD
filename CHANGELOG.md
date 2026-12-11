@@ -3,6 +3,13 @@
 Every release of SuzuriMD, newest first. Versions follow [Semantic Versioning](https://semver.org); a `-beta.N` version
 is a preview for testing and may change before the release it leads to.
 
+## [1.0.2] - 2026-12-11
+
+### Changed
+- Renamed to **SuzuriMD** (was SumiMD, which clashed with an existing product). It is the same app: the Microsoft
+  Store install updates in place and keeps your data, and the desktop installer upgrades in place. The program file
+  is now `SuzuriMD.exe`.
+
 ## [1.0.1] - 2026-12-09
 
 ### Fixed
@@ -41,5 +48,6 @@ The first release.
 - Installer (English, 繁體中文, 简体中文, 日本語), portable zip and Microsoft Store package. Release builds are trimmed
   (about 140 MB unpacked, was 253 MB).
 
+[1.0.2]: https://github.com/WWW5911/SuzuriMD/releases/tag/v1.0.2
 [1.0.1]: https://github.com/WWW5911/SuzuriMD/releases/tag/v1.0.1
 [1.0.0]: https://github.com/WWW5911/SuzuriMD/releases/tag/v1.0.0
