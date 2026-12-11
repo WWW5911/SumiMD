@@ -598,10 +598,12 @@ Check 'annotate-44' {
     Assert (Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000) "document not rendered"
     # Select the paragraph, Ctrl+Shift+A, type, Ctrl+Enter.
     $null = Js $app '(() => { const p = [...document.querySelectorAll("#doc p")].find((e) => e.textContent.startsWith("The API")); const r = document.createRange(); r.selectNodeContents(p); getSelection().removeAllRanges(); getSelection().addRange(r); return true; })()'
+    Assert (Wait-Until { Js $app '(() => { const b = document.querySelector(".sel-comment"); return !!b && b.style.display === "block"; })()' } 3000) "the Comment button did not appear over the selection"
     $null = Invoke-Cdp $app 'key' 'ctrl+shift+a'
     Assert (Wait-Until { Js $app '!!document.querySelector("dialog.note-dialog[open]")' } 3000) "Ctrl+Shift+A did not open the comment box"
     $null = Js $app '(() => { const t = document.querySelector("dialog.note-dialog textarea"); t.value = "Say which status codes."; t.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true })); return true; })()'
     Assert (Wait-Until { Js $app '!!document.querySelector("#doc .md-block.annotated")' } 3000) "commented block not marked"
+    Assert (Js $app '(() => { const b = document.querySelector("#doc .md-block.annotated"); return !!b && (b.getAttribute("title") || "").includes("Say which status codes."); })()') "hover tooltip (title) not set on the annotated block"
     Assert (Wait-Until { @(Get-ChildItem "$Run\data\review" -Filter *.notes.json -ErrorAction SilentlyContinue).Count -eq 1 } 3000) "comment not stored (in the test's data folder)"
     Assert ((& $hash) -eq $before) "the .md file was modified"
     # Copy as prompt: path, lines 5-6 (CRLF counted once), quote, comment.

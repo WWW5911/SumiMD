@@ -106,11 +106,38 @@ export function askComment(quote: string, doc: Document = document): Promise<str
   });
 }
 
-/** Mark the commented blocks (a bar in the right margin; no layout). */
+/** Mark the commented blocks (a bar in the right margin) and set the comment(s) as both the hover tooltip and
+ *  the margin note (shown inline in the right gutter via CSS when there is room — see layoutMarginNotes). */
 export function decorate(root: Element, placed: Placed[]): void {
   const blocks = [...root.children].filter((c) => c.classList.contains('md-block'));
-  for (const b of blocks) b.classList.remove('annotated');
-  for (const p of placed) if (!p.outdated) for (let i = p.first; i <= p.last; i++) blocks[i]?.classList.add('annotated');
+  // ponytail: only clear the title we set (on blocks we had annotated), so other titles are untouched.
+  for (const b of blocks) { if (b.classList.contains('annotated')) b.removeAttribute('title'); b.classList.remove('annotated'); }
+  for (const p of placed) if (!p.outdated) for (let i = p.first; i <= p.last; i++) {
+    const b = blocks[i];
+    if (!b) continue;
+    b.classList.add('annotated');
+    b.setAttribute('title', b.getAttribute('title') ? `${b.getAttribute('title')}\n${p.note.comment}` : p.note.comment);
+  }
+  if (placed.some((p) => !p.outdated)) layoutMarginNotes(root as HTMLElement);
+}
+
+/** The empty space from the text column's right edge to the related panel (or the window edge) — where a margin note
+ *  goes; show notes only when it's wide enough. */
+const MIN_NOTE_SPACE = 110; // below this the gutter is too narrow to read; fall back to the hover tooltip
+const observed = new WeakSet<Element>();
+export function layoutMarginNotes(root: HTMLElement): void {
+  const col = root.querySelector('.md-block:not(.md-table):not(.md-fence)') as HTMLElement | null;
+  const win = root.ownerDocument.defaultView;
+  if (!col || !win) { root.classList.remove('show-margin-notes'); return; }
+  const panel = root.ownerDocument.querySelector('.related')?.getBoundingClientRect();
+  const rightEdge = panel && panel.width > 0 ? panel.left - 16 : win.innerWidth - 56; // clear the panel, or the toggle button
+  const space = rightEdge - col.getBoundingClientRect().right;
+  root.style.setProperty('--note-space', `${space}px`);
+  root.classList.toggle('show-margin-notes', space >= MIN_NOTE_SPACE);
+  if (!observed.has(root)) { // re-measure when the panel opens/closes, the window resizes, or the column width changes
+    observed.add(root);
+    new ResizeObserver(() => layoutMarginNotes(root)).observe(root);
+  }
 }
 
 /** Persist a file's notes through the host (it validates and stores them beside the review baseline). */

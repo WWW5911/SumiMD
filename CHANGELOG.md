@@ -3,6 +3,13 @@
 Every release of SuzuriMD, newest first. Versions follow [Semantic Versioning](https://semver.org); a `-beta.N` version
 is a preview for testing and may change before the release it leads to.
 
+## [1.1.0] - 2026-12-11
+
+### Added
+- Comments now show in the margin: a commented block's comment appears in the empty space to the right of the text
+  when there is room, and hovering the block shows it too.
+- Select text and a **Comment** button appears by the selection; one click opens the comment box (Ctrl+Shift+A still works).
+
 ## [1.0.2] - 2026-12-11
 
 ### Changed

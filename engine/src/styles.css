@@ -731,7 +731,21 @@ html.export-shot .md-block:is(.review-added, .review-changed) { box-shadow: none
 /* --- Comments (Task 44, annotations.ts) ---------------------------------------------------------------------
    A commented block: a bar in the RIGHT margin (left is the review's), no layout. */
 .md-block.annotated { --note-shadow: 9px 0 0 0 var(--bg), 12px 0 0 0 var(--alert-important); box-shadow: var(--review-shadow, 0 0 0 0 transparent), var(--note-shadow); }
+/* Drop paint containment on annotated blocks (both the .awake rule and content-visibility:auto impose it) so the
+   margin note (below) can paint outside the block, in the right gutter. */
+.md-block.annotated { content-visibility: visible; contain: layout style; }
+/* The comment shown inline in the right gutter beside its block, when layoutMarginNotes finds room (.show-margin-notes).
+   Skips wide blocks (tables/fences) whose box fills the gutter; the hover tooltip still covers every case. */
+.show-margin-notes .md-block.annotated:not(.md-table):not(.md-fence) { position: relative; }
+.show-margin-notes .md-block.annotated:not(.md-table):not(.md-fence)::after {
+  content: attr(title); position: absolute; top: 0; left: 100%; margin-left: 12px; width: calc(var(--note-space, 0px) - 22px);
+  font: var(--small)/1.5 var(--font-ui); color: var(--muted); white-space: pre-wrap; overflow-wrap: break-word;
+  border-left: 2px solid var(--alert-important); padding-left: 8px; pointer-events: none; }
+@media print { .md-block.annotated::after { display: none !important; } }
 .related .rel-notes { margin-bottom: 28px; }
+.sel-comment { position: fixed; z-index: 50; display: none; font: 600 12px var(--font-ui); padding: 5px 11px; border-radius: 8px;
+  cursor: pointer; color: var(--bg); background: var(--accent); border: 1px solid var(--accent); box-shadow: var(--shadow-pop); }
+@media print { .sel-comment { display: none !important; } }
 .related .note-entry { display: flex; align-items: center; gap: 4px; }
 .related .note { flex: 1; min-width: 0; }
 .related .note-outdated { color: var(--muted); font-style: italic; }
@@ -749,6 +763,7 @@ dialog.note-dialog button { font: 600 13px var(--font-ui); padding: 6px 14px; bo
 dialog.note-dialog button.primary { color: var(--bg); background: var(--accent); border-color: var(--accent); }
 @media print { .md-block.annotated { box-shadow: none; } }
 html.export-shot .md-block.annotated { box-shadow: none; }
+html.export-shot .md-block.annotated::after { display: none; }
 
 /* --- Cross-references (Task 47, core/crossref.ts) ---------------------------------------------------------------
    Figures carry their caption under the image; tables a caption line; equations their number at the right edge;

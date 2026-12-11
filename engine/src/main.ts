@@ -370,6 +370,28 @@ document.addEventListener('keydown', (e) => {
     void annotate();
   }
 });
+
+/** A floating "Comment" button at the top-right of the current selection; clicking it runs annotate(). */
+let selBtn: HTMLButtonElement | null = null;
+function updateCommentButton(): void {
+  const tab = active();
+  const sel = getSelection();
+  const range = sel && sel.rangeCount && !sel.isCollapsed ? sel.getRangeAt(0) : null;
+  if (!tab?.path || !range || !blockSpan(range, tab)) { if (selBtn) selBtn.style.display = 'none'; return; }
+  if (!selBtn) {
+    selBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'sel-comment', textContent: t('Comment') });
+    selBtn.title = t('Comment on the selected text (or the paragraph in view)');
+    selBtn.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection alive
+    selBtn.addEventListener('click', () => { if (selBtn) selBtn.style.display = 'none'; void annotate(); });
+    document.body.append(selBtn);
+  }
+  const r = range.getBoundingClientRect();
+  selBtn.style.display = 'block';
+  selBtn.style.left = `${Math.max(8, Math.min(r.right - selBtn.offsetWidth, innerWidth - selBtn.offsetWidth - 8))}px`;
+  selBtn.style.top = `${Math.max(8, r.top - selBtn.offsetHeight - 6)}px`;
+}
+document.addEventListener('selectionchange', updateCommentButton);
+document.addEventListener('scroll', () => { if (selBtn) selBtn.style.display = 'none'; }, true);
 function review(path: string): void {
   const tab = tabs.get(path);
   const mode = compare.get(path) ?? { kind: 'read' };
