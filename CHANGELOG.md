@@ -1,6 +1,6 @@
 # Changelog
 
-Every release of SumiMD, newest first. Versions follow [Semantic Versioning](https://semver.org); a `-beta.N` version
+Every release of SuzuriMD, newest first. Versions follow [Semantic Versioning](https://semver.org); a `-beta.N` version
 is a preview for testing and may change before the release it leads to.
 
 ## [1.0.1] - 2026-12-09
@@ -37,9 +37,9 @@ The first release.
 ### Product
 - Works offline; no telemetry. Errors are recorded in `errors.log` in the data folder, on this computer only;
   ⋯ > Copy diagnostic info copies the version, Windows and recent errors for a bug report.
-- The program file is now `SumiMD.exe` (was `MdViewerr.exe`).
+- The program file is now `SuzuriMD.exe` (was `MdViewerr.exe`).
 - Installer (English, 繁體中文, 简体中文, 日本語), portable zip and Microsoft Store package. Release builds are trimmed
   (about 140 MB unpacked, was 253 MB).
 
-[1.0.1]: https://github.com/WWW5911/SumiMD/releases/tag/v1.0.1
-[1.0.0]: https://github.com/WWW5911/SumiMD/releases/tag/v1.0.0
+[1.0.1]: https://github.com/WWW5911/SuzuriMD/releases/tag/v1.0.1
+[1.0.0]: https://github.com/WWW5911/SuzuriMD/releases/tag/v1.0.0

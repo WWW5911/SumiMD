@@ -86,9 +86,9 @@ StatusUninstalling=正在解除安裝 %1...
 
 [CustomMessages]
 LaunchProgram=啟動 %1
-OpenWith=用 SumiMD 開啟這些檔案（會出現在「開啟方式」中；預設程式由你決定）：
-AddToPath=將 SumiMD 加入 PATH（可在任何終端機執行 SumiMD）
+OpenWith=用 SuzuriMD 開啟這些檔案（會出現在「開啟方式」中；預設程式由你決定）：
+AddToPath=將 SuzuriMD 加入 PATH（可在任何終端機執行 SuzuriMD）
 MarkdownDocument=Markdown 文件
 AppDescription=Markdown 檔案閱讀器。
-MakeDefault=將 SumiMD 設為 Markdown 檔案的預設程式...
+MakeDefault=將 SuzuriMD 設為 Markdown 檔案的預設程式...
 KeepData=要保留你的設定、閱讀紀錄與註解（位於 %1）嗎？%n%n選「否」會一併刪除。

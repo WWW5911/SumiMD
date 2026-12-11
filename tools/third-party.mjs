@@ -1,7 +1,7 @@
-// THIRD-PARTY-NOTICES.txt: every component SumiMD ships and its licence text. Run after a dependency changes:
+// THIRD-PARTY-NOTICES.txt: every component SuzuriMD ships and its licence text. Run after a dependency changes:
 //   node tools/third-party.mjs
 // The page's npm packages (production tree) are read from engine/node_modules; the host's NuGet packages from the
-// NuGet cache; the fonts from the repo. publish.ps1 copies the result beside SumiMD.exe.
+// NuGet cache; the fonts from the repo. publish.ps1 copies the result beside SuzuriMD.exe.
 import { execSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -47,8 +47,8 @@ const entries = [
   ...[...seen.values()].sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ name: `${p.name} ${p.version}`, licence: p.licence, text: p.text })),
 ];
 const missing = entries.filter((e) => !e.text).map((e) => e.name);
-const out = 'SumiMD includes the following third-party components. Each is licensed to you under its own terms, below;\n' +
-  'SumiMD\'s own licence (LICENSE) does not change them.' + rule +
+const out = 'SuzuriMD includes the following third-party components. Each is licensed to you under its own terms, below;\n' +
+  'SuzuriMD\'s own licence (LICENSE) does not change them.' + rule +
   entries.map((e) => `${e.name}\nLicence: ${e.licence}\n\n${e.text ?? '(no licence file in the package; see its licence identifier above)'}`).join(rule) + '\n';
 writeFileSync(join(root, 'THIRD-PARTY-NOTICES.txt'), out);
 console.log(`${entries.length} components${missing.length ? `; no licence text: ${missing.join(', ')}` : ''}`);

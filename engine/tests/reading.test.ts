@@ -158,7 +158,7 @@ describe('exports carry the settings (Task 88)', () => {
       { on: false, set: (on) => calls.push(on ? 'on' : 'off'), defaults: () => calls.push('apps') });
     const box = dialog.querySelector<HTMLInputElement>('#set-files')!;
     expect(box.checked).toBe(false);
-    expect(dialog.querySelector('label[for="set-files"].set-files-label')!.textContent).toBe('Open Markdown files with SumiMD');
+    expect(dialog.querySelector('label[for="set-files"].set-files-label')!.textContent).toBe('Open Markdown files with SuzuriMD');
     box.checked = true;
     box.dispatchEvent(new Event('input', { bubbles: true }));
     box.dispatchEvent(new Event('change', { bubbles: true }));

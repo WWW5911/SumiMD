@@ -1,4 +1,4 @@
-﻿# End-to-end checks against a built SumiMD.exe. ASCII-only (Windows PowerShell 5.1).
+﻿# End-to-end checks against a built SuzuriMD.exe. ASCII-only (Windows PowerShell 5.1).
 #
 #   powershell -ExecutionPolicy Bypass -File tools\e2e\run-all.ps1 [-Exe <path>] [-IncludeMouse] [-IncludePerf] [-Only a,b]
 #
@@ -14,7 +14,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $OnlyList = @($Only -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })   # new name: $Only stays [string]-typed
 . "$PSScriptRoot\lib.ps1"
-if (-not $Exe) { $Exe = Join-Path $Repo "src\MdViewerr\bin\Debug\net10.0-windows10.0.19041.0\win-x64\SumiMD.exe" }
+if (-not $Exe) { $Exe = Join-Path $Repo "src\MdViewerr\bin\Debug\net10.0-windows10.0.19041.0\win-x64\SuzuriMD.exe" }
 $Exe = (Resolve-Path $Exe).Path
 $Run = New-TestRun
 $results = New-Object System.Collections.ArrayList
@@ -112,11 +112,11 @@ Check 'relative-13' {
     Assert ((Get-Title $app) -like 'doc.md*') "a relative .png link changed the document"
     # Relative .md link opens in the viewer; the root stays rel\.
     $null = Invoke-Cdp $app 'click' 'a[href="sub/other.md"]'
-    Assert (Wait-Until { (Get-Title $app) -like 'other.md*SumiMD' } 5000) "sub/other.md did not open: '$(Get-Title $app)'"
+    Assert (Wait-Until { (Get-Title $app) -like 'other.md*SuzuriMD' } 5000) "sub/other.md did not open: '$(Get-Title $app)'"
     $null = Invoke-Cdp $app 'click' 'a[href="../../secret.md"]'; Start-Sleep -Milliseconds 900
     Assert ((Get-Title $app) -like 'other.md*') "a link outside the root opened: '$(Get-Title $app)'"
     $null = Invoke-Cdp $app 'click' 'a[href="../doc.md"]'
-    Assert (Wait-Until { (Get-Title $app) -like 'doc.md*SumiMD' } 5000) "../doc.md (inside the root) did not open"
+    Assert (Wait-Until { (Get-Title $app) -like 'doc.md*SuzuriMD' } 5000) "../doc.md (inside the root) did not open"
     $r2 = (Js $app $imgJs) -split '\|'
     Assert ($r2[1] -eq '1,1,1,0,0,0,0') "images after navigating back: $($r2[1])"
     "3 in-root images load, 4 escapes blocked, #slug jump exact ($top), .md links in-root only"
@@ -846,7 +846,7 @@ Check 'encoding-50' {
       $app = Start-App $Exe $Run "$Run\e50\$($c.File)"
       try {
         Assert (Wait-Until { (Js $app 'document.querySelector("#doc h1")?.textContent ?? ""') -ceq $c.T[0] } 15000) "$($c.File): heading '$(Js $app 'document.querySelector("#doc h1")?.textContent')'"
-        Assert ((Get-Title $app) -like "$($c.File)*$($c.Name)*SumiMD") "$($c.File): title '$(Get-Title $app)'"
+        Assert ((Get-Title $app) -like "$($c.File)*$($c.Name)*SuzuriMD") "$($c.File): title '$(Get-Title $app)'"
         $null = Invoke-Cdp $app 'key' 'ctrl+f'
         $null = Js $app "(() => { const i = document.querySelector('.find-bar input'); i.value = '$($c.T[1].Substring(0, 4))'; i.dispatchEvent(new Event('input')); return true; })()"
         Assert (Wait-Until { (Js $app 'document.querySelector(".find-bar output").textContent') -eq '1/1' } 3000) "$($c.File): find '$(Js $app 'document.querySelector(".find-bar output").textContent')'"
@@ -1031,7 +1031,7 @@ Check 'tabs-18a' {
     Assert ((Js $app $tabs) -eq '["*tb.md"]') "a closed tab came back on save: $(Js $app $tabs)"
     $null = Invoke-Cdp $app 'key' 'ctrl+w'
     Assert (Wait-Until { (Js $app '!!document.querySelector("#doc .welcome")') } 3000) "closing the last tab did not show the welcome page"
-    Assert ((Get-Title $app) -eq 'SumiMD') "title after closing all: '$(Get-Title $app)'"
+    Assert ((Get-Title $app) -eq 'SuzuriMD') "title after closing all: '$(Get-Title $app)'"
     "link opens a tab, background reload, Ctrl+Tab restores position ($after), Ctrl+W x2 -> welcome, closed watcher gone"
   } finally { Stop-App $app }
 }
@@ -1289,7 +1289,7 @@ Check 'chrome-25' {
     $isMenuBar = New-Object System.Windows.Automation.PropertyCondition($UIA::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuBar)
     Assert (-not (Find-InApp $app $isMenuBar)) "a File/View menu bar row is still there"
     Assert ($menuBtn.Current.IsKeyboardFocusable -and $openBtn.Current.IsKeyboardFocusable) "title bar buttons not keyboard focusable"
-    Assert ((Get-Title $app) -like 'picked.md*SumiMD') "window title does not follow the document: '$(Get-Title $app)'"
+    Assert ((Get-Title $app) -like 'picked.md*SuzuriMD') "window title does not follow the document: '$(Get-Title $app)'"
     # The title bar's Open opens the dialog.
     $openBtn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $dlg = Wait-Dialog $app
@@ -1388,7 +1388,7 @@ Check 'open-dialog' {
     Assert ($dlg -ne [IntPtr]::Zero) "File > Open did not show the dialog"
     Assert (-not [MdvWin]::IsWindowEnabled($app.Process.MainWindowHandle)) "main window not disabled while the dialog is open"
     Assert ([MdvWin]::TypeAndOpen($dlg, "$Run\picked.md")) "could not type into the dialog"
-    Assert (Wait-Until { (Get-Title $app) -like 'picked.md*SumiMD' } 5000) "title did not follow: '$(Get-Title $app)'"
+    Assert (Wait-Until { (Get-Title $app) -like 'picked.md*SuzuriMD' } 5000) "title did not follow: '$(Get-Title $app)'"
     Assert ((Js $app 'document.querySelector("h1")?.textContent') -eq 'Opened via the file dialog') "picked file content not rendered"
     $null = Invoke-Cdp $app 'ctrl-o'
     $dlg2 = Wait-Dialog $app
@@ -1530,8 +1530,8 @@ Check 'files-55' {
     $null = Wait-Until { Js $app '!!document.querySelector("#doc .md-doc p")' } 15000
     $lines = Js $app '(() => { const p = document.querySelector("#doc .md-doc p"); return Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)); })()'
     Assert ($lines -eq 3) ".txt: $lines visual lines, expected 3"
-    $box = Js $app '(() => { dispatchEvent(new CustomEvent("HybridWebViewMessageReceived", { detail: { message: JSON.stringify({ type: "notice", text: "SumiMD opens Markdown files (.md, .markdown, .txt)." }) } })); const b = document.querySelector(".notice"); return b && !b.hidden && b.getBoundingClientRect().height > 0 ? b.textContent : ""; })()'
-    Assert ($box -like 'SumiMD opens Markdown files*') "notice not shown: $box"
+    $box = Js $app '(() => { dispatchEvent(new CustomEvent("HybridWebViewMessageReceived", { detail: { message: JSON.stringify({ type: "notice", text: "SuzuriMD opens Markdown files (.md, .markdown, .txt)." }) } })); const b = document.querySelector(".notice"); return b && !b.hidden && b.getBoundingClientRect().height > 0 ? b.textContent : ""; })()'
+    Assert ($box -like 'SuzuriMD opens Markdown files*') "notice not shown: $box"
     "empty -> note; PNG renamed .md -> plain error; .txt -> 3 lines kept; notice shown"
   } finally { Stop-App $app }
 }
@@ -1679,13 +1679,13 @@ Check 'help-60' {
     $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Assert (Wait-Until { Js $app '!!document.querySelector("dialog.shortcuts[open]")' } 3000) "Menu > Keyboard shortcuts did not open the sheet"
     $null = Invoke-Cdp $app 'key' 'escape'
-    $about = Open-AppMenu $app 'About SumiMD'
+    $about = Open-AppMenu $app 'About SuzuriMD'
     $about.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $text = $null
     $deadline = (Get-Date).AddSeconds(5)
     do {
       $t = @(Find-InApp $app (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)) -All |
-        ForEach-Object { $_.Current.Name } | Where-Object { $_ -like 'SumiMD 1*' })
+        ForEach-Object { $_.Current.Name } | Where-Object { $_ -like 'SuzuriMD 1*' })
       if ($t.Count) { $text = $t[0] } else { Start-Sleep -Milliseconds 200 }
     } until ($text -or (Get-Date) -gt $deadline)
     Assert ($text -and $text -like '*works offline*') "About: no version / offline text ($text)"
@@ -2063,7 +2063,7 @@ Check 'copy-changes-72' {
   } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
 }
 Check 'single-73' {
-  # Task 73: one window. With a window open, a second launch "SumiMD.exe b.md" (same user, same data folder) hands
+  # Task 73: one window. With a window open, a second launch "SuzuriMD.exe b.md" (same user, same data folder) hands
   # b.md over and exits - b.md opens as a tab in the first window; a launch with no file just exits. A launch with
   # another data folder (as every test run has) stays a window of its own.
   $utf8 = New-Object Text.UTF8Encoding $false
@@ -2206,7 +2206,7 @@ Check 'i18n-77' {
   } finally { $null = Js $app 'localStorage.setItem("mdv.related", "0"); true'; Stop-App $app }
 }
 Check 'i18n-ja' {
-  # Japanese: Windows in Japanese starts SumiMD in Japanese (page chrome, the edit button, the native menu with
+  # Japanese: Windows in Japanese starts SuzuriMD in Japanese (page chrome, the edit button, the native menu with
   # Language still readable in English).
   $doc = "$Run\ja.md"
   [IO.File]::WriteAllText($doc, "# Plan`n`n## Steps`n`ntext`n", (New-Object Text.UTF8Encoding $false))
@@ -2495,7 +2495,7 @@ Check 'data-88' {
   $exe88 = Join-Path $install (Split-Path $Exe -Leaf)
   $app = Start-App $exe88 $Run "$Run\new88.md" -Portable
   try {
-    Assert (Wait-Until { Js $app '(() => { const n = document.querySelector(".notice"); return !!n && !n.hidden && n.textContent.includes("copied into SumiMD") && !!n.querySelector(".notice-action"); })()' } 15000) "no 'copied' notice on the first start"
+    Assert (Wait-Until { Js $app '(() => { const n = document.querySelector(".notice"); return !!n && !n.hidden && n.textContent.includes("copied into SuzuriMD") && !!n.querySelector(".notice-action"); })()' } 15000) "no 'copied' notice on the first start"
     Assert (Wait-Until { (Test-Path "$install\data\recent.txt") -and ((Get-Content "$install\data\recent.txt") -contains "$Run\new88.md") } 8000) "recent files not kept in the install folder's data\"
     $recent = @(Get-Content "$install\data\recent.txt")
     Assert ($recent -contains "$Run\old88.md") "the old recent list didn't come along: $($recent -join ' | ')"
@@ -2507,7 +2507,7 @@ Check 'data-88' {
   try {
     $null = Wait-Until { Js $app '!!document.querySelector("#doc h1")' } 15000
     Start-Sleep -Milliseconds 1500
-    Assert ((Js $app '(() => { const n = document.querySelector(".notice"); return !!n && !n.hidden && n.textContent.includes("copied into SumiMD"); })()') -eq $false) "the notice came again on the second start"
+    Assert ((Js $app '(() => { const n = document.querySelector(".notice"); return !!n && !n.hidden && n.textContent.includes("copied into SuzuriMD"); })()') -eq $false) "the notice came again on the second start"
     "first start: old recent list + reading history copied into <copy>\data, notice with Show in folder, old folder untouched; recent kept there; second start: no notice"
   } finally { Stop-App $app }
 }
@@ -2728,7 +2728,7 @@ Check 'width-87' {
   } finally { Stop-App $app; Remove-Item $settingsFile -ErrorAction SilentlyContinue }
 }
 Check 'webview-missing' {
-  # Without a working WebView2 runtime the window would stay blank: SumiMD says so, with where to get or repair it.
+  # Without a working WebView2 runtime the window would stay blank: SuzuriMD says so, with where to get or repair it.
   # Simulated by pointing WebView2 at an empty folder (the real case seen: a Windows Sandbox image that registers a
   # runtime version it doesn't hold). The link isn't followed: it would open the browser.
   $empty = "$Run\no-webview2"
@@ -2737,7 +2737,7 @@ Check 'webview-missing' {
   $env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = $empty
   try { $app = Start-App $Exe $Run "$Run\wv2.md" } finally { Remove-Item Env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER -ErrorAction SilentlyContinue }
   try {
-    $title = 'SumiMD needs the WebView2 runtime'
+    $title = 'SuzuriMD needs the WebView2 runtime'
     $sw = [Diagnostics.Stopwatch]::StartNew()
     Assert (Wait-Until { [bool](Find-InApp $app (ByName $title)) } 25000) "no '$title' message"
     $shown = $sw.ElapsedMilliseconds
@@ -2750,7 +2750,7 @@ Check 'webview-missing' {
   } finally { Stop-App $app }
 }
 Check 'assoc-89' {
-  # Task 89: Settings > Files > "Open Markdown files with SumiMD" writes the installer's per-user keys and takes them
+  # Task 89: Settings > Files > "Open Markdown files with SuzuriMD" writes the installer's per-user keys and takes them
   # back; the state shown is read from the registry. MDV_ASSOC_ROOT moves every key under a test key of its own: this
   # check never touches the real HKCU\Software\Classes. Default apps is only looked at (it opens Windows Settings).
   $root = "Software\MdvTest-" + [guid]::NewGuid().ToString('N')
@@ -2770,19 +2770,19 @@ Check 'assoc-89' {
     Assert ((Js $app 'document.querySelector("#set-files").checked') -eq $false) "shown as on before anything was registered"
     Assert ((Js $app '!!document.querySelector(".set-default-apps")') -eq $true) "no Default apps button"
     Assert ((Js $app $toggle) -eq $true) "the switch didn't turn on"
-    Assert (Wait-Until { Test-Path "$hk\Classes\SumiMD.Markdown\shell\open\command" } 5000) "nothing registered under the test key"
-    $cmd = (Get-ItemProperty "$hk\Classes\SumiMD.Markdown\shell\open\command").'(default)'
-    $icon = (Get-ItemProperty "$hk\Classes\SumiMD.Markdown\DefaultIcon").'(default)'
-    $exts = @('.md', '.markdown', '.mdown', '.mkd' | Where-Object { (Get-ItemProperty "$hk\Classes\$_\OpenWithProgids" -ErrorAction SilentlyContinue).PSObject.Properties.Name -contains 'SumiMD.Markdown' })
-    Assert ($cmd -like '*SumiMD.exe" "%1"' -and $icon -like '*markdown.ico' -and $exts.Count -eq 4) "keys: $cmd / $icon / $($exts -join ',')"
-    Assert ((Get-ItemProperty "$hk\RegisteredApplications").SumiMD -eq 'Software\SumiMD\Capabilities') "not listed for Default apps"
+    Assert (Wait-Until { Test-Path "$hk\Classes\SuzuriMD.Markdown\shell\open\command" } 5000) "nothing registered under the test key"
+    $cmd = (Get-ItemProperty "$hk\Classes\SuzuriMD.Markdown\shell\open\command").'(default)'
+    $icon = (Get-ItemProperty "$hk\Classes\SuzuriMD.Markdown\DefaultIcon").'(default)'
+    $exts = @('.md', '.markdown', '.mdown', '.mkd' | Where-Object { (Get-ItemProperty "$hk\Classes\$_\OpenWithProgids" -ErrorAction SilentlyContinue).PSObject.Properties.Name -contains 'SuzuriMD.Markdown' })
+    Assert ($cmd -like '*SuzuriMD.exe" "%1"' -and $icon -like '*markdown.ico' -and $exts.Count -eq 4) "keys: $cmd / $icon / $($exts -join ',')"
+    Assert ((Get-ItemProperty "$hk\RegisteredApplications").SuzuriMD -eq 'Software\SuzuriMD\Capabilities') "not listed for Default apps"
     $null = Invoke-Cdp $app 'key' 'escape'; Start-Sleep -Milliseconds 400
     & $open   # reopened: the state comes from the registry
     Assert ((Js $app 'document.querySelector("#set-files").checked') -eq $true) "reopened Settings doesn't show it on"
     Assert ((Js $app $toggle) -eq $false) "the switch didn't turn off"
-    Assert (Wait-Until { -not (Test-Path "$hk\Classes\SumiMD.Markdown") } 5000) "the document type is still registered"
-    $left = @('.md', '.markdown', '.mdown', '.mkd' | Where-Object { (Get-ItemProperty "$hk\Classes\$_\OpenWithProgids" -ErrorAction SilentlyContinue).PSObject.Properties.Name -contains 'SumiMD.Markdown' })
-    Assert ($left.Count -eq 0 -and -not (Test-Path "$hk\SumiMD") -and -not ((Get-ItemProperty "$hk\RegisteredApplications" -ErrorAction SilentlyContinue).PSObject.Properties.Name -contains 'SumiMD')) "left behind: $($left -join ',')"
+    Assert (Wait-Until { -not (Test-Path "$hk\Classes\SuzuriMD.Markdown") } 5000) "the document type is still registered"
+    $left = @('.md', '.markdown', '.mdown', '.mkd' | Where-Object { (Get-ItemProperty "$hk\Classes\$_\OpenWithProgids" -ErrorAction SilentlyContinue).PSObject.Properties.Name -contains 'SuzuriMD.Markdown' })
+    Assert ($left.Count -eq 0 -and -not (Test-Path "$hk\SuzuriMD") -and -not ((Get-ItemProperty "$hk\RegisteredApplications" -ErrorAction SilentlyContinue).PSObject.Properties.Name -contains 'SuzuriMD')) "left behind: $($left -join ',')"
     "on: document type ($cmd), icon, Open with x4, Default apps listing; reopened Settings reads it back; off: all of it gone (under a test key, never Software\Classes)"
   } finally { Stop-App $app; Remove-Item $hk -Recurse -Force -ErrorAction SilentlyContinue }
 }
@@ -2852,7 +2852,7 @@ Check 'signoff-2-drag-drop' -SkipReason $mouseSkip -Body {
   try {
     $r = powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$E2E\drag-sim.ps1" -File "$Run\picked.md" -TargetHwnd $app.Process.MainWindowHandle.ToInt64()
     Assert ("$r" -notmatch 'CANCELLED') "drag cancelled by the safety guard: $r"
-    Assert (Wait-Until { (Get-Title $app) -like 'picked.md*SumiMD' } 5000) "drop did not open the file ($r)"
+    Assert (Wait-Until { (Get-Title $app) -like 'picked.md*SuzuriMD' } 5000) "drop did not open the file ($r)"
     # Task 26: the full-window overlay appeared during the drag, within 100 ms of the host's DragEnter.
     $lat = Js $app 'JSON.stringify(window.__mdvDrop ? window.__mdvDrop.latencies : null)'
     $l = @($lat | ConvertFrom-Json | ForEach-Object { $_ }) # flattened: PS 5.1 hands a JSON array on as ONE object (broke with 2 readings)
@@ -2875,7 +2875,7 @@ Check 'signoff-2-drag-drop' -SkipReason $mouseSkip -Body {
     $null = Js $app 'window.__notes = []; addEventListener("HybridWebViewMessageReceived", (e) => { try { const m = JSON.parse(e.detail?.message ?? "{}"); if (m.type === "notice") window.__notes.push(m.text); } catch {} }); true'
     $r = powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$E2E\drag-sim.ps1" -File "$Run\secret.png" -TargetHwnd $app.Process.MainWindowHandle.ToInt64()
     Assert ("$r" -notmatch 'CANCELLED') "drag cancelled by the safety guard: $r"
-    Assert (Wait-Until { Js $app '(window.__notes ?? []).some((t) => t.startsWith("SumiMD opens Markdown files")) && document.querySelector(".notice")?.textContent.startsWith("SumiMD opens Markdown files")' } 5000) "no notice for a drop without a Markdown file ($r)"
+    Assert (Wait-Until { Js $app '(window.__notes ?? []).some((t) => t.startsWith("SuzuriMD opens Markdown files")) && document.querySelector(".notice")?.textContent.startsWith("SuzuriMD opens Markdown files")' } 5000) "no notice for a drop without a Markdown file ($r)"
     Assert ((Js $app '!!document.querySelector("#doc .welcome")') -eq $true) "a non-Markdown drop left the welcome screen"
     $r = powershell -NoProfile -STA -ExecutionPolicy Bypass -File "$E2E\drag-sim.ps1" -File "$Run\picked.md" -More "$Run\links.md" -TargetHwnd $app.Process.MainWindowHandle.ToInt64()
     Assert ("$r" -notmatch 'CANCELLED') "drag cancelled by the safety guard: $r"
@@ -3045,7 +3045,7 @@ Check 'diagnostics-98' {
     $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Assert (Wait-Until { (Get-Clipboard -Raw) -ne 'mdv-before' } 4000) "nothing copied"
     $clip = Get-Clipboard -Raw
-    Assert ($clip -match '^SumiMD \S+ \(portable, X64\)' -and $clip -match 'Windows 10\.' -and $clip -match 'WebView2 \d' -and $clip -match 'e2e-boom') "diagnostic info: $($clip.Substring(0, [Math]::Min(300, $clip.Length)))"
+    Assert ($clip -match '^SuzuriMD \S+ \(portable, X64\)' -and $clip -match 'Windows 10\.' -and $clip -match 'WebView2 \d' -and $clip -match 'e2e-boom') "diagnostic info: $($clip.Substring(0, [Math]::Min(300, $clip.Length)))"
     "errors.log has the page error; Copy diagnostic info: $(($clip -split "`n")[0].Trim())"
   } finally {
     Stop-App $app

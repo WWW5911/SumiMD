@@ -5,7 +5,7 @@ using MdViewerr.Services;
 
 namespace MdViewerr.Tests;
 
-// Task 91: SumiMD's only write path.
+// Task 91: SuzuriMD's only write path.
 public sealed class DocumentWriterTests : IDisposable
 {
 	readonly string _dir = Directory.CreateTempSubdirectory("mdv-write-").FullName;

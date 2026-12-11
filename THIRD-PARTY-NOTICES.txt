@@ -1,5 +1,5 @@
-SumiMD includes the following third-party components. Each is licensed to you under its own terms, below;
-SumiMD's own licence (LICENSE) does not change them.
+SuzuriMD includes the following third-party components. Each is licensed to you under its own terms, below;
+SuzuriMD's own licence (LICENSE) does not change them.
 
 ------------------------------------------------------------------------------
 

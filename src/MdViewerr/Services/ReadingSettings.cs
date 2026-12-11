@@ -20,7 +20,7 @@ public sealed record ReadingSettings(
 	bool Ligatures = false, double ImgMax = 100, string Underline = "always", bool Autospace = true, bool Motion = true,
 	string Style = "", // Task 86: the style template's id; "" = Default
 	string Width = "full", // Task 87: "full" (the content area) or "column"
-	bool Editing = false) // Task 91: Settings > Editing; off = SumiMD never writes the file
+	bool Editing = false) // Task 91: Settings > Editing; off = SuzuriMD never writes the file
 {
 	static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 

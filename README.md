@@ -1,16 +1,16 @@
-<h1><img src="src/MdViewerr/Resources/AppIcon/appicon.svg" width="44" align="absmiddle" alt=""> SumiMD</h1>
+<h1><img src="src/MdViewerr/Resources/AppIcon/appicon.svg" width="44" align="absmiddle" alt=""> SuzuriMD</h1>
 
 **English** · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md)
 
-SumiMD is a Markdown reader for Windows. When a file changes while it is open, or since you last read it, SumiMD marks
+SuzuriMD is a Markdown reader for Windows. When a file changes while it is open, or since you last read it, SuzuriMD marks
 what changed. It is meant for documents that AI agents, other people or commits edit often. It also renders math,
 diagrams and Chinese / Japanese text, and it makes no network connections.
 
-<p align="center"><img src="docs/media/hero.gif" alt="An agent edits plan.md while it is open in SumiMD: changed words are underlined and struck, a moved paragraph is marked, the config change shows +1 −1, the other files it touched are listed, and a burst of writes settles into one review" width="100%"></p>
+<p align="center"><img src="docs/media/hero.gif" alt="An agent edits plan.md while it is open in SuzuriMD: changed words are underlined and struck, a moved paragraph is marked, the config change shows +1 −1, the other files it touched are listed, and a burst of writes settles into one review" width="100%"></p>
 
 <p align="center">
   <a href="https://apps.microsoft.com/detail/9NVDT7DMN3VJ"><b>Microsoft Store</b></a> ·
-  <a href="https://github.com/WWW5911/SumiMD/releases/latest"><b>Installer / portable zip</b></a> ·
+  <a href="https://github.com/WWW5911/SuzuriMD/releases/latest"><b>Installer / portable zip</b></a> ·
   <a href="docs/features.md">Feature list</a> ·
   <a href="docs/PRIVACY.md">Privacy</a>
 </p>
@@ -38,7 +38,7 @@ diagrams and Chinese / Japanese text, and it makes no network connections.
 
 Add a comment to a block with Ctrl+Shift+A. **Copy as prompt** copies the file name, line ranges, quoted source and
 your comments as text you can paste to an agent. **Copy changes** copies the whole review as text. Comments are stored
-in SumiMD's data folder, not in the Markdown file.
+in SuzuriMD's data folder, not in the Markdown file.
 
 ## Editing (off by default)
 
@@ -97,33 +97,33 @@ keeps formulas, code colors and tables. **Open in VS Code** (Ctrl+E) opens the f
 ## Privacy and security
 
 - No network connections and no telemetry. Web images are not loaded. Links open in your browser only when clicked.
-- SumiMD never writes your Markdown unless you edit it (Settings > Editing, off by default). The data it stores
+- SuzuriMD never writes your Markdown unless you edit it (Settings > Editing, off by default). The data it stores
   (recent files, read positions, comments) is listed in [docs/PRIVACY.md](docs/PRIVACY.md), with instructions to clear it.
 - Rendered content is sanitized and runs under a strict content security policy.
 - Accessibility (keyboard use, screen readers, High Contrast, reduced motion): [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md).
 
 ## Install
 
-- **Microsoft Store:** [SumiMD](https://apps.microsoft.com/detail/9NVDT7DMN3VJ).
-- **Installer:** `SumiMD-Setup-<version>-x64.exe` from [Releases](https://github.com/WWW5911/SumiMD/releases/latest).
+- **Microsoft Store:** [SuzuriMD](https://apps.microsoft.com/detail/9NVDT7DMN3VJ).
+- **Installer:** `SuzuriMD-Setup-<version>-x64.exe` from [Releases](https://github.com/WWW5911/SuzuriMD/releases/latest).
   It installs for the current user or for all users, and adds "Open with" entries for Markdown files.
-- **Portable:** `SumiMD-<version>-win-x64.zip` from [Releases](https://github.com/WWW5911/SumiMD/releases/latest).
-  Unzip and run `SumiMD.exe`. Its data is kept in the `data` folder next to it.
+- **Portable:** `SuzuriMD-<version>-win-x64.zip` from [Releases](https://github.com/WWW5911/SuzuriMD/releases/latest).
+  Unzip and run `SuzuriMD.exe`. Its data is kept in the `data` folder next to it.
 
-To open Markdown files with SumiMD by double-click, turn on Settings > Files > *Open Markdown files with SumiMD* (the
-installer does this), then select SumiMD in Windows *Default apps*. Windows does not allow an app to set itself as the
+To open Markdown files with SuzuriMD by double-click, turn on Settings > Files > *Open Markdown files with SuzuriMD* (the
+installer does this), then select SuzuriMD in Windows *Default apps*. Windows does not allow an app to set itself as the
 default.
 
 Requirements: Windows 10 1809 or later, x64, Microsoft Edge WebView2 Runtime (included in Windows 11).
 
 ## Reporting a problem
 
-Open an [issue](https://github.com/WWW5911/SumiMD/issues/new/choose) and paste ⋯ > *Copy diagnostic info* (version,
-Windows and recent errors; nothing is sent by SumiMD itself). Security problems: see [SECURITY.md](SECURITY.md).
+Open an [issue](https://github.com/WWW5911/SuzuriMD/issues/new/choose) and paste ⋯ > *Copy diagnostic info* (version,
+Windows and recent errors; nothing is sent by SuzuriMD itself). Security problems: see [SECURITY.md](SECURITY.md).
 Changes in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-SumiMD is proprietary software: free to use, not open source. The source is published for reference only; copying,
+SuzuriMD is proprietary software: free to use, not open source. The source is published for reference only; copying,
 modifying or redistributing it is not permitted. See [LICENSE](LICENSE). Third-party components keep their own
 licenses ([THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)).

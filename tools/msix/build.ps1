@@ -6,7 +6,8 @@
 #   powershell -ExecutionPolicy Bypass -File tools\msix\build.ps1 -Version 1.0.0 `
 #     -IdentityName <Package/Identity/Name> -Publisher "CN=<Package/Identity/Publisher>" -PublisherDisplayName <name>
 #
-# The defaults are SumiMD's Product identity (Partner Center > SumiMD > Product management > Product identity).
+# The defaults are the product's Store identity, kept on the SuzuriMD rename so the existing listing updates in place
+# (Partner Center > Product management > Product identity; the listing's display name is SuzuriMD, the identity stays).
 param(
   [string]$Version = "1.0.0",
   [string]$IdentityName = "Astria1108.SumiMD",
@@ -18,15 +19,15 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$app = Join-Path $root "dist\SumiMD"
+$app = Join-Path $root "dist\SuzuriMD"
 $stage = Join-Path $root "dist\msix\stage"
-$msix = Join-Path $root "dist\SumiMD-$Version-x64.msix"
+$msix = Join-Path $root "dist\SuzuriMD-$Version-x64.msix"
 $kit = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1
 if (-not $kit) { throw "makeappx.exe not found: install the Windows SDK" }
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version must be a.b.c (the package adds .0)" }
 if (-not $SkipPublish) { & (Join-Path $root "tools\publish.ps1") -Version $Version; if (-not $?) { throw "publish failed" } }
-if (-not (Test-Path "$app\SumiMD.exe")) { throw "no publish output in $app" }
+if (-not (Test-Path "$app\SuzuriMD.exe")) { throw "no publish output in $app" }
 
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory $stage | Out-Null

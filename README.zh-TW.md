@@ -1,15 +1,15 @@
-<h1><img src="src/MdViewerr/Resources/AppIcon/appicon.svg" width="44" align="absmiddle" alt=""> SumiMD</h1>
+<h1><img src="src/MdViewerr/Resources/AppIcon/appicon.svg" width="44" align="absmiddle" alt=""> SuzuriMD</h1>
 
 [English](README.md) · **繁體中文** · [简体中文](README.zh-CN.md)
 
-SumiMD 是 Windows 上的 Markdown 閱讀器。檔案在開啟期間或自你上次讀過之後有變更時，SumiMD 會標出變更的內容。
+SuzuriMD 是 Windows 上的 Markdown 閱讀器。檔案在開啟期間或自你上次讀過之後有變更時，SuzuriMD 會標出變更的內容。
 適合 AI 代理、其他人或 commit 經常修改的文件。它也能顯示數學式、圖表與中日文，且不會建立任何網路連線。
 
-<p align="center"><img src="docs/media/hero.gif" alt="SumiMD 開著 plan.md 時，AI 代理正在修改它：變更的字加上底線與刪除線、移動的段落被標出、設定檔的變更顯示 +1 −1、列出它動過的其他檔案，連續寫入最後整理成一份審閱" width="100%"></p>
+<p align="center"><img src="docs/media/hero.gif" alt="SuzuriMD 開著 plan.md 時，AI 代理正在修改它：變更的字加上底線與刪除線、移動的段落被標出、設定檔的變更顯示 +1 −1、列出它動過的其他檔案，連續寫入最後整理成一份審閱" width="100%"></p>
 
 <p align="center">
   <a href="https://apps.microsoft.com/detail/9NVDT7DMN3VJ"><b>Microsoft Store</b></a> ·
-  <a href="https://github.com/WWW5911/SumiMD/releases/latest"><b>安裝程式／免安裝版 zip</b></a> ·
+  <a href="https://github.com/WWW5911/SuzuriMD/releases/latest"><b>安裝程式／免安裝版 zip</b></a> ·
   <a href="docs/features.md">功能列表（英文）</a> ·
   <a href="docs/PRIVACY.md">隱私權（英文）</a>
 </p>
@@ -36,7 +36,7 @@ SumiMD 是 Windows 上的 Markdown 閱讀器。檔案在開啟期間或自你上
 ## 留言
 
 用 Ctrl+Shift+A 在區塊上留言。**複製為提示詞**會複製檔名、行號範圍、引用的原文與留言，可以貼給代理。
-**複製變更**把整份審閱複製成文字。留言存在 SumiMD 的資料資料夾，不會寫入 Markdown 檔案。
+**複製變更**把整份審閱複製成文字。留言存在 SuzuriMD 的資料資料夾，不會寫入 Markdown 檔案。
 
 ## 編輯（預設關閉）
 
@@ -91,31 +91,31 @@ SumiMD 是 Windows 上的 Markdown 閱讀器。檔案在開啟期間或自你上
 ## 隱私與安全
 
 - 不建立網路連線，沒有遙測。不載入網路圖片，連結只在點擊時以瀏覽器開啟。
-- 除非你自己編輯，SumiMD 絕不寫入你的 Markdown 檔案（設定 > 編輯，預設關閉）。它儲存的資料（最近的檔案、閱讀位置、留言）列在
+- 除非你自己編輯，SuzuriMD 絕不寫入你的 Markdown 檔案（設定 > 編輯，預設關閉）。它儲存的資料（最近的檔案、閱讀位置、留言）列在
   [docs/PRIVACY.md](docs/PRIVACY.md)（英文），並附清除方式。
 - 顯示的內容經過淨化，並在嚴格的內容安全政策下執行。
 - 無障礙（鍵盤操作、螢幕閱讀器、高對比、減少動態效果）：[docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md)（英文）。
 
 ## 安裝
 
-- **Microsoft Store：** [SumiMD](https://apps.microsoft.com/detail/9NVDT7DMN3VJ)。
-- **安裝程式：** 從 [Releases](https://github.com/WWW5911/SumiMD/releases/latest) 下載 `SumiMD-Setup-<版本>-x64.exe`。
+- **Microsoft Store：** [SuzuriMD](https://apps.microsoft.com/detail/9NVDT7DMN3VJ)。
+- **安裝程式：** 從 [Releases](https://github.com/WWW5911/SuzuriMD/releases/latest) 下載 `SuzuriMD-Setup-<版本>-x64.exe`。
   可安裝給目前使用者或所有使用者，並為 Markdown 檔加入「開啟檔案」選項。
-- **免安裝版：** 從 [Releases](https://github.com/WWW5911/SumiMD/releases/latest) 下載 `SumiMD-<版本>-win-x64.zip`。
-  解壓後執行 `SumiMD.exe`，資料存在旁邊的 `data` 資料夾。
+- **免安裝版：** 從 [Releases](https://github.com/WWW5911/SuzuriMD/releases/latest) 下載 `SuzuriMD-<版本>-win-x64.zip`。
+  解壓後執行 `SuzuriMD.exe`，資料存在旁邊的 `data` 資料夾。
 
-要雙擊用 SumiMD 開啟 Markdown 檔：開啟 設定 > 檔案 >「用 SumiMD 開啟 Markdown 檔案」（安裝程式會自動設定），
-再到 Windows「預設應用程式」選擇 SumiMD。Windows 不允許 App 把自己設為預設。
+要雙擊用 SuzuriMD 開啟 Markdown 檔：開啟 設定 > 檔案 >「用 SuzuriMD 開啟 Markdown 檔案」（安裝程式會自動設定），
+再到 Windows「預設應用程式」選擇 SuzuriMD。Windows 不允許 App 把自己設為預設。
 
 系統需求：Windows 10 1809 以上、x64、Microsoft Edge WebView2 Runtime（Windows 11 已內建）。
 
 ## 回報問題
 
-請開一個 [issue](https://github.com/WWW5911/SumiMD/issues/new/choose)，並貼上 ⋯ > 「複製診斷資訊」的內容（版本、
-Windows 和最近的錯誤；SumiMD 本身不會送出任何資料）。安全性問題請見 [SECURITY.md](SECURITY.md)。
+請開一個 [issue](https://github.com/WWW5911/SuzuriMD/issues/new/choose)，並貼上 ⋯ > 「複製診斷資訊」的內容（版本、
+Windows 和最近的錯誤；SuzuriMD 本身不會送出任何資料）。安全性問題請見 [SECURITY.md](SECURITY.md)。
 各版本的變更：[CHANGELOG.md](CHANGELOG.md)。
 
 ## 授權
 
-SumiMD 是專有軟體：可免費使用，但不是開放原始碼。原始碼僅供參考，不得複製、修改或散布。詳見 [LICENSE](LICENSE)。
+SuzuriMD 是專有軟體：可免費使用，但不是開放原始碼。原始碼僅供參考，不得複製、修改或散布。詳見 [LICENSE](LICENSE)。
 第三方元件依其各自的授權條款（[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)）。

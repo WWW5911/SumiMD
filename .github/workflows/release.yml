@@ -59,6 +59,6 @@ jobs:
           $tag = '${{ github.ref_name }}'
           $log = Get-Content CHANGELOG.md -Raw
           $m = [regex]::Match($log, "(?ms)^## \[$([regex]::Escape($v))\][^\n]*\n(.*?)(?=^## \[|^\[)")
-          ($(if ($m.Success) { $m.Groups[1].Value.Trim() } else { "SumiMD $v" })) | Set-Content notes.md -Encoding utf8
+          ($(if ($m.Success) { $m.Groups[1].Value.Trim() } else { "SuzuriMD $v" })) | Set-Content notes.md -Encoding utf8
           $pre = if ($v -match '-') { '--prerelease' } else { '--latest' }
-          gh release create $tag "dist\SumiMD-Setup-$v-x64.exe" "dist\SumiMD-$v-win-x64.zip" --title "SumiMD $v" --notes-file notes.md $pre
+          gh release create $tag "dist\SuzuriMD-Setup-$v-x64.exe" "dist\SuzuriMD-$v-win-x64.zip" --title "SuzuriMD $v" --notes-file notes.md $pre

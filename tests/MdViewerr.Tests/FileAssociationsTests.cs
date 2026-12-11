@@ -4,7 +4,7 @@ using Microsoft.Win32;
 
 namespace MdViewerr.Tests;
 
-/// <summary>Task 89: Settings' "Open Markdown files with SumiMD" — under a key of the test's own (never Software\Classes).</summary>
+/// <summary>Task 89: Settings' "Open Markdown files with SuzuriMD" — under a key of the test's own (never Software\Classes).</summary>
 [SupportedOSPlatform("windows")]
 public sealed class FileAssociationsTests : IDisposable
 {
@@ -22,25 +22,25 @@ public sealed class FileAssociationsTests : IDisposable
 		using (var reg = Registry.CurrentUser.CreateSubKey($@"{_base}\RegisteredApplications")) reg.SetValue("Other", @"Software\Other\Capabilities");
 		Assert.False(FileAssociations.IsRegistered(_base));
 
-		FileAssociations.Register(_base, @"C:\Apps\SumiMD\SumiMD.exe", @"C:\Apps\SumiMD\markdown.ico", "Markdown document");
+		FileAssociations.Register(_base, @"C:\Apps\SuzuriMD\SuzuriMD.exe", @"C:\Apps\SuzuriMD\markdown.ico", "Markdown document");
 		Assert.True(FileAssociations.IsRegistered(_base));
-		Assert.Equal(@"""C:\Apps\SumiMD\SumiMD.exe"" ""%1""", Value(@"Classes\SumiMD.Markdown\shell\open\command"));
-		Assert.Equal(@"C:\Apps\SumiMD\markdown.ico", Value(@"Classes\SumiMD.Markdown\DefaultIcon"));
-		Assert.Equal("Markdown document", Value(@"Classes\SumiMD.Markdown"));
+		Assert.Equal(@"""C:\Apps\SuzuriMD\SuzuriMD.exe"" ""%1""", Value(@"Classes\SuzuriMD.Markdown\shell\open\command"));
+		Assert.Equal(@"C:\Apps\SuzuriMD\markdown.ico", Value(@"Classes\SuzuriMD.Markdown\DefaultIcon"));
+		Assert.Equal("Markdown document", Value(@"Classes\SuzuriMD.Markdown"));
 		foreach (var ext in FileAssociations.Extensions)
 		{
-			Assert.Equal("", Value($@"Classes\{ext}\OpenWithProgids", "SumiMD.Markdown"));
-			Assert.Equal("SumiMD.Markdown", Value(@"SumiMD\Capabilities\FileAssociations", ext));
+			Assert.Equal("", Value($@"Classes\{ext}\OpenWithProgids", "SuzuriMD.Markdown"));
+			Assert.Equal("SuzuriMD.Markdown", Value(@"SuzuriMD\Capabilities\FileAssociations", ext));
 		}
-		Assert.Null(Value(@"Classes\.txt\OpenWithProgids", "SumiMD.Markdown")); // .txt is the installer's opt-in only
-		Assert.Equal(@"Software\SumiMD\Capabilities", Value("RegisteredApplications", "SumiMD"));
+		Assert.Null(Value(@"Classes\.txt\OpenWithProgids", "SuzuriMD.Markdown")); // .txt is the installer's opt-in only
+		Assert.Equal(@"Software\SuzuriMD\Capabilities", Value("RegisteredApplications", "SuzuriMD"));
 
 		FileAssociations.Unregister(_base);
 		Assert.False(FileAssociations.IsRegistered(_base));
-		Assert.Null(Registry.CurrentUser.OpenSubKey($@"{_base}\Classes\SumiMD.Markdown"));
-		Assert.Null(Registry.CurrentUser.OpenSubKey($@"{_base}\SumiMD"));
-		Assert.Null(Value(@"Classes\.md\OpenWithProgids", "SumiMD.Markdown"));
-		Assert.Null(Value("RegisteredApplications", "SumiMD"));
+		Assert.Null(Registry.CurrentUser.OpenSubKey($@"{_base}\Classes\SuzuriMD.Markdown"));
+		Assert.Null(Registry.CurrentUser.OpenSubKey($@"{_base}\SuzuriMD"));
+		Assert.Null(Value(@"Classes\.md\OpenWithProgids", "SuzuriMD.Markdown"));
+		Assert.Null(Value("RegisteredApplications", "SuzuriMD"));
 		Assert.Equal("", Value(@"Classes\.md\OpenWithProgids", "Other.Editor"));
 		Assert.Equal(@"Software\Other\Capabilities", Value("RegisteredApplications", "Other"));
 		FileAssociations.Unregister(_base); // twice: nothing to do, no error

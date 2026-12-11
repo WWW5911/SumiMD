@@ -97,7 +97,7 @@ public partial class MainPage
 		// Task 60: help you can find — every shortcut on one sheet (the page's, so it works without a document), and About.
 		_menu.Add(Command("Keyboard shortcuts", (_, _) => { if (_engineReady) Web.SendRawMessage(Bridge.BridgeJson.Serialize(new Bridge.HelpRequest())); },
 			KeyboardAcceleratorModifiers.None, "F1"));
-		_menu.Add(Command("About SumiMD", (_, _) => _ = AboutAsync()));
+		_menu.Add(Command("About SuzuriMD", (_, _) => _ = AboutAsync()));
 		_menu.Add(Command("Copy diagnostic info", (_, _) => _ = CopyDiagnosticsAsync()));
 		// Task 77: the language, each named in itself; "Language" stays readable to someone stuck in the wrong one.
 		var language = new MenuFlyoutSubItem { Text = L.Lang == "en" ? "Language" : L.T("Language") + " (Language)" };
@@ -136,8 +136,8 @@ public partial class MainPage
 	static string Version => FullVersion.Split('+')[0];
 
 	/// <summary>⋯ > About (Task 60): what this is, its version, and the privacy promise in one sentence.</summary>
-	Task AboutAsync() => DisplayAlertAsync(L.T("About SumiMD"),
-		$"SumiMD {Version}\n\n" + L.T("A reader for Markdown files.") + "\n\n" +
+	Task AboutAsync() => DisplayAlertAsync(L.T("About SuzuriMD"),
+		$"SuzuriMD {Version}\n\n" + L.T("A reader for Markdown files.") + "\n\n" +
 		L.T("It works offline: nothing you open leaves this computer, and it never connects to the internet. What it remembers (recent files, what you last read, your comments) stays in this Windows account.") +
 		"\n\n" + L.T("Keyboard shortcuts: F1."), L.T("OK"));
 
@@ -152,7 +152,7 @@ public partial class MainPage
 		webView = Platforms.Windows.WebViewGuard.BrowserVersion;
 #endif
 		var log = ErrorLog.Tail();
-		var text = $"SumiMD {FullVersion} ({install}, {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture})\n" +
+		var text = $"SuzuriMD {FullVersion} ({install}, {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture})\n" +
 			$"Windows {Environment.OSVersion.Version}\nWebView2 {webView ?? "?"}\n.NET {Environment.Version}\n" +
 			$"Language {L.Lang} (Windows: {System.Globalization.CultureInfo.CurrentUICulture.Name}), appearance {_reading.Appearance}, style {_reading.Style}\n\n" +
 			(log.Length == 0 ? "No errors recorded.\n" : "Recent errors:\n" + log);
@@ -207,7 +207,7 @@ public partial class MainPage
 
 		_titleBar = new TitleBar
 		{
-			Title = "SumiMD",
+			Title = "SuzuriMD",
 			HeightRequest = 44,
 			// Left, where every desktop app keeps its File menu (the user's call): menu first, then Open, then the title.
 			LeadingContent = new HorizontalStackLayout { Spacing = 2, Padding = new Thickness(4, 0, 8, 0), Children = { more, open } },
@@ -274,7 +274,7 @@ public partial class MainPage
 		// Task 50: the encoding shows only when it isn't UTF-8 ("notes.md · Big5"); there's no status bar since Task 25b.
 		// Task 92: "• " in front while the page holds unsaved edits.
 		var name = Active is { } a ? (a.Dirty ? "• " : "") + Path.GetFileName(a.Doc.Path) + (a.Doc.Encoding is { } enc ? $" · {enc}" : "") : "";
-		Window.Title = name.Length > 0 ? $"{name} — SumiMD" : "SumiMD"; // Task 80
+		Window.Title = name.Length > 0 ? $"{name} — SuzuriMD" : "SuzuriMD"; // Task 80
 		if (_titleBar is not null) _titleBar.Subtitle = name;
 	}
 }

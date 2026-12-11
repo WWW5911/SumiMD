@@ -5,7 +5,7 @@ using System.Runtime.Versioning;
 namespace MdViewerr.Services;
 
 /// <summary>
-/// Task 89, in the app: Settings > "Open Markdown files with SumiMD" — the same per-user keys the installer writes
+/// Task 89, in the app: Settings > "Open Markdown files with SuzuriMD" — the same per-user keys the installer writes
 /// (the document type, "Open with" for .md .markdown .mdown .mkd, the Default apps registration), so a zip user gets
 /// them too and anyone can take them back. Windows doesn't let an app make itself the default: Settings opens Windows'
 /// Default apps page for that. The state shown is read from the registry, never remembered.
@@ -15,8 +15,8 @@ namespace MdViewerr.Services;
 [SupportedOSPlatform("windows")]
 public static class FileAssociations
 {
-	public const string ProgId = "SumiMD.Markdown";
-	public const string AppName = "SumiMD";
+	public const string ProgId = "SuzuriMD.Markdown";
+	public const string AppName = "SuzuriMD";
 	public static readonly string[] Extensions = [".md", ".markdown", ".mdown", ".mkd"];
 
 	/// <summary>The base key under HKCU: Software, or the tests' own.</summary>

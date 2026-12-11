@@ -15,7 +15,7 @@ describe('welcome screen', () => {
   it('wordmark, one drop target that opens the dialog, recent files that ask the host', () => {
     const root = welcomeScreen([{ path: 'C:\\d\\a.md', name: 'a.md', folder: 'C:\\d' }]);
     document.body.append(root);
-    expect(root.querySelector('h1')!.getAttribute('aria-label')).toBe('SumiMD'); // Task 80: the wordmark "Sumı", read as Sumi
+    expect(root.querySelector('h1')!.getAttribute('aria-label')).toBe('SuzuriMD'); // Task 80: the wordmark "Sumı", read as Sumi
     (root.querySelector('.drop-target') as HTMLElement).click();
     (root.querySelector('.recent-item') as HTMLElement).click();
     expect(sent()).toEqual([{ kind: 'open-requested' }, { kind: 'open-recent', data: 'C:\\d\\a.md' }]);
@@ -79,10 +79,10 @@ describe('notice (Task 55)', () => {
     expect(parseHostMessage(JSON.stringify({ type: 'notice', text: '<b>x</b>' }))).toEqual({ type: 'notice', text: '<b>x</b>' });
     expect(parseHostMessage(JSON.stringify({ type: 'notice', text: 3 }))).toBeNull();
     showNotice('<b>x</b>');
-    const box = showNotice('SumiMD opens Markdown files');
+    const box = showNotice('SuzuriMD opens Markdown files');
     expect(document.querySelectorAll('.notice').length).toBe(1);
     expect(box.getAttribute('role')).toBe('status');
-    expect(box.textContent).toBe('SumiMD opens Markdown files');
+    expect(box.textContent).toBe('SuzuriMD opens Markdown files');
     expect(box.querySelector('b')).toBeNull();
     vi.advanceTimersByTime(5001);
     expect(box.hidden).toBe(true);

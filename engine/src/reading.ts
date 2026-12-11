@@ -31,7 +31,7 @@ export interface Reading {
   motion: boolean; // panel animations and gliding jumps (reduced motion still wins)
   style: string; // the style template's id (Task 86); '' = Default
   width: 'full' | 'column'; // Task 87: text across the content area, or the centred column (--measure)
-  editing: boolean; // Task 91: Settings > Editing (off: SumiMD never writes the file)
+  editing: boolean; // Task 91: Settings > Editing (off: SuzuriMD never writes the file)
 }
 export interface SettingsMessage { type: 'settings'; settings: Reading; fonts?: string[]; open?: boolean; styles?: { file: string; text: string }[]; assoc?: boolean }
 
@@ -130,7 +130,7 @@ const h = <K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, props: 
  * ⋯ > Settings…: each control applies as it moves (`change` gets the new settings); ↺ resets one, Reset all every
  * one. Close (or Esc) keeps what's shown — there is nothing to confirm, every change is already applied.
  * `styles`: the style templates to pick from (Task 86), each shown with its paper, ink and accent.
- * `files`: whether Markdown files open with SumiMD (Task 89; absent when the Store's package owns that).
+ * `files`: whether Markdown files open with SuzuriMD (Task 89; absent when the Store's package owns that).
  */
 export function showSettings(r: Reading, fonts: string[], change: (r: Reading) => void, doc: Document = document,
   styles: StyleTemplate[] = [], openStyles?: () => void,
@@ -210,12 +210,12 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
     return h(doc, 'div', { className: 'row set-files' },
       h(doc, 'label', { className: 'row-label', htmlFor: 'set-files' }, t('Files')),
       h(doc, 'span', { className: 'set-control' }, box,
-        h(doc, 'label', { htmlFor: 'set-files', className: 'set-files-label' }, t('Open Markdown files with SumiMD')), apps),
+        h(doc, 'label', { htmlFor: 'set-files', className: 'set-files-label' }, t('Open Markdown files with SuzuriMD')), apps),
       h(doc, 'span', {}),
-      h(doc, 'p', { className: 'hint set-files-hint' }, t('Adds SumiMD to “Open with” for .md, .markdown, .mdown and .mkd. To open them with SumiMD by double-click, choose it in Windows’ Default apps.')));
+      h(doc, 'p', { className: 'hint set-files-hint' }, t('Adds SuzuriMD to “Open with” for .md, .markdown, .mdown and .mkd. To open them with SuzuriMD by double-click, choose it in Windows’ Default apps.')));
   }
   const missing = h(doc, 'p', { className: 'hint set-missing' });
-  const sample = h(doc, 'p', { className: 'set-sample' }, 'SumiMD 眉批 — The quick brown fox, 永和九年，岁在癸丑。', h(doc, 'code', {}, ' const x = 1;'));
+  const sample = h(doc, 'p', { className: 'set-sample' }, 'SuzuriMD 眉批 — The quick brown fox, 永和九年，岁在癸丑。', h(doc, 'code', {}, ' const x = 1;'));
   form.append(
     h(doc, 'h2', {}, t('Settings')),
     ...(styles.length ? [h(doc, 'div', { className: 'row set-style-row' }, h(doc, 'span', { className: 'row-label' }, t('Style')),
@@ -233,7 +233,7 @@ export function showSettings(r: Reading, fonts: string[], change: (r: Reading) =
     sample,
     ...(files ? [filesRow(files)] : []),
     row('editing', t('Editing'), check()),
-    h(doc, 'p', { className: 'hint set-editing-hint' }, t('Off: SumiMD never changes your files. On: double-click a paragraph, or press F2, to edit it; Ctrl+S saves.')),
+    h(doc, 'p', { className: 'hint set-editing-hint' }, t('Off: SuzuriMD never changes your files. On: double-click a paragraph, or press F2, to edit it; Ctrl+S saves.')),
     detailed,
   );
   const all = h(doc, 'button', { type: 'button' }, t('Reset all'));

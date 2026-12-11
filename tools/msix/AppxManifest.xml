@@ -11,7 +11,7 @@
   IgnorableNamespaces="uap uap3 desktop rescap">
   <Identity Name="$IdentityName$" Publisher="$Publisher$" Version="$Version$" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>SumiMD</DisplayName>
+    <DisplayName>SuzuriMD</DisplayName>
     <PublisherDisplayName>$PublisherDisplayName$</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <Description>A reader for Markdown files.</Description>
@@ -26,16 +26,17 @@
     <Resource Language="ja-jp" />
   </Resources>
   <Applications>
-    <Application Id="SumiMD" Executable="SumiMD.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="SumiMD" Description="A reader for Markdown files." BackgroundColor="transparent"
+    <!-- Id kept as SumiMD on the rename: part of the AUMID / package identity, so existing Store installs stay the same app. -->
+    <Application Id="SumiMD" Executable="SuzuriMD.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="SuzuriMD" Description="A reader for Markdown files." BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
       </uap:VisualElements>
       <Extensions>
-        <!-- Agents' commands keep working: "SumiMD plan.md" from any terminal. -->
+        <!-- Agents' commands keep working: "SuzuriMD plan.md" from any terminal. -->
         <uap3:Extension Category="windows.appExecutionAlias" EntryPoint="Windows.FullTrustApplication">
           <uap3:AppExecutionAlias>
-            <desktop:ExecutionAlias Alias="SumiMD.exe" />
+            <desktop:ExecutionAlias Alias="SuzuriMD.exe" />
           </uap3:AppExecutionAlias>
         </uap3:Extension>
         <!-- Offered in "Open with" and Default apps; Windows never makes an app the default by itself. -->

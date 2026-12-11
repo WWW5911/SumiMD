@@ -6,7 +6,7 @@ namespace MdViewerr.Services;
 
 /// <summary>
 /// Task 73: one window per user (and data folder). A second launch — "Open with", a double-click, an agent running
-/// <c>SumiMD.exe plan.md</c> — hands its file to the running window over a named pipe and exits; the window opens it
+/// <c>SuzuriMD.exe plan.md</c> — hands its file to the running window over a named pipe and exits; the window opens it
 /// as a tab and comes to the front. The pipe accepts the current user only (<see cref="PipeOptions.CurrentUserOnly"/>),
 /// and the receiver opens the path exactly like a command-line file. Keyed on the data folder too, so a test instance
 /// (its own MDV_DATA_DIR) never hands its files to the user's window. Pure System.* (the test project links it).

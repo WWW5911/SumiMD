@@ -11,8 +11,8 @@ $ErrorActionPreference = 'Stop'
 if ($Version -notmatch '^(\d+\.\d+\.\d+)(-[0-9A-Za-z.]+)?$') { throw "Version must look like 1.2.3 or 1.2.3-beta.1" }
 $numeric = $Matches[1]
 $root = Split-Path $PSScriptRoot -Parent
-$out  = Join-Path $root "dist\SumiMD"
-$zip  = Join-Path $root "dist\SumiMD-$Version-win-x64.zip"
+$out  = Join-Path $root "dist\SuzuriMD"
+$zip  = Join-Path $root "dist\SuzuriMD-$Version-win-x64.zip"
 
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 dotnet publish "$root\src\MdViewerr\MdViewerr.csproj" -c Release -f net10.0-windows10.0.19041.0 -r win-x64 `

@@ -46,14 +46,14 @@ const keys = (...k: string[]) => {
 export function welcomeScreen(recent: RecentEntry[]): HTMLElement {
   const root = el('article', 'screen welcome');
   const head = el('div', 'welcome-head');
-  // Task 80: the Sumi lockup — the mark, the wordmark "Sumı" (its dot a vermilion square), the tagline.
+  // Task 80: the Suzuri lockup — the mark, the wordmark "Suzurı" (its dot a vermilion square), the tagline.
   const logo = el('span', 'welcome-mark');
   logo.innerHTML = MARK_SVG; // static, ours
   const mark = el('h1', 'wordmark');
-  mark.setAttribute('aria-label', 'SumiMD');
+  mark.setAttribute('aria-label', 'SuzuriMD');
   const i = el('span', 'wordmark-i', 'ı');
   i.append(el('span', 'wordmark-dot'));
-  mark.append(el('span', 'wordmark-sum', 'Sum'), i, el('span', 'wordmark-md', 'MD')); // the user, 2026-12-08: SumiMD
+  mark.append(el('span', 'wordmark-sum', 'Suzur'), i, el('span', 'wordmark-md', 'MD')); // the user, 2026-12-08: SuzuriMD
   mark.querySelectorAll('span').forEach((s) => s.setAttribute('aria-hidden', 'true'));
   const words = el('div', 'welcome-words');
   words.append(mark, el('p', 'wordmark-tagline', t('Ink · the review reader')));

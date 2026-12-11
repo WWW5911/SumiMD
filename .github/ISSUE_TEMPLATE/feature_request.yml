@@ -1,12 +1,12 @@
 name: Suggestion
-description: An idea for SumiMD
+description: An idea for SuzuriMD
 labels: [suggestion]
 body:
   - type: textarea
     id: problem
     attributes:
       label: What are you trying to do?
-      description: The task, and where SumiMD gets in the way today.
+      description: The task, and where SuzuriMD gets in the way today.
     validations:
       required: true
   - type: textarea
@@ -15,4 +15,4 @@ body:
       label: What would help?
   - type: markdown
     attributes:
-      value: SumiMD does not accept code contributions (see LICENSE); suggestions are welcome.
+      value: SuzuriMD does not accept code contributions (see LICENSE); suggestions are welcome.

@@ -1,4 +1,4 @@
-# SumiMD — what it is and what it does
+# SuzuriMD — what it is and what it does
 
 *As of 2026-12-06 (after Phase 9). Every item below is in the app today and covered by tests unless marked otherwise.*
 
@@ -28,7 +28,7 @@ until you turn it on, and *Open in VS Code* is one key away), a notes app, or a 
 | Undo a change | With editing on: ↶ beside a change writes its earlier text back (exact bytes; the other changes stay), and the undo can be undone once; *Undo all* restores the compared version. Refused while the file is being written. |
 | Comments → prompt | Comment on blocks (Ctrl+Shift+A), then **Copy as prompt**: file, exact line ranges, quoted source and comment for each — ready to paste back to the agent. Comments live beside the review data, never in the file; outdated ones are flagged. |
 | Copy changes | The whole review as text — sections, lines, before / after, ~~old~~ **new** — for a PR, a chat or the agent. |
-| One window | `SumiMD plan.md` while it's open adds a tab to that window: an agent can show you its document. |
+| One window | `SuzuriMD plan.md` while it's open adds a tab to that window: an agent can show you its document. |
 | Background tabs | An "updated" dot until you look at them. |
 
 ## 2. Reading

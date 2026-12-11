@@ -8,7 +8,7 @@ public enum SaveOutcome { Saved, Conflict, ReadOnly, Unencodable, Busy, Off, Fai
 public sealed record SaveResult(SaveOutcome Outcome, string? Detail = null);
 
 /// <summary>
-/// Task 91: the one way SumiMD writes a Markdown file (editing, Phase 11). Pure System.IO (test-linked).
+/// Task 91: the one way SuzuriMD writes a Markdown file (editing, Phase 11). Pure System.IO (test-linked).
 /// The caller passes the document's own path (the host holds it; a path never comes from the page), the text it last
 /// loaded and the new text. The new text is written byte for byte in the file's current encoding, with its BOM if it
 /// had one; line endings are the text's own (the engine keeps them).
@@ -68,7 +68,7 @@ public static class DocumentWriter
 	public static string Explain(SaveResult r) => r.Outcome switch
 	{
 		SaveOutcome.Conflict => L.T("The file changed on disk since you opened it, so your edit wasn't saved."),
-		SaveOutcome.ReadOnly => L.T("Windows didn't let SumiMD save this file. It may be read-only."),
+		SaveOutcome.ReadOnly => L.T("Windows didn't let SuzuriMD save this file. It may be read-only."),
 		SaveOutcome.Unencodable => L.T("“{char}” can't be saved in this file's encoding, so nothing was saved.", ("char", r.Detail)),
 		SaveOutcome.Busy => L.T("The file is still being written. Save again when it has stopped."),
 		SaveOutcome.Off => L.T("Editing is off. Turn it on in Settings > Editing."),

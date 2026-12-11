@@ -48,7 +48,7 @@ public sealed class DocumentWatcher : IDisposable
 	public long QuietMs => Volatile.Read(ref _lastEvent) is var t and > 0 ? Environment.TickCount64 - t : long.MaxValue / 2;
 
 	/// <summary>
-	/// Task 91: SumiMD's own save. Runs <paramref name="write"/> under the reload lock and, when it saved, takes
+	/// Task 91: SuzuriMD's own save. Runs <paramref name="write"/> under the reload lock and, when it saved, takes
 	/// <paramref name="text"/> as the known text, so the change events of our own write reload nothing.
 	/// </summary>
 	public SaveResult WriteThrough(string text, Func<SaveResult> write)

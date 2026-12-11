@@ -48,7 +48,7 @@ public partial class MainPage : ContentPage
 		Platforms.Windows.WebViewGuard.Attach(Web,
 			files => MainThread.BeginInvokeOnMainThread(async () =>
 			{
-				if (files.Count == 0) Notify(L.T("SumiMD opens Markdown files (.md, .markdown, .txt).")); // Task 55: never a silent drop
+				if (files.Count == 0) Notify(L.T("SuzuriMD opens Markdown files (.md, .markdown, .txt).")); // Task 55: never a silent drop
 				foreach (var f in files) await OpenFileAsync(f); // each in its own tab; the last one in front
 			}),
 			state => { if (_engineReady) Web.SendRawMessage(BridgeJson.Serialize(new DragMessage(state, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))); },
@@ -69,7 +69,7 @@ public partial class MainPage : ContentPage
 		RebuildRecentMenu();
 		Loaded += (_, _) => InstallTitleBar();
 
-		// Task 73: files from later launches (a double-click, an agent's "SumiMD.exe plan.md") come here as tabs.
+		// Task 73: files from later launches (a double-click, an agent's "SuzuriMD.exe plan.md") come here as tabs.
 #if WINDOWS
 		WinUI.App.Single?.Listen(path => MainThread.BeginInvokeOnMainThread(() =>
 		{
@@ -152,34 +152,34 @@ public partial class MainPage : ContentPage
 	/// <summary>Installed from the Store (MSIX): the package's manifest declares the file types.</summary>
 	static bool Packaged => Services.DataFolder.PackageState(AppContext.BaseDirectory, "") is not null;
 
-	/// <summary>Settings > Open Markdown files with SumiMD (Task 89): the installer's per-user keys, on or off.</summary>
+	/// <summary>Settings > Open Markdown files with SuzuriMD (Task 89): the installer's per-user keys, on or off.</summary>
 	void SetAssociations(bool on)
 	{
 		if (Packaged) return;
 		try
 		{
-			var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "SumiMD.exe");
+			var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "SuzuriMD.exe");
 			var icon = Path.Combine(AppContext.BaseDirectory, "markdown.ico");
 			if (on) Services.FileAssociations.Register(Services.FileAssociations.Base, exe, File.Exists(icon) ? icon : exe + ",0", L.T("Markdown document"));
 			else Services.FileAssociations.Unregister(Services.FileAssociations.Base);
 		}
 		catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException)
 		{
-			Notify(L.T("Windows didn't let SumiMD change the file types ({reason}).", ("reason", e.Message)));
+			Notify(L.T("Windows didn't let SuzuriMD change the file types ({reason}).", ("reason", e.Message)));
 		}
 	}
 
 	/// <summary>
 	/// The page can't run without Microsoft Edge WebView2 Runtime. Missing or damaged (a Windows Sandbox image that
 	/// registers a runtime version it doesn't hold is one case), the window would stay blank: say so, once, with where
-	/// to get or repair it — the link opens in the user's browser; SumiMD itself still connects to nothing.
+	/// to get or repair it — the link opens in the user's browser; SuzuriMD itself still connects to nothing.
 	/// </summary>
 	async void TellWebViewMissing()
 	{
 		if (_webViewTold || _engineReady) return;
 		_webViewTold = true;
-		if (await DisplayAlertAsync(L.T("SumiMD needs the WebView2 runtime"),
-			L.T("Microsoft Edge WebView2 Runtime shows SumiMD's pages, and it is missing or damaged on this computer. Install it, or repair it in Settings > Apps > Installed apps > Microsoft Edge WebView2 Runtime > Modify; then start SumiMD again."),
+		if (await DisplayAlertAsync(L.T("SuzuriMD needs the WebView2 runtime"),
+			L.T("Microsoft Edge WebView2 Runtime shows SuzuriMD's pages, and it is missing or damaged on this computer. Install it, or repair it in Settings > Apps > Installed apps > Microsoft Edge WebView2 Runtime > Modify; then start SuzuriMD again."),
 			L.T("Get WebView2"), L.T("Close")))
 			await Launcher.Default.OpenAsync("https://developer.microsoft.com/microsoft-edge/webview2/");
 	}
@@ -620,7 +620,7 @@ public partial class MainPage : ContentPage
 
 	async Task ClearReviewHistoryAsync()
 	{
-		if (await DisplayAlertAsync(L.T("Forget what you've read?"), L.T("SumiMD forgets what you last read in every file (kept only on this computer). Changes will show again from the next time you read a file."), L.T("Clear"), L.T("Cancel")))
+		if (await DisplayAlertAsync(L.T("Forget what you've read?"), L.T("SuzuriMD forgets what you last read in every file (kept only on this computer). Changes will show again from the next time you read a file."), L.T("Clear"), L.T("Cancel")))
 		{
 			_review.Clear();
 			Interlocked.Increment(ref _relatedGen);
@@ -857,7 +857,7 @@ public partial class MainPage : ContentPage
 					else
 					{
 						lock (_offeredFolders) _offeredFolders.Add(t.Path);
-						Notify(L.T("{name} isn't a Markdown file, so SumiMD doesn't open it.", ("name", name)), L.T("Show in folder"), t.Path);
+						Notify(L.T("{name} isn't a Markdown file, so SuzuriMD doesn't open it.", ("name", name)), L.T("Show in folder"), t.Path);
 					}
 				});
 				break;
@@ -952,7 +952,7 @@ public partial class MainPage : ContentPage
 						_migrationTold = true;
 						var data = Services.DataFolder.Current.Path;
 						lock (_offeredFolders) _offeredFolders.Add(data);
-						Notify(L.T("Your recent files and reading history were copied into SumiMD's folder ({path}). The old copy stays where it was.", ("path", data)), L.T("Show in folder"), data);
+						Notify(L.T("Your recent files and reading history were copied into SuzuriMD's folder ({path}). The old copy stays where it was.", ("path", data)), L.T("Show in folder"), data);
 					}
 #endif
 				});
@@ -982,8 +982,8 @@ public partial class MainPage : ContentPage
 			case "assoc-set": // Task 89: Settings' switch, "on" / "off"
 				MainThread.BeginInvokeOnMainThread(() => SetAssociations(ev.Data == "on"));
 				break;
-			case "default-apps": // Task 89: Windows' Default apps page, at SumiMD
-				MainThread.BeginInvokeOnMainThread(() => _ = Launcher.Default.OpenAsync("ms-settings:defaultapps?registeredAppUser=SumiMD"));
+			case "default-apps": // Task 89: Windows' Default apps page, at SuzuriMD
+				MainThread.BeginInvokeOnMainThread(() => _ = Launcher.Default.OpenAsync("ms-settings:defaultapps?registeredAppUser=SuzuriMD"));
 				break;
 			case "styles-folder": // Task 86: Settings' Open styles folder
 				MainThread.BeginInvokeOnMainThread(OpenStylesFolder);
